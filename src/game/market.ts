@@ -199,7 +199,16 @@ export function bestXI(side: ClubSide, squad: Starter[] = squadOf(side), roles: 
     if (best < 0) throw Error('No player for ' + role);
     return pool.splice(best, 1)[0];
   });
-  return { ...side, starters, bench: pool.sort((a, b) => ovrOf(b) - ovrOf(a)) };
+  return tidyTakers({ ...side, starters, bench: pool.sort((a, b) => ovrOf(b) - ovrOf(a)) });
+}
+
+/** Drop set-piece takers who are no longer at the club, so a sale or release never leaves a dangling choice. */
+export function tidyTakers(side: ClubSide): ClubSide {
+  if (!side.takers) return side;
+  const here = new Set([...side.starters, ...side.bench].map((p) => p.uid));
+  const kept = Object.fromEntries(Object.entries(side.takers).filter(([, uid]) => here.has(uid)));
+  const { takers: _old, ...rest } = side;
+  return Object.keys(kept).length ? { ...rest, takers: kept } : rest;
 }
 
 function without(side: ClubSide, uid: string): ClubSide {

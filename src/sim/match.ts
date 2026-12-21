@@ -1375,6 +1375,13 @@ export class Match {
     // Choose the taker.
     let taker: Player | undefined;
     if (r.type === 'goalKick') taker = w.players.find((p) => p.team === r.team && p.isGK);
+    // A club manager can name the taker of penalties, free kicks and corners; he must be on the pitch.
+    const named =
+      this.options.clubFixture?.[r.team].takers?.[
+        r.type === 'penalty' ? 'penalty' : r.type === 'freeKick' ? 'freeKick' : r.type === 'corner' ? 'corner' : 'penalty'
+      ];
+    if (named && (r.type === 'penalty' || r.type === 'freeKick' || r.type === 'corner'))
+      taker = w.players.find((p) => p.team === r.team && p.clubPlayerId === named && !p.isGK && !p.sentOff);
     if (!taker) {
       const cands = w.players.filter((p) => p.team === r.team && !p.isGK && !p.sentOff);
       cands.sort((a, b) => hyp(a.pos.x - r.x, a.pos.z - r.z) - hyp(b.pos.x - r.x, b.pos.z - r.z));

@@ -17,6 +17,9 @@ import {
   next,
   schedule,
   setFormation,
+  setTaker,
+  TAKER_KINDS,
+  type TakerKind,
   conditionAt,
   type Season,
   type Result,
@@ -159,6 +162,30 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
           .catch(fail);
       };
       approach.append(' Formation:', shape);
+      const setPieces = document.createElement('p');
+      setPieces.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0';
+      setPieces.append('Takers:');
+      const labels: Record<TakerKind, string> = { penalty: 'Penalties', freeKick: 'Free kicks', corner: 'Corners' };
+      for (const kind of TAKER_KINDS) {
+        const pick = document.createElement('select');
+        pick.setAttribute('aria-label', labels[kind]);
+        pick.style.cssText = 'padding:6px;font:inherit;color:#102234;background:white;max-width:150px';
+        pick.add(new Option(labels[kind] + ': automatic', ''));
+        for (const p of [...s.sides[0].starters, ...s.sides[0].bench].filter((q) => q.role !== 'GK'))
+          pick.add(new Option(labels[kind] + ': ' + p.name, p.uid, false, s.sides[0].takers?.[kind] === p.uid));
+        pick.onchange = () => {
+          if (busy) return;
+          const r = setTaker(s, kind, pick.value || undefined);
+          if (!r.ok) {
+            message.textContent = r.reason;
+            return;
+          }
+          saved(() => r.season)
+            .then(refresh)
+            .catch(fail);
+        };
+        setPieces.append(pick);
+      }
       const club = s.sides[0];
       const squad = [...club.starters, ...club.bench];
       const out = squad.filter((p) => !isAvailable(conditionOf(book, p.uid)));
@@ -173,7 +200,7 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
         (notes.length ? 'Unavailable: ' + notes.join(', ') + '. ' : 'Everyone is available. ') +
         (tired ? tired + ' tired players. ' : '') +
         (missingCover(club, book).length ? 'Warning: no cover for ' + missingCover(club, book).join(', ') + '.' : '');
-      table.append(approach, status, ...(s.unemployed ? [] : [market(s)]), jobs(s), mail(s));
+      table.append(approach, setPieces, status, ...(s.unemployed ? [] : [market(s)]), jobs(s), mail(s));
       const grid = document.createElement('table');
       grid.style.cssText = 'width:100%;font-size:14px;text-align:right;margin-bottom:12px';
       function row(cells: (string | number)[], highlight = false) {

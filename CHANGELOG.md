@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Set-piece takers.** Name who takes your penalties, free kicks and corners; if he is not on the pitch the usual taker steps up.
 - **Formations.** Choose 4-3-3, 4-4-2, 3-5-2, 5-3-2 or 4-5-1 for your club in the season panel. The match uses your shape for your side, and the eleven is rebuilt from your best players for it.
 - **Saved league world.** The national leagues, cups and continental cup are saved on your device after every season and carry on when you come back.
 - **Promotion playoffs.** In England, Spain and Italy the second tier sends up two clubs automatically and a third through a playoff between the next four.

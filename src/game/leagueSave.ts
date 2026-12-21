@@ -28,6 +28,15 @@ export function validateSave(value: Season): Season {
   const ids = new Set<string>();
   const valid = (s: string) => typeof s === 'string' && s.length > 0 && s.length < 180 && !/[<>]/.test(s);
   for (const side of value.sides) {
+    if (side.takers !== undefined) {
+      const known = new Set([...side.starters, ...side.bench].map((p) => p.uid));
+      if (
+        !side.takers ||
+        typeof side.takers !== 'object' ||
+        Object.entries(side.takers).some(([k, v]) => !['penalty', 'freeKick', 'corner'].includes(k) || typeof v !== 'string' || !known.has(v))
+      )
+        throw Error('Invalid squad');
+    }
     const formation = side.formation ?? 1;
     const slots = Number.isInteger(formation) ? FORMATIONS[value.format][formation]?.slots : undefined;
     if (

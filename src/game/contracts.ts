@@ -22,7 +22,7 @@
 import { hash } from './condition';
 import type { ClubSide, Starter } from '../sim/clubs';
 import type { Season } from './league';
-import { bestXI, marketOf, balance, MIN_SQUAD, roleNeeds, squadOf, valueOf, type BidResult } from './market';
+import { bestXI, tidyTakers, marketOf, balance, MIN_SQUAD, roleNeeds, squadOf, valueOf, type BidResult } from './market';
 
 /** Longest contract a player can hold, in seasons. */
 export const MAX_YEARS = 5;
@@ -112,5 +112,5 @@ export function ageContracts(side: ClubSide, managed: boolean): { side: ClubSide
   // A starter who left is replaced from the bench by the best player of his role.
   const roles = side.starters.map((p) => p.role);
   const next = starters.length === side.starters.length ? { ...side, starters, bench } : bestXI({ ...side, starters, bench }, [...starters, ...bench], roles);
-  return { side: next, left };
+  return { side: tidyTakers(next), left };
 }

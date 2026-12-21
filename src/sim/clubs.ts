@@ -79,7 +79,9 @@ export function profile(p: Member) {
   return { speed: 1 + (p[6][5] - 12) * 0.005, drain: 1 - (p[6][6] - 12) * 0.012 };
 }
 /** `formation` indexes `FORMATIONS[format]`; absent means the default (index 1, 4-4-2 in 11v11). */
-export type ClubSide = { name: string; id: string; short: string; bench: Starter[]; starters: Starter[]; formation?: number };
+/** Players a manager has named for set pieces, by uid. A named player who is not on the pitch is ignored. */
+export type Takers = { penalty?: string; freeKick?: string; corner?: string };
+export type ClubSide = { name: string; id: string; short: string; bench: Starter[]; starters: Starter[]; formation?: number; takers?: Takers };
 export type Fixture = [ClubSide, ClubSide];
 const lanes: Record<Role, number[]> = { GK: [0], DEF: [1, 2, 3, 4, 13, 14], MID: [5, 6, 7, 8, 9, 10, 11], FWD: [12, 9, 11] };
 export function selectSide(pool: Member[], format: MatchFormat): ClubSide {

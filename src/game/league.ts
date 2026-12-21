@@ -199,3 +199,25 @@ export function setFormation(s: Season, index: number): { ok: true; season: Seas
   }
   return { ok: true, season: { ...s, sides: s.sides.map((x, i) => (i === 0 ? { ...bestXI(x, squad, roles), formation: index } : x)) } };
 }
+
+/** The set pieces a manager can name a taker for. */
+export const TAKER_KINDS = ['penalty', 'freeKick', 'corner'] as const;
+export type TakerKind = (typeof TAKER_KINDS)[number];
+
+/**
+ * Name the managed club's taker of a set piece, or clear the choice with `undefined`. The player
+ * must be an outfield player of the club. If he is injured, banned or off the pitch the match
+ * falls back to the usual taker.
+ */
+export function setTaker(s: Season, kind: TakerKind, uid: string | undefined): { ok: true; season: Season } | { ok: false; reason: string } {
+  const side = s.sides[0];
+  if (uid !== undefined) {
+    const player = squadOf(side).find((p) => p.uid === uid);
+    if (!player) return { ok: false, reason: 'Unknown player.' };
+    if (player.role === 'GK') return { ok: false, reason: 'A goalkeeper cannot take it.' };
+  }
+  const takers = { ...side.takers };
+  if (uid === undefined) delete takers[kind];
+  else takers[kind] = uid;
+  return { ok: true, season: { ...s, sides: s.sides.map((x, i) => (i === 0 ? { ...x, takers } : x)) } };
+}
