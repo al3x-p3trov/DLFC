@@ -4265,9 +4265,16 @@ li b.warn {
 
 .grounds-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 12px 0;
+}
+.grounds-grid .plot .btn,
+.grounds-grid .plot button {
+  max-width: 100%;
+  padding-inline: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 .grounds-grid .plot {
   min-height: 72px;

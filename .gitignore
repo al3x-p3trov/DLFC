@@ -59,3 +59,4 @@ release
 
 # Project-local tools downloaded on demand (the pinned browser for the browser checks: npm run browsers:install)
 .cache/
+ui-audit/

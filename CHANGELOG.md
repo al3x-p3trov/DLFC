@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **UI audit.** `npm run test:ui-audit` walks every career screen in headless Chrome, presses buttons, and reports layout problems and console errors (see `docs/development/ui-audit.md`). Fixed the Grounds buttons running off a phone screen.
 - **Sell-on and release clauses, classic mode.** Take 8% off a fee in return for 10% of a later sale (paid when you sell, shown in the ledger). One player in three has a release clause: pay a fifth over the asking price and no club or rival can refuse. A new career can be Classic: your money is never short.
 - **Add-ons and training pitches.** Make a fifth of a fee an add-on paid after ten appearances. Build training pitches on the grounds: each lifts your training by one level (two at most).
 - **Player swaps.** On a league player's screen, offer one of your players in part exchange; you pay or receive the difference in asking prices (the other club wants a player within 8 rating points).
