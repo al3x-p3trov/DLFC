@@ -20,7 +20,7 @@ import { searchTransfers, sortTransfers, transferOptions, transferPool, type Tra
 import type { Role } from '../../sim/config';
 import { abilityOf } from '../../game/playerAbility';
 import { searchFreeAgents, MAX_YEARS, renew, renewalCost, signFree, signingBonus, yearsLeft } from '../../game/contracts';
-import { badge, esc, money, Page, roleGroup } from './kit';
+import { badge, clubColour, esc, face, money, Page, roleGroup } from './kit';
 import type { Ctx, View } from './shell';
 import { scoutingView, shortlistView } from './scout';
 import { playerView } from './player';
@@ -146,7 +146,7 @@ export function transfersView(): View {
               const sr = scoutedRating(c.s, r.player);
               const o = sr.estimate;
               const tone = o >= 80 ? 'elite' : o >= 70 ? 'good' : o >= 60 ? 'mid' : 'low';
-              return `<div class="plc clickable" ${p.open(() => c.open(playerView(r.player.uid)))}><div class="pc-ovr ${tone}"><b class="${sr.exact ? '' : 'rng'}">${sr.exact ? o : sr.low + '–' + sr.high}</b><span class="role-label role-${roleGroup(r.player.role)}">${esc(r.player.role)}</span></div><div class="pc-main"><div class="pc-name">${esc(r.player.name)}</div><div class="pc-meta"><span>${badge(r.club, 18)} ${esc(r.club)}</span></div><div class="pc-meta"><span>🎂 ${r.age}</span><b>💰 ${money(r.value)}</b></div></div></div>`;
+              return `<div class="plc clickable" ${p.open(() => c.open(playerView(r.player.uid)))}><div class="pc-ovr ${tone}"><b class="${sr.exact ? '' : 'rng'}">${sr.exact ? o : sr.low + '–' + sr.high}</b><span class="role-label role-${roleGroup(r.player.role)}">${esc(r.player.role)}</span></div><div class="pc-main"><div class="pc-name">${face(r.player.uid, 30, clubColour(r.club))} ${esc(r.player.name)}</div><div class="pc-meta"><span>${badge(r.club, 18)} ${esc(r.club)}</span></div><div class="pc-meta"><span>🎂 ${r.age}</span><b>💰 ${money(r.value)}</b></div></div></div>`;
             })
             .join('') || '<p class="dim">No players match these filters.</p>'
         }</div>

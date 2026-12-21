@@ -356,3 +356,14 @@ describe('club logos', () => {
     setLogos({});
   });
 });
+
+describe('generated crests and faces', () => {
+  it('draws the same crest and face every time, and varies between clubs and players', async () => {
+    const { badge, face } = await import('../src/ui/career/kit');
+    expect(badge('Alpha FC')).toBe(badge('Alpha FC'));
+    expect(new Set(['Alpha FC', 'Beta Town', 'Gamma United', 'Delta City', 'Eta Rovers', 'Zeta Athletic'].map((n) => badge(n))).size).toBe(6);
+    expect(face('p1')).toBe(face('p1'));
+    expect(new Set(Array.from({ length: 12 }, (_, i) => face('player-' + i)).map((x) => x)).size).toBeGreaterThan(8);
+    expect(face('"><script>alert(1)</script>')).not.toContain('<script>');
+  });
+});

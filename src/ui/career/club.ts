@@ -92,7 +92,7 @@ import {
   SQUAD_RANKS,
   type SquadRank,
 } from '../../game/lineups';
-import { bar, clubColour, esc, money, pips, ring, roleGroup, Page } from './kit';
+import { bar, clubColour, esc, face, money, pips, ring, roleGroup, Page } from './kit';
 import { facilityIcon, groundsSvg, stadiumSvg, tacticsSvg, trophyShelfSvg } from './scene';
 import {
   ADVERT_COST,
@@ -684,7 +684,7 @@ export const squadView: View = {
       return `<div class="plc ${cond.injured > 0 || cond.banned > 0 ? 'out' : ''}">
         <div class="pc-ovr ${tone}"><b>${ovrOf(q)}</b><span class="role-label role-${roleGroup(q.role)}">${esc(q.role)}</span></div>
         <div class="pc-main">
-          <div class="pc-name">${c.preview ? esc(q.name) : page.btn(q.name, () => c.open(playerView(q.uid)), 'squad-player')}${status}</div>
+          <div class="pc-name">${face(q.uid, 30, clubColour(me.name))} ${c.preview ? esc(q.name) : page.btn(q.name, () => c.open(playerView(q.uid)), 'squad-player')}${status}</div>
           <div class="pc-meta"><span title="Contract years left">⏳ ${yearsLeft(q)}y</span><span title="Weekly wage">💰 ${money(wageOf(q))}</span>${ring(cond.fitness, 'Fitness')}</div>
           <div class="pc-actions">${rank}${release}</div>
         </div>

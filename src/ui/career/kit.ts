@@ -45,7 +45,39 @@ export function badge(name: string, size = 44): string {
     .slice(0, 2)
     .join('')
     .toUpperCase();
-  return `<svg class="badge" width="${size}" height="${Math.round(size * 1.15)}" viewBox="0 0 40 46" role="img" aria-label="${esc(name)} badge"><path d="M20 2 37 8v16c0 11-9 18-17 21C12 42 3 35 3 24V8Z" fill="hsl(${hue} 55% 36%)" stroke="hsl(${(hue + 40) % 360} 70% 72%)" stroke-width="2"/><text x="20" y="28" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">${esc(initials)}</text></svg>`;
+  const shield = 'M20 2 37 8v16c0 11-9 18-17 21C12 42 3 35 3 24V8Z';
+  const a = `hsl(${hue} 55% 36%)`;
+  const b = `hsl(${(hue + 150) % 360} 60% 52%)`;
+  const id = 'cr' + h.toString(36);
+  const pattern = [
+    '',
+    `<rect x="3" y="0" width="9" height="46" fill="${b}"/><rect x="21" y="0" width="9" height="46" fill="${b}"/>`,
+    `<rect x="0" y="12" width="40" height="7" fill="${b}"/><rect x="0" y="27" width="40" height="7" fill="${b}"/>`,
+    `<rect x="20" y="0" width="20" height="46" fill="${b}"/>`,
+    `<path d="M0 14 20 30 40 14V24L20 40 0 24Z" fill="${b}"/>`,
+    `<path d="M0 0 40 46H40V32L10 0Z" fill="${b}"/>`,
+  ][(h >> 3) % 6];
+  return `<svg class="badge" width="${size}" height="${Math.round(size * 1.15)}" viewBox="0 0 40 46" role="img" aria-label="${esc(name)} badge"><defs><clipPath id="${id}"><path d="${shield}"/></clipPath></defs><path d="${shield}" fill="${a}"/><g clip-path="url(#${id})">${pattern}</g><path d="${shield}" fill="none" stroke="hsl(${(hue + 40) % 360} 70% 72%)" stroke-width="2"/><text x="20" y="28" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" stroke="rgba(0,0,0,.55)" stroke-width="2.5" paint-order="stroke">${esc(initials)}</text></svg>`;
+}
+
+/** A cartoon face generated from a player's id: look only, no effect on play. */
+export function face(uid: string, size = 40, shirt = '#1d4ed8'): string {
+  let h = 2166136261;
+  for (const ch of uid) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const pick = <T>(list: T[], shift: number): T => list[(h >>> shift) % list.length];
+  const skin = pick(['#f6d3b3', '#e8b98f', '#c98f63', '#a8704a', '#7a4a2e', '#5a3420'], 0);
+  const hair = pick(['#1c1410', '#3b2414', '#6b4423', '#b8862b', '#d9c27a', '#7c2d12', '#6b7280'], 4);
+  const style = (h >>> 9) % 6;
+  const hairArt = [
+    `<path d="M10 22c0-9 6-14 14-14s14 5 14 14c-3-5-8-7-14-7s-11 2-14 7Z" fill="${hair}"/>`,
+    `<path d="M9 24c-1-12 7-17 15-17s16 5 15 17c-2-4-4-7-6-8-6 2-12 2-18 0-3 1-5 4-6 8Z" fill="${hair}"/>`,
+    `<path d="M9 30c-3-14 4-23 15-23s18 9 15 23l-4-8c-6 1-16 1-22 0Z" fill="${hair}"/>`,
+    `<circle cx="14" cy="13" r="6" fill="${hair}"/><circle cx="24" cy="10" r="7" fill="${hair}"/><circle cx="34" cy="13" r="6" fill="${hair}"/><circle cx="11" cy="20" r="4" fill="${hair}"/><circle cx="37" cy="20" r="4" fill="${hair}"/>`,
+    '',
+    `<path d="M10 22c0-10 6-15 14-15s14 5 14 15c-6-2-10-8-14-8s-8 6-14 8Z" fill="${hair}"/>`,
+  ][style];
+  const beard = (h >>> 13) % 5 === 0 ? `<path d="M14 28c1 9 5 11 10 11s9-2 10-11c-3 4-6 5-10 5s-7-1-10-5Z" fill="${hair}" opacity=".85"/>` : '';
+  return `<svg class="face" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="10" fill="rgba(255,255,255,.08)"/><path d="M4 48c1-9 8-13 20-13s19 4 20 13Z" fill="${shirt}"/><rect x="20" y="30" width="8" height="8" fill="${skin}"/><ellipse cx="24" cy="23" rx="11" ry="13" fill="${skin}"/>${hairArt}${beard}<circle cx="19.5" cy="23" r="1.4" fill="#1f2937"/><circle cx="28.5" cy="23" r="1.4" fill="#1f2937"/><path d="M20 30q4 3 8 0" stroke="#7f1d1d" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>`;
 }
 
 /** A colour for a club, the same one its badge uses. */

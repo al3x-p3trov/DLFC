@@ -4695,3 +4695,17 @@ svg.tactics-svg .disc:hover circle {
   height: 14px;
   padding: 0;
 }
+
+.face {
+  flex: none;
+  vertical-align: middle;
+  border-radius: 10px;
+}
+.plc .pc-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.report > .face {
+  margin-right: 12px;
+}

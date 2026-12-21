@@ -27,7 +27,7 @@ import { generatedPlayer } from '../../game/generate';
 import { worldCandidate } from '../../game/transferSearch';
 import { deadlineDay, negotiate, windowStatus } from '../../game/world';
 import { rosterNow } from '../../game/rosterData';
-import { bar, esc, money, Page, ring, roleGroup } from './kit';
+import { bar, clubColour, esc, face, money, Page, ring, roleGroup } from './kit';
 import type { View } from './shell';
 import { reportView } from './scout';
 
@@ -202,7 +202,7 @@ export const playerView = (uid: string): View => ({
         : '';
     page.mount(
       box,
-      `<div class="report"><div class="grade position-badge role-${roleGroup(p.role)}">${esc(p.role)}</div><div><h2>${esc(p.name)}</h2><p class="dim">${esc(free ? 'Free agent' : (member?.[4] ?? club))}${member ? ' · ' + esc(member[2]) : ''} ${positions}</p></div><div class="ovr big">${ratingText(current)}</div></div>
+      `<div class="report">${face(p.uid, 64, clubColour(club))}<div class="grade position-badge role-${roleGroup(p.role)}">${esc(p.role)}</div><div><h2>${esc(p.name)}</h2><p class="dim">${esc(free ? 'Free agent' : (member?.[4] ?? club))}${member ? ' · ' + esc(member[2]) : ''} ${positions}</p></div><div class="ovr big">${ratingText(current)}</div></div>
       <div class="stats-row"><div class="stat"><span>Age</span><b>${age}</b></div><div class="stat"><span>Current ability</span><b>${ratingText(current)}</b></div><div class="stat"><span>Potential ability</span><b>${ratingText(potential)}</b></div></div>
       ${six}
       <div class="stats-row"><div class="stat"><span>Today's rating</span><b>${scouted ? mood.today : fogged(mood.today, Math.max(1, current.high - current.low), 99).low + '–' + fogged(mood.today, Math.max(1, current.high - current.low), 99).high}</b></div><div class="stat"><span>Form</span><b>${mood.form}</b>${bar(mood.form)}</div><div class="stat"><span>Morale</span><b>${mood.morale}</b>${bar(mood.morale)}</div><div class="stat"><span>Fitness</span>${ring(cond.fitness, 'Fitness')}</div></div>
