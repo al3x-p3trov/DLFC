@@ -14,7 +14,7 @@
  */
 
 import { freeAgents, releasePlayer, signFree, signingBonus, yearsLeft } from '../../game/contracts';
-import { spreadPayment } from '../../game/finance';
+import { addOnPayment, spreadPayment } from '../../game/finance';
 import { swapCost, swapPlayers } from '../../game/swap';
 import { askingPrice, balance, INSTALMENT_GAP, loanBlock, loanFee, MAX_SQUAD_SIZE, ovrOf, rankIn, squadOf, valueOf, wageOf } from '../../game/market';
 import { conditionAt } from '../../game/league';
@@ -38,6 +38,7 @@ const tone = (v: number): string => (v >= 17 ? 'x4' : v >= 13 ? 'x3' : v >= 8 ? 
 const OFFER_SHARES = [100, 97, 94, 91, 88, 85, 80];
 let offerShare = 100;
 let planParts = 1;
+let addOn = false;
 
 /** The screen for one player, by uid. */
 export const playerView = (uid: string): View => ({
@@ -118,12 +119,27 @@ export const playerView = (uid: string): View => ({
           c.refresh();
         },
       ) +
+      (planParts === 1
+        ? page.select(
+            'Add-on',
+            [
+              ['0', 'No add-on'],
+              ['1', '20% only after 10 appearances'],
+            ],
+            addOn ? '1' : '0',
+            (v) => {
+              addOn = v === '1';
+              c.refresh();
+            },
+          )
+        : '') +
       page.btn(
         'Offer ' + money(offer),
         () =>
           void c.deal((old) => {
             const r = negotiate(old, c.players ?? [], uid, Math.round((askingPrice(old, p) * offerShare) / 100 / 10) * 10);
-            return r.ok && planParts > 1 ? { ...r, season: spreadPayment(r.season, planParts) } : r;
+            if (!r.ok) return r;
+            return planParts > 1 ? { ...r, season: spreadPayment(r.season, planParts) } : addOn ? { ...r, season: addOnPayment(r.season) } : r;
           }),
         'primary',
         !window.open,

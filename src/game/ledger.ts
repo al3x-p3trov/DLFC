@@ -16,7 +16,21 @@
 
 import { matchdayAt, scheduleOf } from './fixtures';
 import type { Season } from './league';
-import { balance, FACILITIES, paymentsOf, fixtureNet, groundsIncome, parseGround, marketOf, staffOf, STAFF_LABELS, type Deal, type StaffRole } from './market';
+import {
+  ADDON_GAMES,
+  appearancesSince,
+  balance,
+  FACILITIES,
+  paymentsOf,
+  fixtureNet,
+  groundsIncome,
+  parseGround,
+  marketOf,
+  staffOf,
+  STAFF_LABELS,
+  type Deal,
+  type StaffRole,
+} from './market';
 import { squadOf } from './market';
 
 /** Win and draw bonuses paid per fixture, in k (see `fixtureNet`). */
@@ -120,7 +134,12 @@ export function ledgerOf(s: Season): LedgerEntry[] {
   for (const d of marketOf(s).deals) {
     const e = dealEntry(s, d, names);
     if (!e) continue;
-    if (d.kind === 'transfer' && d.plan) {
+    if (d.kind === 'transfer' && d.addon) {
+      const sign = Math.sign(e.amount);
+      out.push({ ...e, label: e.label + ' (add-on due later)', amount: sign * (d.fee - d.addon) });
+      const games = appearancesSince(s, d);
+      if (games.length >= ADDON_GAMES) out.push({ ...e, round: games[ADDON_GAMES - 1] + 1, label: e.label + ' (add-on paid)', amount: sign * d.addon });
+    } else if (d.kind === 'transfer' && d.plan) {
       const sign = Math.sign(e.amount);
       for (const [k, part] of paymentsOf(d).entries()) {
         if (part.round > s.log.length) continue;

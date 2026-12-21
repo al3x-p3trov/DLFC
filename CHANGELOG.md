@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Add-ons and training pitches.** Make a fifth of a fee an add-on paid after ten appearances. Build training pitches on the grounds: each lifts your training by one level (two at most).
 - **Player swaps.** On a league player's screen, offer one of your players in part exchange; you pay or receive the difference in asking prices (the other club wants a player within 8 rating points).
 - **Instalments.** Pay a transfer in two or three parts, one every six fixtures; unpaid parts are settled in the summer and show in the ledger.
 - **Club grounds on a grid.** Twelve plots to build a shop, fan cafe, car park, hotel or museum; each pays per fixture after it opens and stays with the club between seasons.

@@ -90,7 +90,8 @@
 - [x] Complete | Shortlists, rumours, deadline day and rival bids (shortlist and scouting in tests/staffing.test.ts; deadline day and rival bids in tests/world.test.ts; rumours in tests/inbox.test.ts).
 - [x] Complete | Offers, counter-offers and instalments (tests/market.test.ts, browser-checked).
 - [x] Complete | Player swaps with league clubs (tests/market.test.ts).
-- [ ] Add-ons, sell-on and release clauses (not built).
+- [x] Complete | Add-ons paid after ten appearances (tests/market.test.ts).
+- [ ] Sell-on and release clauses (not built).
 - [x] Complete | Player screen (tap any player card): six-number card and overall, 47 attributes by group, best positions, form, morale, today's rating, fitness, value, wage, contract. Other clubs' players show ranges until scouted (tests/profile.test.ts). Training and individual focus are separate items.
 - [x] Complete | Roles and instructions (player instructions, squad ranks, saved line-ups and the captain are done: tests/lineups.test.ts, browser-checked).
 - [x] Complete | Training (Club → Training): light, normal or intense schedule (recovery and injury odds in every match), up to three individual programmes (+1 rating a summer, +1 with a level 4 coach, +1 on intense) and position retraining for two reserves at a time that plays at 50%, then 75%, then 90% of the old rating (tests/training.test.ts). Training drills by attribute and per-player training reports are still open.
@@ -99,7 +100,7 @@
 - [x] Complete | Dressing room: groups, leaders, happiness and team talks (tests/club-life.test.ts, browser-checked).
 - [x] Complete | Board and press (Club → Board): season goals from club strength (finish place, wins), confidence from results, reputation that buys patience, a first bad season is a warning and a second is the sack at season end, press questions before each match (careful, measured or bold answers pay off after the next result) and board messages in the inbox (tests/board.test.ts). Sacking happens only at the end of a season; random events, board-funded budgets and cup objectives are still open.
 - [x] Complete | Youth mentors, youth loans, intake report and youth-league tables (tests/youth.test.ts, browser-checked). The league tables are indicative only; they do not play real matches.
-- [x] Complete | Club grounds on a 4 by 3 grid: shop, cafe, car park, hotel and museum with per-fixture income (tests/grounds.test.ts, browser-checked). Training pitches are not built.
+- [x] Complete | Club grounds on a 4 by 3 grid: shop, cafe, car park, hotel and museum with per-fixture income (tests/grounds.test.ts, browser-checked). Training pitches lift training by one level each (two at most; tests/market.test.ts).
 - [x] Complete | Trophy room, challenge goals and fan mood (tests/club-life.test.ts, browser-checked).
 - [ ] Classic mode and scenario starts (not built).
 - [x] Complete | Rest-of-the-world player pool for scouting: any of the 20,378 roster players can be scouted and signed (tests/world.test.ts).

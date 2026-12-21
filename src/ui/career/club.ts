@@ -286,7 +286,7 @@ export const groundsView: View = {
     const cells = Array.from({ length: GROUND_PLOTS }, (_, plot) => {
       const kind = built.get(plot);
       return kind
-        ? `<div class="plot built"><b>${esc(FACILITIES[kind].name)}</b><small>+${FACILITIES[kind].income}k a fixture</small></div>`
+        ? `<div class="plot built"><b>${esc(FACILITIES[kind].name)}</b><small>${FACILITIES[kind].income ? '+' + FACILITIES[kind].income + 'k a fixture' : '+1 training level'}</small></div>`
         : c.preview
           ? '<div class="plot"><small>Free plot</small></div>'
           : `<div class="plot free">${p.btn('Build here', () => void c.deal((old) => build(old, plot, pickedKind)))}</div>`;
@@ -298,7 +298,11 @@ export const groundsView: View = {
         'Facility to build',
         (Object.keys(FACILITIES) as FacilityKind[]).map((k): [string, string] => [
           k,
-          FACILITIES[k].name + ' · ' + money(FACILITIES[k].cost) + ' · +' + FACILITIES[k].income + 'k a fixture',
+          FACILITIES[k].name +
+            ' · ' +
+            money(FACILITIES[k].cost) +
+            ' · ' +
+            (FACILITIES[k].income ? '+' + FACILITIES[k].income + 'k a fixture' : '+1 training level'),
         ]),
         pickedKind,
         (v) => {

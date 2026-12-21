@@ -76,6 +76,25 @@ export interface Deal {
   section?: StandSection;
   /** A transfer paid in this many parts: one now and the rest every {@link INSTALMENT_GAP} fixtures. Absent means paid at once. */
   plan?: number;
+  /** Part of the fee in k that is paid only once the player has made {@link ADDON_GAMES} appearances for the buyer. */
+  addon?: number;
+}
+
+/** Appearances that trigger an add-on payment. */
+export const ADDON_GAMES = 10;
+/** Share of a fee that can be made an add-on. */
+export const ADDON_SHARE = 0.2;
+
+/** Fixtures (as log positions) after the deal in which the player played, oldest first. */
+export function appearancesSince(s: Season, d: Deal): number[] {
+  return s.log.flatMap((r, i) => (i >= d.round && r.reports?.some((e) => e.uid === d.uid && e.minutes > 0) ? [i] : []));
+}
+
+/** Part of a deal's fee paid by now: instalments, and the add-on once the games are played. */
+export function paidNow(s: Season, d: Deal): number {
+  if (d.plan) return paidOf(d, s.log.length);
+  if (!d.addon) return d.fee;
+  return d.fee - d.addon + (appearancesSince(s, d).length >= ADDON_GAMES ? d.addon : 0);
 }
 
 /** League fixtures between two instalments. */
@@ -273,6 +292,11 @@ export function staffOf(s: Season, clubId: string, settled = false): Staff {
     if (d.uid === 'stadium' && !settled && elapsedMatchdays(s, d.round) < BUILD_MATCHDAYS) continue;
     staff[d.uid as StaffRole] = Math.min(MAX_STAFF_LEVEL, staff[d.uid as StaffRole] + 1);
   }
+  // Training pitches lift the managed club's training by one level each (two at most); this is not kept in the saved level.
+  if (!settled && clubId === s.sides[0].id) {
+    const pitches = groundsOf(s).filter((g) => g.kind === 'pitch').length;
+    staff.training = Math.min(MAX_STAFF_LEVEL, staff.training + Math.min(2, pitches));
+  }
   return staff;
 }
 
@@ -313,7 +337,7 @@ export function balance(s: Season, clubId: string): number {
     } else if (SPENDING.includes(d.kind)) {
       if (d.to === clubId) total -= d.fee;
     } else {
-      const paid = d.plan ? paidOf(d, s.log.length) : d.fee;
+      const paid = paidNow(s, d);
       if (d.to === clubId) total -= paid;
       if (d.from === clubId) total += paid;
     }
@@ -328,6 +352,7 @@ export const FACILITIES = {
   carpark: { name: 'Car park', cost: 3000, income: 15 },
   hotel: { name: 'Hotel', cost: 15000, income: 90 },
   museum: { name: 'Museum', cost: 6000, income: 30 },
+  pitch: { name: 'Training pitch', cost: 10000, income: 0 },
 } as const;
 export type FacilityKind = keyof typeof FACILITIES;
 /** The grounds are a grid of plots, GROUND_COLS wide. */
@@ -765,6 +790,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       d.fee >= 0 &&
       Number.isInteger(d.round) &&
       d.round >= 0 &&
+      (d.addon === undefined || (d.kind === 'transfer' && !d.plan && Number.isInteger(d.addon) && d.addon > 0 && d.addon < d.fee)) &&
       (d.plan === undefined || (d.kind === 'transfer' && Number.isInteger(d.plan) && d.plan >= 2 && d.plan <= MAX_INSTALMENTS)) &&
       (d.section === undefined || (d.kind === 'staff' && d.uid === 'stadium' && (STAND_SECTIONS as readonly string[]).includes(d.section))) &&
       (d.watchLength === undefined || (d.kind === 'scout' && Number.isInteger(d.watchLength) && d.watchLength >= 1 && d.watchLength <= 4)) &&

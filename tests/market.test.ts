@@ -494,3 +494,44 @@ describe('swaps', () => {
     expect(swapPlayers(worse, target.uid, give.uid).ok).toBe(false);
   });
 });
+
+describe('add-ons and training pitches', () => {
+  it('holds back a fifth of the fee until ten appearances, in the budget and the ledger', async () => {
+    const { addOnPayment } = await import('../src/game/finance');
+    const { ledgerOf } = await import('../src/game/ledger');
+    let s: Season = fresh();
+    const target = squadOf(s.sides[1])[3];
+    const fee = askingPrice(s, target);
+    s = { ...s, market: { ...s.market!, budgets: { ...s.market!.budgets, [s.sides[0].id]: 1e7 } } };
+    const before = balance(s, s.sides[0].id);
+    const bought = ok(bid(s, s.sides[0].id, target.uid, fee));
+    const t = addOnPayment(bought);
+    const d = t.market!.deals.find((x) => x.kind === 'transfer')!;
+    expect(d.addon).toBe(Math.round(fee * 0.2));
+    expect(balance(t, t.sides[0].id)).toBe(before - fee + d.addon!);
+    expect(() => validateSave(JSON.parse(JSON.stringify(t)))).not.toThrow();
+    expect(addOnPayment(addOnPayment(t))).toEqual(t);
+    // Ten appearances pay the rest.
+    let u = t;
+    for (let i = 0; i < 12; i++) {
+      u = record(u, { index: i, seed: u.seed + i, mode: 'sim', score: [0, 0], goals: [], reports: [{ uid: target.uid, minutes: 90, yellow: 0, red: false }] });
+    }
+    expect(ledgerOf(u).filter((e) => e.category === 'Player signings')).toHaveLength(2);
+    expect(balance(u, u.sides[0].id)).toBeLessThanOrEqual(before - fee + 12 * 1e6);
+    const bad = { ...t, market: { ...t.market!, deals: t.market!.deals.map((x) => ({ ...x, addon: x.fee })) } };
+    expect(() => validateSave(JSON.parse(JSON.stringify(bad)))).toThrow();
+  });
+  it('lifts training by one level per pitch, two at most, without saving it into the staff level', async () => {
+    const { build } = await import('../src/game/grounds');
+    const { staffOf } = await import('../src/game/market');
+    let s: Season = fresh();
+    s = { ...s, market: { ...s.market!, budgets: { ...s.market!.budgets, [s.sides[0].id]: 1e7 } } };
+    const base = staffOf(s, s.sides[0].id).training;
+    const r1 = ok(build(s, 0, 'pitch'));
+    expect(staffOf(r1, r1.sides[0].id).training).toBe(Math.min(5, base + 1));
+    const r3 = ok(build(ok(build(r1, 1, 'pitch')), 2, 'pitch'));
+    expect(staffOf(r3, r3.sides[0].id).training).toBe(Math.min(5, base + 2));
+    expect(staffOf(r3, r3.sides[0].id, true).training).toBe(base);
+    expect(staffOf(r3, r3.sides[1].id).training).toBe(staffOf(s, s.sides[1].id).training);
+  });
+});

@@ -16,7 +16,7 @@
 
 import { scheduleOf } from './fixtures';
 import type { Season } from './league';
-import { balance, debtOf, fixtureNet, INSTALMENT_GAP, MAX_INSTALMENTS, marketOf, staffOf, wageBill, type BidResult, type Deal } from './market';
+import { ADDON_SHARE, balance, debtOf, fixtureNet, INSTALMENT_GAP, MAX_INSTALMENTS, marketOf, staffOf, wageBill, type BidResult, type Deal } from './market';
 
 /** The most the bank lends in total, in k. */
 export const BANK_LIMIT = 50000;
@@ -35,6 +35,16 @@ export function spreadPayment(s: Season, plan: number): Season {
   const at = m.deals.map((d) => d.kind === 'transfer' && d.to === me(s) && !d.plan).lastIndexOf(true);
   if (at < 0) return s;
   return { ...s, market: { ...m, deals: m.deals.map((d, i) => (i === at ? { ...d, plan } : d)) } };
+}
+
+/** Make the most recent transfer the managed club bought partly an add-on: 20% of the fee is paid only after ten appearances. */
+export function addOnPayment(s: Season): Season {
+  const m = marketOf(s);
+  const at = m.deals.map((d) => d.kind === 'transfer' && d.to === me(s) && !d.plan && !d.addon).lastIndexOf(true);
+  if (at < 0) return s;
+  const addon = Math.round(m.deals[at].fee * ADDON_SHARE);
+  if (addon < 1 || addon >= m.deals[at].fee) return s;
+  return { ...s, market: { ...m, deals: m.deals.map((d, i) => (i === at ? { ...d, addon } : d)) } };
 }
 
 /** How much more the bank would lend. */
