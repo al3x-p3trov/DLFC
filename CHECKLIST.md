@@ -135,8 +135,8 @@
 - [x] Complete | World pool of all players, not only the league clubs; transfer windows from the calendar; rival bids and deadline day; loans abroad end at season end with no duplicates (tests/world.test.ts).
 
 ### 8.5 Training
-- [ ] One team training plan applied to the whole squad.
-- [ ] Two individual sessions a week for any player; replaces the three permanent programmes.
+- [x] Complete | One team training plan applied to the whole squad (tests/training.test.ts; browser: Attack plan selected and shown).
+- [x] Complete | Two individual sessions a week for any player; replaces the three permanent programmes (tests/training.test.ts; browser: two sessions booked, buttons disabled at zero).
 
 ### 8.6 Academy
 - [ ] Academy screen of age-group boxes; tap a box for that team's players.

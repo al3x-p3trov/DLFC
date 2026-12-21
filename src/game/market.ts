@@ -618,9 +618,15 @@ function validateTraining(t: Training): void {
     typeof t === 'object' &&
     t !== null &&
     ['light', 'normal', 'intense'].includes(t.intensity) &&
-    Array.isArray(t.focus) &&
-    t.focus.length <= 3 &&
-    t.focus.every((u) => typeof u === 'string' && !!u && u.length <= 64) &&
+    ['balanced', 'attack', 'defence', 'fitness'].includes(t.plan) &&
+    (t.sessions === undefined ||
+      (typeof t.sessions === 'object' &&
+        t.sessions !== null &&
+        Number.isInteger(t.sessions.week) &&
+        t.sessions.week >= 1 &&
+        Array.isArray(t.sessions.uids) &&
+        t.sessions.uids.length <= 2 &&
+        t.sessions.uids.every((u) => typeof u === 'string' && !!u && u.length <= 64))) &&
     typeof t.retrain === 'object' &&
     t.retrain !== null &&
     Object.keys(t.retrain).length <= 2 &&

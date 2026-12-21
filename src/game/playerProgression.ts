@@ -20,7 +20,7 @@ import { abilityOf } from './playerAbility';
 import { FULL_MATCH_MINUTES, hash } from './condition';
 import { bestXI, marketOf, staffOf } from './market';
 import { fixturesPerMatchday, leagueSchedule, matchdayAt, matchdayCount } from './fixtures';
-import { trainingOf, type Intensity } from './training';
+import { clearSessions, planFactor, SESSION_BOOST, trainingOf, type Intensity, type TeamPlan } from './training';
 import type { CareerDivision } from './careerPyramid';
 
 /** Training quality: coaching departments and the manager's schedule affect weekly progress. */
@@ -48,10 +48,17 @@ export function progressPlayer(p: Starter, minutes: number, quality = 1): Starte
   return { ...p, ...a, current, ovr: current, development };
 }
 
-function progressSide(side: ClubSide, minutes: ReadonlyMap<string, number>, quality: number, focus: ReadonlySet<string> = new Set()): ClubSide {
+function progressSide(
+  side: ClubSide,
+  minutes: ReadonlyMap<string, number>,
+  quality: number,
+  plan: TeamPlan = 'balanced',
+  sessions: readonly string[] = [],
+): ClubSide {
   let changed = false;
   const progress = (p: Starter) => {
-    const next = progressPlayer(p, minutes.get(p.uid) ?? 0, focus.has(p.uid) ? quality * 1.18 : quality);
+    const extra = sessions.filter((u) => u === p.uid).length;
+    const next = progressPlayer(p, minutes.get(p.uid) ?? 0, quality * planFactor(plan, p.role, abilityOf(p).age) * (1 + SESSION_BOOST * extra));
     changed ||= next.current !== p.current;
     return next;
   };
@@ -84,17 +91,17 @@ export function progressMatchday(s: Season, first: number): Season {
   const minutes = new Map<string, number>();
   for (const result of s.log.slice(start)) for (const r of result.reports ?? []) minutes.set(r.uid, r.minutes + (minutes.get(r.uid) ?? 0));
   const training = trainingOf(s);
-  const focus = new Set(training.focus);
+  const sessions = training.sessions && training.sessions.week === week + 1 ? training.sessions.uids : [];
   const sides = s.sides.map((side, i) => {
     const staff = staffOf(s, side.id);
     const managed = i === 0 && !s.unemployed;
     const quality = trainingQuality(staff.coach, staff.assistant, managed ? training.intensity : 'normal');
-    return progressSide(side, minutes, quality, managed ? focus : undefined);
+    return managed ? progressSide(side, minutes, quality, training.plan, sessions) : progressSide(side, minutes, quality);
   });
   const pyramid = s.pyramid && { ...s.pyramid, divisions: s.pyramid.divisions.map((division) => progressInactiveWeek(s, division, week)) };
   const market = marketOf(s);
   const pool = market.pool?.map((p) => progressPlayer(p, 0));
-  return { ...s, sides, ...(pyramid ? { pyramid } : {}), market: { ...market, ...(pool ? { pool } : {}) } };
+  return clearSessions({ ...s, sides, ...(pyramid ? { pyramid } : {}), market: { ...market, ...(pool ? { pool } : {}) } });
 }
 
 /** Advance a footballer's age by a season; older players retire at a deterministic age from 39 to 43. */

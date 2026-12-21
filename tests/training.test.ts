@@ -17,7 +17,21 @@ import { applyReport } from '../src/game/condition';
 import { createSeason, next, record, recordMatchday, rollover, type Season } from '../src/game/league';
 import { validateSave } from '../src/game/leagueSave';
 import { marketOf, ovrOf, squadOf } from '../src/game/market';
-import { loadOf, MAX_FOCUS, RETRAIN_SHARE, setIntensity, startRetrain, toggleFocus, trainingOf } from '../src/game/training';
+import {
+  cancelSession,
+  giveSession,
+  loadOf,
+  planFactor,
+  RETRAIN_SHARE,
+  sessionsGiven,
+  sessionsLeft,
+  SESSIONS_PER_WEEK,
+  setIntensity,
+  setPlan,
+  startRetrain,
+  trainingOf,
+  trainingWeek,
+} from '../src/game/training';
 import { selectSide, type Member } from '../src/sim/clubs';
 
 const club = (name: string, k: number) =>
@@ -76,18 +90,55 @@ describe('intensity', () => {
   });
 });
 
-describe('individual focus', () => {
-  it('holds up to three players and rejects strangers', () => {
-    let s = fresh();
-    const squad = squadOf(s.sides[0]);
-    for (let i = 0; i < MAX_FOCUS; i++) s = ok(toggleFocus(s, squad[i].uid)).season;
-    expect(trainingOf(s).focus).toHaveLength(3);
-    expect(toggleFocus(s, squad[5].uid).ok).toBe(false);
-    expect(toggleFocus(s, 'nobody').ok).toBe(false);
-    expect(trainingOf(ok(toggleFocus(s, squad[0].uid)).season).focus).toHaveLength(2);
+describe('team plan', () => {
+  it('defaults to balanced, applies to the whole squad and returns to a plain market when balanced again', () => {
+    const s = fresh();
+    expect(trainingOf(s).plan).toBe('balanced');
+    const a = setPlan(s, 'attack');
+    expect(trainingOf(a).plan).toBe('attack');
+    expect(marketOf(setPlan(a, 'balanced')).training).toBeUndefined();
+    expect(validateSave(JSON.parse(JSON.stringify(a))).market?.training?.plan).toBe('attack');
   });
 
-  it('increases weekly development with focus and an intense schedule when the player gets minutes', () => {
+  it('favours the roles it trains and eases the decline of older players with fitness work', () => {
+    expect(planFactor('attack', 'FWD', 25)).toBeGreaterThan(planFactor('attack', 'DEF', 25));
+    expect(planFactor('defence', 'DEF', 25)).toBeGreaterThan(planFactor('defence', 'FWD', 25));
+    expect(planFactor('fitness', 'MID', 33)).toBeGreaterThan(planFactor('fitness', 'MID', 22));
+    expect(planFactor('balanced', 'GK', 20)).toBe(1);
+  });
+});
+
+describe('individual sessions', () => {
+  it('gives two a week, rejects strangers and lets the manager take one back', () => {
+    let s = fresh();
+    const squad = squadOf(s.sides[0]);
+    expect(sessionsLeft(s)).toBe(SESSIONS_PER_WEEK);
+    s = ok(giveSession(s, squad[0].uid)).season;
+    s = ok(giveSession(s, squad[0].uid)).season;
+    expect(sessionsGiven(s)).toEqual([squad[0].uid, squad[0].uid]);
+    expect(sessionsLeft(s)).toBe(0);
+    expect(giveSession(s, squad[5].uid).ok).toBe(false);
+    expect(giveSession(fresh(), 'nobody').ok).toBe(false);
+    const undone = cancelSession(s, squad[0].uid);
+    expect(sessionsLeft(undone)).toBe(1);
+    expect(sessionsLeft(cancelSession(cancelSession(undone, squad[0].uid), squad[0].uid))).toBe(2);
+    expect(marketOf(cancelSession(cancelSession(s, squad[0].uid), squad[0].uid)).training).toBeUndefined();
+  });
+
+  it('are used up by the matchday and come back the next week', () => {
+    let s = fresh();
+    const who = squadOf(s.sides[0])[3].uid;
+    s = ok(giveSession(ok(giveSession(s, who)).season, who)).season;
+    const week = trainingWeek(s);
+    while (trainingWeek(s) === week) {
+      const f = next(s);
+      s = recordMatchday(s, { index: f.index, seed: f.seed, mode: 'sim', score: [1, 0], goals: [] });
+    }
+    expect(sessionsLeft(s)).toBe(SESSIONS_PER_WEEK);
+    expect(sessionsGiven(s)).toEqual([]);
+  });
+
+  it('increase weekly development with the team plan and an intense schedule when the player gets minutes', () => {
     const s = fresh();
     const who = s.sides[0].starters[3];
     const base = {
@@ -113,17 +164,17 @@ describe('individual focus', () => {
       return ovrOf(p) + (p.development ?? 0);
     };
     const plain = playWeeks(base);
-    const focused = playWeeks(ok(toggleFocus(base, who.uid)).season);
-    const hard = playWeeks(setIntensity(ok(toggleFocus(base, who.uid)).season, 'intense'));
-    expect(focused).toBeGreaterThan(plain);
-    expect(hard).toBeGreaterThan(focused);
+    const boosted = playWeeks(ok(giveSession(base, who.uid)).season);
+    const hard = playWeeks(setIntensity(ok(giveSession(base, who.uid)).season, 'intense'));
+    expect(boosted).toBeGreaterThan(plain);
+    expect(hard).toBeGreaterThan(boosted);
   });
 
-  it('stays valid in a save and drops players who left', () => {
-    let s = ok(toggleFocus(fresh(), squadOf(fresh().sides[0])[3].uid)).season;
-    expect(validateSave(JSON.parse(JSON.stringify(s))).market?.training?.focus).toHaveLength(1);
-    s = { ...s, market: { ...marketOf(s), training: { ...trainingOf(s), focus: ['ghost'] } } };
-    expect(trainingOf(rollover(play(s))).focus).toEqual([]);
+  it('stays valid in a save and is cleared by the summer', () => {
+    let s = ok(giveSession(fresh(), squadOf(fresh().sides[0])[3].uid)).season;
+    expect(validateSave(JSON.parse(JSON.stringify(s))).market?.training?.sessions?.uids).toHaveLength(1);
+    s = { ...s, market: { ...marketOf(s), training: { ...trainingOf(s), sessions: { week: 1, uids: ['ghost'] } } } };
+    expect(trainingOf(rollover(play(s))).sessions).toBeUndefined();
   });
 });
 

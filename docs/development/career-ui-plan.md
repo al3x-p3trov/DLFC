@@ -59,7 +59,7 @@ Status: **built** = game logic and tests exist (a text UI exists); **screen** = 
 | Negotiation stages, fees in instalments, add-ons, clauses, swaps | Transfers | planned |
 | Player attributes, FIFA overall, form and morale, six-number card | Squad, player screen | built, screen (tap any player card) |
 | Roles and instructions, saved line-ups, squad ranks, captain | Team management | planned |
-| Training schedule, individual focus, position retraining | Player development → Training | built, screen |
+| Team training plan, schedule, two weekly extra sessions, position retraining | Player development → Training | built, screen |
 | Finances: income sources, investments, loans, forecasts, fair play | My club → Finances | planned (basic balance only) |
 | Stats: player and team, leaders, records, comparison | Statistics | built, screens |
 | Dressing room: groups, leaders, team talks | Team management | planned |
