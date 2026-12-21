@@ -31,7 +31,9 @@ import {
   balance,
   fixtureNet,
   loanFee,
+  MAX_SQUAD_SIZE,
   MAX_STAFF_LEVEL,
+  marketOf,
   ovrOf,
   staffOf,
   stadiumWork,
@@ -65,6 +67,7 @@ import { activeBands, ageLabel, BANDS, GRADUATE_AGE, MIN_PROMOTE_AGE, trainingBo
 import { promoteFirst, promoteTeam, teamsOf } from '../../game/academyActions';
 import { yearsLeft } from '../../game/contracts';
 import { conditionOf, MENTALITIES, missingCover } from '../../game/condition';
+import { releasePlayer } from '../../game/contracts';
 import { bar, esc, money, pips, ring, roleGroup, Page } from './kit';
 import {
   ADVERT_COST,
@@ -433,23 +436,62 @@ export const squadView: View = {
     const me = s.sides[0];
     const book = conditionAt(s);
     const page = new Page();
+    const rank = { GK: 0, DEF: 1, MID: 2, FWD: 3 };
+    const orders: Record<string, (a: (typeof me.starters)[number], b: (typeof me.starters)[number]) => number> = {
+      overall: (a, b) => ovrOf(b) - ovrOf(a),
+      role: (a, b) => rank[a.role] - rank[b.role] || ovrOf(b) - ovrOf(a),
+      wage: (a, b) => wageOf(b) - wageOf(a),
+      contract: (a, b) => yearsLeft(a) - yearsLeft(b),
+    };
+    const order = sortKey in orders ? sortKey : 'overall';
+    const borrowed = new Set(
+      marketOf(s)
+        .deals.filter((d) => d.kind === 'loan' && d.to === me.id)
+        .map((d) => d.uid),
+    );
     const row = (q: (typeof me.starters)[number]) => {
       const cond = conditionOf(book, q.uid);
       const status = [
         cond.injured > 0 ? `<span class="tag bad">Injured ${cond.injured}</span>` : '',
         cond.banned > 0 ? `<span class="tag bad">Banned ${cond.banned}</span>` : '',
+        borrowed.has(q.uid) ? '<span class="tag">On loan</span>' : '',
       ].join('');
-      return `<tr><td>${c.preview ? esc(q.name) : page.btn(q.name, () => c.open(playerView(q.uid)), 'squad-player')}${status}</td><td><span class="role-label role-${roleGroup(q.role)}">${esc(q.role)}</span></td><td>${yearsLeft(q)}</td><td>${money(wageOf(q))}</td><td>${ovrOf(q)}</td><td>${ring(cond.fitness, 'Fitness')}</td></tr>`;
+      const release =
+        c.preview || borrowed.has(q.uid)
+          ? ''
+          : page.btn(
+              'Release',
+              () => void (confirm('Release ' + q.name + '? He leaves for nothing and becomes a free agent.') && c.deal((old) => releasePlayer(old, q.uid))),
+            );
+      return `<tr><td>${c.preview ? esc(q.name) : page.btn(q.name, () => c.open(playerView(q.uid)), 'squad-player')}${status}</td><td><span class="role-label role-${roleGroup(q.role)}">${esc(q.role)}</span></td><td>${yearsLeft(q)}</td><td>${money(wageOf(q))}</td><td>${ovrOf(q)}</td><td>${ring(cond.fitness, 'Fitness')}</td><td>${release}</td></tr>`;
     };
-    const table = (title: string, players: typeof me.starters) =>
-      `<h3>${title}</h3><div class="scroll-x"><table class="grid squad-table" aria-label="${title}"><thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Contract (yr)</th><th scope="col">Weekly wage</th><th scope="col">Overall</th><th scope="col">Fitness</th></tr></thead><tbody>${players.map(row).join('') || '<tr><td colspan="6">No players.</td></tr>'}</tbody></table></div>`;
+    const table = (title: string, players: typeof me.starters, sorted: boolean) =>
+      `<h3>${title}</h3><div class="scroll-x"><table class="grid squad-table" aria-label="${title}"><thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Contract (yr)</th><th scope="col">Weekly wage</th><th scope="col">Overall</th><th scope="col">Fitness</th><th scope="col"></th></tr></thead><tbody>${(sorted ? [...players].sort(orders[order]) : players).map(row).join('') || '<tr><td colspan="7">No players.</td></tr>'}</tbody></table></div>`;
     const warn = missingCover(me, book);
+    const total = me.starters.length + me.bench.length;
     page.mount(
       box,
-      `${warn.length ? `<p class="warn">No cover for ${esc(warn.join(', '))}.</p>` : ''}${table('Starting line-up', me.starters)}${table('Reserves', me.bench)}`,
+      `<div class="stats-row"><div class="stat"><span>Players</span><b>${total} of ${MAX_SQUAD_SIZE}</b></div><div class="stat"><span>Weekly wages</span><b>${money([...me.starters, ...me.bench].reduce((a, q) => a + wageOf(q), 0))}</b></div></div>
+      ${total >= MAX_SQUAD_SIZE ? '<p class="warn">Your squad is full. Release or sell a player before you sign anyone.</p>' : ''}
+      ${warn.length ? `<p class="warn">No cover for ${esc(warn.join(', '))}.</p>` : ''}
+      ${page.select(
+        'Sort reserves by',
+        [
+          ['overall', 'Overall'],
+          ['role', 'Position'],
+          ['wage', 'Wage'],
+          ['contract', 'Contract'],
+        ],
+        order,
+        (v) => {
+          sortKey = v;
+          c.refresh();
+        },
+      )}${table('Starting line-up', me.starters, false)}${table('Reserves', me.bench, true)}`,
     );
   },
 };
+let sortKey = 'overall';
 
 /** Formation, match approach and the eleven in each slot of the shape. */
 export const tacticsView: View = {

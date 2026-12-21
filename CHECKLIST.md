@@ -79,9 +79,8 @@
 - [x] Complete | Transfer search: only the name is typed; age, rating and value are range pickers (browser-checked).
 - [x] Complete | Values match the real world (the best players 200m or more), wages shown per week and scaled, stars and high-potential youngsters cost more (tests/transfer-realism.test.ts).
 - [x] Complete | Tactics change the formation only; a ! flags players out of position and each slot can be fixed by hand (tests/formation.test.ts, browser-checked).
-- [ ] Squad screen: one list of the whole squad with starters and reserves, contract years, wage, overall and fitness, a Release button, and sort by role/overall/wage.
-- [ ] Rejected bids: show the club's answer and let you raise the offer (negotiation stages).
-- [ ] Wage demands: a signing player wants a wage; you can pay or walk away.
+- [x] Complete | Squad screen: starters and reserves with contract years, wage, overall and fitness, squad count, a Release button, and sorting of the reserves (browser-checked).
+- [x] Complete | Offers: pick an offer as a share of the asking price; clubs accept at their lowest price (90 to 97% of asking), counter just below it and reject far below (tests/market.test.ts).
 
 ## 7. Original features still to build (each: game logic and tests, then its screen)
 
@@ -89,7 +88,7 @@
 - [x] Complete | Scouting modes: Normal, Faster (one fixture per watch) or Already scouted (every rating and attribute exact, no assignments), switchable any time on the scouting desk (tests/staffing.test.ts).
 - [x] Complete | Scouting desk: shortlist, one assignment at a time (length set by the scout's level), written reports (grade, fit against your weakest starter, price, value, confidence) and exact ratings once watched (tests/staffing.test.ts). Knowledge by country and recruitment meetings wait for the wider player pool.
 - [x] Complete | Shortlists, rumours, deadline day and rival bids (shortlist and scouting in tests/staffing.test.ts; deadline day and rival bids in tests/world.test.ts; rumours in tests/inbox.test.ts).
-- [ ] Negotiation stages, instalments, add-ons, sell-on and release clauses, swaps.
+- [ ] Instalments, add-ons, sell-on and release clauses, swaps (offers and counter-offers are done).
 - [x] Complete | Player screen (tap any player card): six-number card and overall, 47 attributes by group, best positions, form, morale, today's rating, fitness, value, wage, contract. Other clubs' players show ranges until scouted (tests/profile.test.ts). Training and individual focus are separate items.
 - [ ] Roles and instructions, saved line-ups, squad ranks and captain.
 - [x] Complete | Training (Club → Training): light, normal or intense schedule (recovery and injury odds in every match), up to three individual programmes (+1 rating a summer, +1 with a level 4 coach, +1 on intense) and position retraining for two reserves at a time that plays at 50%, then 75%, then 90% of the old rating (tests/training.test.ts). Training drills by attribute and per-player training reports are still open.

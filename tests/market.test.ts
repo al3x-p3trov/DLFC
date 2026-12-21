@@ -20,8 +20,10 @@ import {
   MAX_DEALS,
   MAX_SQUAD_SIZE,
   limitSquad,
+  answerOffer,
   LOAN_CORE,
   rankIn,
+  reservePrice,
   sell,
   squadOf,
   staffOf,
@@ -190,8 +192,24 @@ describe('transfers', () => {
     const ask = askingPrice(s, target);
     const low = bid(s, buyer(), target.uid, Math.round(ask * 0.5));
     expect(low.ok).toBe(false);
-    const near = bid(s, buyer(), target.uid, Math.round(ask * 0.95));
-    expect(near.ok === false && near.counter).toBe(ask);
+    const reserve = reservePrice(s, target);
+    expect(reserve).toBeLessThanOrEqual(ask);
+    expect(reserve).toBeGreaterThanOrEqual(Math.round(ask * 0.89));
+    const near = bid(s, buyer(), target.uid, Math.round(reserve * 0.95));
+    expect(near.ok === false && near.counter).toBe(reserve);
+  });
+  it('haggles: an offer at the lowest price is accepted for less than the asking price, and answers are consistent', () => {
+    const s = fresh();
+    const target = squadOf(s.sides[1])[3];
+    const reserve = reservePrice(s, target);
+    expect(answerOffer(s, target, askingPrice(s, target))).toEqual({ answer: 'accept' });
+    expect(answerOffer(s, target, reserve)).toEqual({ answer: 'accept' });
+    expect(answerOffer(s, target, reserve - 10)).toEqual(reserve - 10 >= reserve * 0.9 ? { answer: 'counter', price: reserve } : { answer: 'reject' });
+    expect(answerOffer(s, target, Math.round(reserve * 0.5))).toEqual({ answer: 'reject' });
+    const before = balance(s, buyer());
+    const deal = bid(s, buyer(), target.uid, reserve);
+    if (!deal.ok) throw Error(deal.reason);
+    expect(balance(deal.season, buyer())).toBe(before - reserve);
   });
   it('refuses when the buyer cannot pay, the seller would lack a keeper or sink too small', () => {
     const s = fresh();

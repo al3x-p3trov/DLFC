@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Changed
+- **Haggling.** Choose an offer as a share of the asking price. Clubs accept their lowest price (90 to 97% of asking), counter a little below it and reject far below. The squad screen shows the squad count, a Release button and sorting.
 - **Tactics change the shape, not the players.** Picking a formation keeps your eleven and moves them to the slots that suit them best. A ! marks anyone out of position, and each slot has a picker to fix it; "Pick the best eleven" fills the shape automatically. A player out of position is a little slower and tires sooner.
 - **Realistic transfers.** The best players are now worth 200m or more, and clubs know it: stars cost 2.5% more for every rating point above 75, and young players with room to grow cost up to 40% extra. Wages are shown per week and grow slowly for stars. Money is shown as k, m and bn. Clubs only lend players outside their best fourteen, and never anyone far better than your own first team. A full squad now tells you to release or sell someone instead of releasing a player for you; you can release a player from his own screen. The transfer search uses range pickers (age, rating, value) instead of typed numbers; only the name is typed.
 

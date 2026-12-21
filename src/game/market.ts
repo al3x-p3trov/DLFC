@@ -310,6 +310,24 @@ export function askingPrice(s: Season, p: Starter): number {
   const growth = a.age < 24 ? Math.min(0.4, Math.max(0, a.potential - a.current) * 0.02) : 0;
   return Math.round((valueOf(p) * (premium + star + growth)) / 10) * 10;
 }
+/**
+ * The lowest fee in k a club will really take: 90% to 97% of the asking price, repeatable per player.
+ * Offers between this and the asking price are accepted; offers a little below it get a counter-offer at
+ * this price; offers more than 10% below it are rejected outright.
+ */
+export function reservePrice(s: Season, p: Starter): number {
+  const share = 0.9 + (hash(s.seed, p.uid, 'reserve') % 8) / 100;
+  return Math.round((askingPrice(s, p) * share) / 10) * 10;
+}
+
+/** What a club says to an offer in k: accepted, a counter at its lowest price, or a refusal. */
+export function answerOffer(s: Season, p: Starter, offer: number): { answer: 'accept' } | { answer: 'counter'; price: number } | { answer: 'reject' } {
+  const reserve = reservePrice(s, p);
+  if (offer >= reserve) return { answer: 'accept' };
+  if (offer >= reserve * 0.9) return { answer: 'counter', price: reserve };
+  return { answer: 'reject' };
+}
+
 /** Loan fee in k: 10% of value for the rest of the season. */
 export const loanFee = (p: Starter): number => Math.round((valueOf(p) * 0.1) / 10) * 10;
 
@@ -447,9 +465,9 @@ export function bid(s: Season, buyerId: string, uid: string, fee: number, kind: 
     return { ok: false, reason: s.sides[seller].name + ' cannot spare a ' + player.role + '.' };
   if (balance(s, buyerId) < price) return { ok: false, reason: 'Not enough money. You have ' + balance(s, buyerId) + 'k.' };
   if (kind === 'transfer') {
-    const ask = askingPrice(s, player);
-    if (price < ask * 0.9) return { ok: false, reason: 'Offer rejected.' };
-    if (price < ask) return { ok: false, reason: 'They want ' + ask + 'k.', counter: ask };
+    const reply = answerOffer(s, player, price);
+    if (reply.answer === 'reject') return { ok: false, reason: 'Offer rejected. That is far too low.' };
+    if (reply.answer === 'counter') return { ok: false, reason: 'They want ' + reply.price + 'k.', counter: reply.price };
   }
   const protectedUids = borrowedUids(s, buyerId);
   if (kind === 'loan') protectedUids.add(uid);

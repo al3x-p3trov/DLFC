@@ -23,6 +23,7 @@ import { careerClubs } from './careerPyramid';
 import { hash } from './condition';
 import type { Season } from './league';
 import {
+  answerOffer,
   askingPrice,
   balance,
   bestXI,
@@ -95,9 +96,9 @@ function acceptWorld(s: Season, candidate: TransferCandidate, fee: number, kind:
   if (dealsDone(s, buyerSide.id) >= MAX_DEALS) return { ok: false, reason: 'You have reached ' + MAX_DEALS + ' deals this season.' };
   if (balance(s, buyerSide.id) < price) return { ok: false, reason: 'Not enough money. You have ' + balance(s, buyerSide.id) + 'k.' };
   if (kind === 'transfer') {
-    const ask = askingPrice(s, player);
-    if (price < ask * 0.9) return { ok: false, reason: 'Offer rejected.' };
-    if (price < ask) return { ok: false, reason: 'They want ' + ask + 'k.', counter: ask };
+    const reply = answerOffer(s, player, price);
+    if (reply.answer === 'reject') return { ok: false, reason: 'Offer rejected. That is far too low.' };
+    if (reply.answer === 'counter') return { ok: false, reason: 'They want ' + reply.price + 'k.', counter: reply.price };
   }
   const protectedUids = borrowedUids(s, buyerSide.id);
   if (kind === 'loan') protectedUids.add(player.uid);

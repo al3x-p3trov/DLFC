@@ -32,6 +32,10 @@ import { reportView } from './scout';
 /** The tone class of an attribute value: low, middling, good, excellent. */
 const tone = (v: number): string => (v >= 17 ? 'x4' : v >= 13 ? 'x3' : v >= 8 ? 'x2' : 'x1');
 
+/** Offers the manager can make, as a share of the asking price. */
+const OFFER_SHARES = [100, 97, 94, 91, 88, 85, 80];
+let offerShare = 100;
+
 /** The screen for one player, by uid. */
 export const playerView = (uid: string): View => ({
   title: 'Player',
@@ -91,12 +95,23 @@ export const playerView = (uid: string): View => ({
         : '';
     const listed = (s.market?.shortlist ?? []).includes(uid);
     const window = windowStatus(s);
-    const buy = page.btn(
-      'Buy ' + money(askingPrice(s, p)),
-      () => void c.deal((old) => negotiate(old, c.players ?? [], uid, askingPrice(old, p))),
-      'primary',
-      !window.open,
-    );
+    const offer = Math.round((askingPrice(s, p) * offerShare) / 100 / 10) * 10;
+    const buy =
+      page.select(
+        'Your offer',
+        OFFER_SHARES.map((n): [string, string] => [String(n), n === 100 ? 'Asking price' : n + '% of the asking price']),
+        String(offerShare),
+        (v) => {
+          offerShare = Number(v);
+          c.refresh();
+        },
+      ) +
+      page.btn(
+        'Offer ' + money(offer),
+        () => void c.deal((old) => negotiate(old, c.players ?? [], uid, Math.round((askingPrice(old, p) * offerShare) / 100 / 10) * 10)),
+        'primary',
+        !window.open,
+      );
     const loanReason = !own && !free ? loanBlock(s.sides[0], p, sideIndex > 0 ? rankIn(squadOf(s.sides[sideIndex]), uid) : (abroad?.rank ?? 99)) : undefined;
     const full = squadOf(s.sides[0]).length >= MAX_SQUAD_SIZE;
     const loan = page.btn(
