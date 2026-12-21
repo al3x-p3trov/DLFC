@@ -20,7 +20,7 @@ import { searchTransfers, sortTransfers, transferOptions, transferPool, type Tra
 import type { Role } from '../../sim/config';
 import { abilityOf } from '../../game/playerAbility';
 import { searchFreeAgents, MAX_YEARS, renew, renewalCost, signFree, signingBonus, yearsLeft } from '../../game/contracts';
-import { esc, money, Page, roleGroup } from './kit';
+import { badge, esc, money, Page, roleGroup } from './kit';
 import type { Ctx, View } from './shell';
 import { scoutingView, shortlistView } from './scout';
 import { playerView } from './player';
@@ -137,17 +137,19 @@ export function transfersView(): View {
           'sort-key',
         );
       const table = results
-        ? `<p class="dim">${results.length.toLocaleString('en')} matching players</p><div class="scroll-x"><table class="grid transfer-results"><thead><tr>
-        <th scope="col">${column('Name', 'name')}</th><th scope="col">Pos</th><th scope="col">${column('Age', 'age')}</th><th scope="col">${column('Club', 'club')}</th><th scope="col">${column('Value', 'value')}</th></tr></thead><tbody>
-        ${
+        ? `<p class="dim">${results.length.toLocaleString('en')} matching players</p>
+        <div class="sortbar">${column('Name', 'name')}${column('Age', 'age')}${column('Club', 'club')}${column('Value', 'value')}</div>
+        <div class="plcs transfer-results">${
           results
             .slice(0, shown)
-            .map(
-              (r) =>
-                `<tr ${p.open(() => c.open(playerView(r.player.uid)))}><td>${esc(r.player.name)}</td><td>${esc(r.player.role)}</td><td>${r.age}</td><td>${esc(r.club)}${r.where === 'world' ? ' <small class="dim">' + esc(r.country) + '</small>' : ''}</td><td>${money(r.value)}</td></tr>`,
-            )
-            .join('') || '<tr><td colspan="5">No players match these filters.</td></tr>'
-        }</tbody></table></div>
+            .map((r) => {
+              const sr = scoutedRating(c.s, r.player);
+              const o = sr.estimate;
+              const tone = o >= 80 ? 'elite' : o >= 70 ? 'good' : o >= 60 ? 'mid' : 'low';
+              return `<div class="plc clickable" ${p.open(() => c.open(playerView(r.player.uid)))}><div class="pc-ovr ${tone}"><b class="${sr.exact ? '' : 'rng'}">${sr.exact ? o : sr.low + '–' + sr.high}</b><span class="role-label role-${roleGroup(r.player.role)}">${esc(r.player.role)}</span></div><div class="pc-main"><div class="pc-name">${esc(r.player.name)}</div><div class="pc-meta"><span>${badge(r.club, 18)} ${esc(r.club)}</span></div><div class="pc-meta"><span>🎂 ${r.age}</span><b>💰 ${money(r.value)}</b></div></div></div>`;
+            })
+            .join('') || '<p class="dim">No players match these filters.</p>'
+        }</div>
         ${
           results.length > shown
             ? p.btn('Show more', () => {

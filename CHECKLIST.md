@@ -179,7 +179,7 @@
 - [x] Complete | Half time with a banner, a 4 second stop, and teams changing ends (tests/halftime.test.ts).
 - [x] Complete | Extra time (2 x 15 minutes) for level knockout cup matches, then penalties as before (tests/halftime.test.ts).
 - [x] Complete | Matches are longer: career matches use the match length setting (not 60 seconds), default 8 minutes, 12 and 16 minute options added.
-- [ ] Browser check of the second half: the pane pauses animation while hidden, so this still needs a real play-through (the simulation test covers changing ends).
+- [x] Complete | Headless play-through of a 2 minute match: half time banner at 45', second half to 90', full time screen, no page errors.
 
 ### 10.3 League table team card
 - [x] Complete | Tap a club in the league table: a card pops up with the last line-up, recent results, signings and sales, and top scorers, with no finances (src/game/teamCard.ts; tests/market.test.ts; browser: card opened).
@@ -190,6 +190,6 @@
 - [x] Complete | Trophy room as a shelf of cups and medals, challenges as medal cards (browser).
 
 ### 10.5 Less text, friendlier UI
-- [~] Partly | Tiles show title and icon only (text moved to the tooltip); stadium, grounds and trophy room are pictures. Squad and transfer screens are still tables.
+- [x] Complete | Tiles show title and icon only (text moved to the tooltip); stadium, grounds and trophy room are pictures; squad and transfer search are player cards with a coloured rating badge (browser).
 - [x] Complete | Touch sizes: 40 px minimum for buttons, selects and table rows on touch screens (CSS only; re-run npm run test:ui-audit on a phone size to confirm).
 - [x] Complete | Console 404 on load: data/logos.json now ships (empty). site-config.json stays absent by design (tests/site-config.test.ts), so one expected 404 remains.

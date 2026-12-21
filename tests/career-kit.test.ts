@@ -205,7 +205,7 @@ describe('career kit', () => {
     for (const side of sides) expect(box.innerHTML).toContain(side.name);
   });
 
-  it('shows starters and reserves in separate tables with contracts, wages and fitness', () => {
+  it('shows starters and reserves in separate lists of player cards with contracts, wages and fitness', () => {
     const sides = ['East', 'North', 'West', 'South'].map((n) => selectSide(club(n), '5v5'));
     const s = createSeason(sides, '5v5', 5);
     const reserve = s.sides[0].bench[0];
@@ -218,8 +218,8 @@ describe('career kit', () => {
     expect(starters).not.toContain(reserve.name + '</button>');
     expect(reserves).toContain(reserve.name + '</button>');
     expect(reserves).toContain('Weekly wage');
-    expect(reserves).toContain('Contract (yr)');
-    expect(reserves).toContain('Overall');
+    expect(reserves).toContain('Contract years left');
+    expect(reserves).toContain('pc-ovr');
     expect(reserves).toContain('Fitness 65 percent');
     expect(reserves).toContain('Injured 2');
     expect(reserves).toContain('Banned 1');

@@ -668,23 +668,30 @@ export const squadView: View = {
               'Release',
               () => void (confirm('Release ' + q.name + '? He leaves for nothing and becomes a free agent.') && c.deal((old) => releasePlayer(old, q.uid))),
             );
-      return `<tr><td>${c.preview ? esc(q.name) : page.btn(q.name, () => c.open(playerView(q.uid)), 'squad-player')}${status}</td><td><span class="role-label role-${roleGroup(q.role)}">${esc(q.role)}</span></td><td>${yearsLeft(q)}</td><td>${money(wageOf(q))}</td><td>${ovrOf(q)}</td><td>${ring(cond.fitness, 'Fitness')}</td><td>${
-        c.preview
-          ? RANK_NAMES[rankOfPlayer(s, q.uid)]
-          : page.select(
-              'Rank of ' + q.name,
-              SQUAD_RANKS.map((k): [string, string] => [k, RANK_NAMES[k]]),
-              rankOfPlayer(s, q.uid),
-              (v) => {
-                const r = setRank(s, q.uid, v as SquadRank);
-                if (!r.ok) c.note(r.reason);
-                else void c.edit(() => r.season);
-              },
-            )
-      }</td><td>${release}</td></tr>`;
+      const rank = c.preview
+        ? `<span class="dim">${RANK_NAMES[rankOfPlayer(s, q.uid)]}</span>`
+        : page.select(
+            'Rank of ' + q.name,
+            SQUAD_RANKS.map((k): [string, string] => [k, RANK_NAMES[k]]),
+            rankOfPlayer(s, q.uid),
+            (v) => {
+              const r = setRank(s, q.uid, v as SquadRank);
+              if (!r.ok) c.note(r.reason);
+              else void c.edit(() => r.season);
+            },
+          );
+      const tone = ovrOf(q) >= 80 ? 'elite' : ovrOf(q) >= 70 ? 'good' : ovrOf(q) >= 60 ? 'mid' : 'low';
+      return `<div class="plc ${cond.injured > 0 || cond.banned > 0 ? 'out' : ''}">
+        <div class="pc-ovr ${tone}"><b>${ovrOf(q)}</b><span class="role-label role-${roleGroup(q.role)}">${esc(q.role)}</span></div>
+        <div class="pc-main">
+          <div class="pc-name">${c.preview ? esc(q.name) : page.btn(q.name, () => c.open(playerView(q.uid)), 'squad-player')}${status}</div>
+          <div class="pc-meta"><span title="Contract years left">⏳ ${yearsLeft(q)}y</span><span title="Weekly wage">💰 ${money(wageOf(q))}</span>${ring(cond.fitness, 'Fitness')}</div>
+          <div class="pc-actions">${rank}${release}</div>
+        </div>
+      </div>`;
     };
     const table = (title: string, players: typeof me.starters, sorted: boolean) =>
-      `<h3>${title}</h3><div class="scroll-x"><table class="grid squad-table" aria-label="${title}"><thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Contract (yr)</th><th scope="col">Weekly wage</th><th scope="col">Overall</th><th scope="col">Fitness</th><th scope="col">Rank</th><th scope="col"></th></tr></thead><tbody>${(sorted ? [...players].sort(orders[order]) : players).map(row).join('') || '<tr><td colspan="8">No players.</td></tr>'}</tbody></table></div>`;
+      `<h3>${title}</h3><div class="plcs" aria-label="${title}">${(sorted ? [...players].sort(orders[order]) : players).map(row).join('') || '<p class="dim">No players.</p>'}</div>`;
     const warn = missingCover(me, book);
     const total = me.starters.length + me.bench.length;
     page.mount(

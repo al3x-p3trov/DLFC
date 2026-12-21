@@ -827,7 +827,7 @@ export class TeamBrain {
       const gain = positionValue(world, this.team, sx, sz) - here;
       // Dribbling while closely pressed risks losing the ball.
       const pressPenalty = pressure < 3.5 ? (3.5 - pressure) * 0.18 : 0;
-      const u = gain * (4.0 + m.patience) + Math.min(space, 6) * 0.035 - (space < 2 ? 0.35 : 0) + 0.06 - pressPenalty + noise();
+      const u = gain * (4.0 * (1 + (ATTACK_DRIVE - 1) * 0.6) + m.patience) + Math.min(space, 6) * 0.035 - (space < 2 ? 0.35 : 0) + 0.06 - pressPenalty + noise();
       if (!bestDrib || u > bestDrib.utility)
         bestDrib = {
           label: 'dribble',
