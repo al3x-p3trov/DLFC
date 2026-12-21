@@ -14,7 +14,7 @@
  */
 
 import { freeAgents, releasePlayer, signFree, signingBonus, yearsLeft } from '../../game/contracts';
-import { addOnPayment, spreadPayment } from '../../game/finance';
+import { addOnPayment, hasReleaseClause, payReleaseClause, releasePrice, sellOnClause, spreadPayment } from '../../game/finance';
 import { swapCost, swapPlayers } from '../../game/swap';
 import { askingPrice, balance, INSTALMENT_GAP, loanBlock, loanFee, MAX_SQUAD_SIZE, ovrOf, rankIn, squadOf, valueOf, wageOf } from '../../game/market';
 import { conditionAt } from '../../game/league';
@@ -39,6 +39,7 @@ const OFFER_SHARES = [100, 97, 94, 91, 88, 85, 80];
 let offerShare = 100;
 let planParts = 1;
 let addOn = false;
+let sellOn = false;
 
 /** The screen for one player, by uid. */
 export const playerView = (uid: string): View => ({
@@ -133,13 +134,33 @@ export const playerView = (uid: string): View => ({
             },
           )
         : '') +
+      (planParts === 1 && !addOn
+        ? page.select(
+            'Sell-on',
+            [
+              ['0', 'No sell-on clause'],
+              ['1', '8% off, 10% of a later sale to them'],
+            ],
+            sellOn ? '1' : '0',
+            (v) => {
+              sellOn = v === '1';
+              c.refresh();
+            },
+          )
+        : '') +
       page.btn(
         'Offer ' + money(offer),
         () =>
           void c.deal((old) => {
             const r = negotiate(old, c.players ?? [], uid, Math.round((askingPrice(old, p) * offerShare) / 100 / 10) * 10);
             if (!r.ok) return r;
-            return planParts > 1 ? { ...r, season: spreadPayment(r.season, planParts) } : addOn ? { ...r, season: addOnPayment(r.season) } : r;
+            return planParts > 1
+              ? { ...r, season: spreadPayment(r.season, planParts) }
+              : addOn
+                ? { ...r, season: addOnPayment(r.season) }
+                : sellOn
+                  ? { ...r, season: sellOnClause(r.season) }
+                  : r;
           }),
         'primary',
         !window.open,
@@ -152,6 +173,10 @@ export const playerView = (uid: string): View => ({
       '',
       !window.open || !!loanReason,
     );
+    const clauseBtn =
+      !own && !free && sideIndex > 0 && hasReleaseClause(s, uid)
+        ? page.btn('Pay release clause ' + money(releasePrice(s, p)), () => void c.deal((old) => payReleaseClause(old, uid)), '', !window.open)
+        : '';
     const swapMenu =
       !own && !free && sideIndex > 0 && !c.preview
         ? page.select(
@@ -186,7 +211,7 @@ export const playerView = (uid: string): View => ({
       ${!own && !free && loanReason ? '<p class="dim">Loan: ' + esc(loanReason) + '</p>' : ''}${!own && full ? '<p class="warn">Your squad is full (' + MAX_SQUAD_SIZE + '). Release or sell a player before you sign anyone.</p>' : ''}
       ${fog ? '<p class="dim">Attributes are shown as ranges because this player has not been scouted yet.</p>' : ''}
       <div class="attr-grid">${attrs}</div>
-      <p class="actions">${free ? page.btn('Sign ' + money(signingBonus(p)), () => void c.deal((old) => signFree(old, uid)), 'primary') : own ? (c.preview ? '' : page.btn('Release player', () => void (confirm('Release ' + p.name + '? He leaves for nothing and becomes a free agent.') && c.deal((old) => releasePlayer(old, uid))))) : buy + loan + swapMenu + page.btn('Scout report', () => c.open(reportView(uid))) + page.btn(listed ? 'Take off shortlist' : 'Add to shortlist', () => void c.edit((old) => toggleShortlist(old, uid)))}</p>`,
+      <p class="actions">${free ? page.btn('Sign ' + money(signingBonus(p)), () => void c.deal((old) => signFree(old, uid)), 'primary') : own ? (c.preview ? '' : page.btn('Release player', () => void (confirm('Release ' + p.name + '? He leaves for nothing and becomes a free agent.') && c.deal((old) => releasePlayer(old, uid))))) : buy + loan + clauseBtn + swapMenu + page.btn('Scout report', () => c.open(reportView(uid))) + page.btn(listed ? 'Take off shortlist' : 'Add to shortlist', () => void c.edit((old) => toggleShortlist(old, uid)))}</p>`,
     );
   },
 });

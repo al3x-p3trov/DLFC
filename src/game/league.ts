@@ -80,6 +80,10 @@ export type Season = {
   captain?: string;
   /** Squad ranks the manager set, by uid (see `lineups.ts`). */
   ranks?: Record<string, 'key' | 'first' | 'rotation' | 'prospect'>;
+  /** Sell-on clauses owed on players signed with one, by uid (see `finance.ts`). */
+  sellOns?: Record<string, { club: string; pct: number }>;
+  /** Classic mode: money is never short (chosen when the career starts). */
+  readonly classic?: boolean;
   /** Player instructions by uid (see `orders.ts`). */
   instructions?: Record<string, Instruction>;
   /** The talk before the next match; cleared when a result is recorded. */

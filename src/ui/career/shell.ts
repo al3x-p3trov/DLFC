@@ -118,7 +118,7 @@ export function openCareer(
             .join(' / ')
         : 'Career hub';
     club.innerHTML = `${badge(s.sides[0].name, 28)}<span>${esc(s.sides[0].name)}<small>Season ${s.year} · ${s.unemployed ? 'Unemployed' : fixture >= scheduleOf(s).length ? 'Complete' : 'Matchday ' + matchdayAt(fixture, s.sides.length)}</small></span>`;
-    cash.textContent = s.unemployed ? '' : 'Budget ' + money(balance(s, s.sides[0].id));
+    cash.textContent = s.unemployed ? '' : s.classic ? 'Classic: unlimited' : 'Budget ' + money(balance(s, s.sides[0].id));
     top.querySelector<HTMLButtonElement>('[data-nav=back]')!.hidden = stack.length < 2;
     top.querySelector<HTMLButtonElement>('[data-nav=home]')!.hidden = stack.length < 2;
     main.replaceChildren();

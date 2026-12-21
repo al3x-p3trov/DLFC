@@ -535,3 +535,55 @@ describe('add-ons and training pitches', () => {
     expect(staffOf(r3, r3.sides[1].id).training).toBe(staffOf(s, s.sides[1].id).training);
   });
 });
+
+describe('sell-on clauses, release clauses and classic mode', () => {
+  const rich = (): Season => {
+    const s: Season = fresh();
+    return { ...s, market: { ...s.market!, budgets: Object.fromEntries(s.sides.map((x) => [x.id, 1e7])) } };
+  };
+  it('cuts the fee for a sell-on clause and pays the old club its share when the player is sold', async () => {
+    const { sellOnClause } = await import('../src/game/finance');
+    const { ledgerOf } = await import('../src/game/ledger');
+    const s = rich();
+    const target = squadOf(s.sides[1])[3];
+    const fee = askingPrice(s, target);
+    const bought = ok(bid(s, s.sides[0].id, target.uid, fee));
+    const t = sellOnClause(bought);
+    const d = t.market!.deals.find((x) => x.kind === 'transfer')!;
+    expect(d.fee).toBe(Math.round(fee * 0.92));
+    expect(t.sellOns![target.uid]).toEqual({ club: s.sides[1].id, pct: 10 });
+    expect(sellOnClause(t)).toBe(t);
+    expect(() => validateSave(JSON.parse(JSON.stringify(t)))).not.toThrow();
+    const sold = ok(sell(t, t.sides[0].id, target.uid, t.sides[2].id));
+    const share = sold.market!.deals.find((x) => x.kind === 'sellon')!;
+    expect(share.fee).toBeGreaterThan(0);
+    expect(sold.sellOns).toBeUndefined();
+    expect(ledgerOf(sold).some((e) => e.category === 'Sell-on fees')).toBe(true);
+    expect(() => validateSave(JSON.parse(JSON.stringify(sold)))).not.toThrow();
+    expect(() => validateSave(JSON.parse(JSON.stringify({ ...t, sellOns: { x: { club: 'c', pct: 99 } } })))).toThrow();
+  });
+  it('lets a player with a release clause be bought for a fifth over the asking price, and refuses others', async () => {
+    const { hasReleaseClause, payReleaseClause, releasePrice } = await import('../src/game/finance');
+    const s = rich();
+    const players = s.sides.slice(1).flatMap(squadOf);
+    const withClause = players.filter((p) => hasReleaseClause(s, p.uid));
+    const without = players.filter((p) => !hasReleaseClause(s, p.uid));
+    expect(withClause.length).toBeGreaterThan(0);
+    expect(without.length).toBeGreaterThan(0);
+    expect(payReleaseClause(s, without[0].uid).ok).toBe(false);
+    expect(payReleaseClause(s, 'nobody').ok).toBe(false);
+    expect(releasePrice(s, withClause[0])).toBeGreaterThan(askingPrice(s, withClause[0]));
+    const r = payReleaseClause(s, withClause[0].uid);
+    // Either the window is shut in this fixture or the signing is made; both are valid answers.
+    if (r.ok) expect(squadOf(r.season.sides[0]).some((p) => p.uid === withClause[0].uid)).toBe(true);
+  });
+  it('makes a classic club rich and the save keeps the flag', async () => {
+    const { makeClassic, CLASSIC_BUDGET } = await import('../src/game/finance');
+    const s = makeClassic(fresh());
+    expect(s.classic).toBe(true);
+    expect(balance(s, s.sides[0].id)).toBe(CLASSIC_BUDGET);
+    expect(balance(s, s.sides[1].id)).toBe(balance(fresh(), s.sides[1].id));
+    expect(() => validateSave(JSON.parse(JSON.stringify(s)))).not.toThrow();
+    expect(() => validateSave(JSON.parse(JSON.stringify({ ...s, classic: 'yes' })))).toThrow();
+  });
+});

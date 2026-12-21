@@ -91,7 +91,7 @@
 - [x] Complete | Offers, counter-offers and instalments (tests/market.test.ts, browser-checked).
 - [x] Complete | Player swaps with league clubs (tests/market.test.ts).
 - [x] Complete | Add-ons paid after ten appearances (tests/market.test.ts).
-- [ ] Sell-on and release clauses (not built).
+- [x] Complete | Sell-on and release clauses (tests/market.test.ts).
 - [x] Complete | Player screen (tap any player card): six-number card and overall, 47 attributes by group, best positions, form, morale, today's rating, fitness, value, wage, contract. Other clubs' players show ranges until scouted (tests/profile.test.ts). Training and individual focus are separate items.
 - [x] Complete | Roles and instructions (player instructions, squad ranks, saved line-ups and the captain are done: tests/lineups.test.ts, browser-checked).
 - [x] Complete | Training (Club → Training): light, normal or intense schedule (recovery and injury odds in every match), up to three individual programmes (+1 rating a summer, +1 with a level 4 coach, +1 on intense) and position retraining for two reserves at a time that plays at 50%, then 75%, then 90% of the old rating (tests/training.test.ts). Training drills by attribute and per-player training reports are still open.
@@ -102,7 +102,7 @@
 - [x] Complete | Youth mentors, youth loans, intake report and youth-league tables (tests/youth.test.ts, browser-checked). The league tables are indicative only; they do not play real matches.
 - [x] Complete | Club grounds on a 4 by 3 grid: shop, cafe, car park, hotel and museum with per-fixture income (tests/grounds.test.ts, browser-checked). Training pitches lift training by one level each (two at most; tests/market.test.ts).
 - [x] Complete | Trophy room, challenge goals and fan mood (tests/club-life.test.ts, browser-checked).
-- [ ] Classic mode and scenario starts (not built).
+- [x] Complete | Classic mode: a new career can start with unlimited money (tests/market.test.ts). Scenario starts are not built.
 - [x] Complete | Rest-of-the-world player pool for scouting: any of the 20,378 roster players can be scouted and signed (tests/world.test.ts).
 - [x] Complete | Create a club: name, short name, country and division level (3 to 5), generated squad and three generated rivals (tests/generate.test.ts). Custom badge shapes/colours and a stadium name are still open (the badge colour comes from the name).
 - [x] Complete | Generated-club careers: pick a country and division level 3, 4 or 5, choose one of six generated clubs (or roll a new set) and start; players rebuild from their uid so saves stay small. Promotion between divisions is not built.

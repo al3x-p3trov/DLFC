@@ -88,6 +88,7 @@ export function changeClub(s: Season, clubId: string): Season {
     ranks: undefined,
     instructions: undefined,
     talk: undefined,
+    sellOns: undefined,
     board: freshBoard(s),
     // The old club's department heads and stands stay behind too.
     ...(s.market ? { market: withoutClubStaff(s.market) } : {}),

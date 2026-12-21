@@ -15,8 +15,26 @@
  */
 
 import { scheduleOf } from './fixtures';
+import { hash } from './condition';
+import { windowGate } from './world';
+import type { Starter } from '../sim/clubs';
 import type { Season } from './league';
-import { ADDON_SHARE, balance, debtOf, fixtureNet, INSTALMENT_GAP, MAX_INSTALMENTS, marketOf, staffOf, wageBill, type BidResult, type Deal } from './market';
+import {
+  ADDON_SHARE,
+  askingPrice,
+  balance,
+  bid,
+  squadOf,
+  debtOf,
+  fixtureNet,
+  INSTALMENT_GAP,
+  MAX_INSTALMENTS,
+  marketOf,
+  staffOf,
+  wageBill,
+  type BidResult,
+  type Deal,
+} from './market';
 
 /** The most the bank lends in total, in k. */
 export const BANK_LIMIT = 50000;
@@ -45,6 +63,25 @@ export function addOnPayment(s: Season): Season {
   const addon = Math.round(m.deals[at].fee * ADDON_SHARE);
   if (addon < 1 || addon >= m.deals[at].fee) return s;
   return { ...s, market: { ...m, deals: m.deals.map((d, i) => (i === at ? { ...d, addon } : d)) } };
+}
+
+/** Share of the fee given up for a sell-on clause, and the share of a later sale owed. */
+export const SELL_ON_DISCOUNT = 0.08;
+export const SELL_ON_PCT = 10;
+
+/** Make the latest transfer the managed club bought carry a 10% sell-on clause in return for 8% off the fee. */
+export function sellOnClause(s: Season): Season {
+  const m = marketOf(s);
+  const at = m.deals.map((d) => d.kind === 'transfer' && d.to === me(s) && !d.plan && !d.addon).lastIndexOf(true);
+  if (at < 0) return s;
+  const d = m.deals[at];
+  if (s.sellOns?.[d.uid]) return s;
+  const cut = Math.round(d.fee * (1 - SELL_ON_DISCOUNT));
+  return {
+    ...s,
+    sellOns: { ...s.sellOns, [d.uid]: { club: d.from, pct: SELL_ON_PCT } },
+    market: { ...m, deals: m.deals.map((x, i) => (i === at ? { ...x, fee: cut } : x)) },
+  };
 }
 
 /** How much more the bank would lend. */
@@ -85,4 +122,50 @@ export function fairPlay(s: Season): { ratio: number; verdict: 'fine' | 'high' |
   const avg = bills.reduce((a, b) => a + b, 0) / bills.length;
   const ratio = avg > 0 ? bills[0] / avg : 1;
   return { ratio, verdict: ratio > 2 ? 'excessive' : ratio > 1.5 ? 'high' : 'fine' };
+}
+
+/** Throw unless saved sell-on clauses are well formed. */
+export function validateSellOns(value: unknown): void {
+  if (value === undefined) return;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid sell-on clauses');
+  for (const [uid, c] of Object.entries(value as Record<string, { club?: unknown; pct?: unknown }>))
+    if (
+      !uid ||
+      uid.length > 64 ||
+      typeof c?.club !== 'string' ||
+      !c.club ||
+      c.club.length > 400 ||
+      !Number.isInteger(c.pct) ||
+      (c.pct as number) < 1 ||
+      (c.pct as number) > 50
+    )
+      throw Error('Invalid sell-on clauses');
+}
+
+/** One player in three has a release clause in his contract. */
+export const hasReleaseClause = (s: Season, uid: string): boolean => hash(s.seed, uid, 'clause') % 3 === 0;
+
+/** The price in k that triggers a release clause: a fifth above the asking price. */
+export const releasePrice = (s: Season, p: Starter): number => Math.round((askingPrice(s, p) * 1.2) / 10) * 10;
+
+/** Pay a release clause: the club cannot refuse and no rival can outbid it, but the window must be open. */
+export function payReleaseClause(s: Season, uid: string): BidResult {
+  const closed = windowGate(s);
+  if (closed) return { ok: false, reason: closed };
+  const player = s.sides
+    .slice(1)
+    .flatMap(squadOf)
+    .find((p) => p.uid === uid);
+  if (!player) return { ok: false, reason: 'Release clauses only work for players at league clubs.' };
+  if (!hasReleaseClause(s, uid)) return { ok: false, reason: player.name + ' has no release clause.' };
+  return bid(s, me(s), uid, releasePrice(s, player));
+}
+
+/** Budget given to a classic-mode club, in k. */
+export const CLASSIC_BUDGET = 1e9;
+
+/** Switch a new career to classic mode: the managed club's money is never short. */
+export function makeClassic(s: Season): Season {
+  const m = marketOf(s);
+  return { ...s, classic: true, market: { ...m, budgets: { ...m.budgets, [s.sides[0].id]: CLASSIC_BUDGET } } };
 }

@@ -48,6 +48,7 @@ export const EXPENSE_CATEGORIES = [
   'Scouting',
   'Bank repayments',
   'Grounds building',
+  'Sell-on fees',
 ] as const;
 export type LedgerCategory = (typeof INCOME_CATEGORIES)[number] | (typeof EXPENSE_CATEGORIES)[number];
 
@@ -104,6 +105,8 @@ const dealEntry = (s: Season, d: Deal, names: Map<string, string>): LedgerEntry 
       return spend('Scouting', 'Scouting: ' + who);
     case 'ground':
       return spend('Grounds building', 'Built: ' + FACILITIES[parseGround(d.uid)?.kind ?? 'carpark'].name);
+    case 'sellon':
+      return spend('Sell-on fees', 'Sell-on share for ' + who);
     case 'borrow':
       return { round: d.round, category: 'Bank loans', label: 'Bank loan', amount: d.fee };
     case 'repay':

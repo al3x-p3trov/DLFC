@@ -62,7 +62,7 @@ export type Staff = Record<StaffRole, number>;
 
 /** One signed deal. `staff` deals use `uid` for the role name and `to` for the club; `from` is the same club. */
 export interface Deal {
-  kind: 'transfer' | 'loan' | 'staff' | 'renewal' | 'free' | 'hire' | 'scout' | 'advert' | 'sack' | 'borrow' | 'repay' | 'ground';
+  kind: 'transfer' | 'loan' | 'staff' | 'renewal' | 'free' | 'hire' | 'scout' | 'advert' | 'sack' | 'borrow' | 'repay' | 'ground' | 'sellon';
   uid: string;
   from: string;
   to: string;
@@ -124,7 +124,7 @@ export const EXTENSION_SEATS = 3000;
 export const EXTENSION_INCOME = 80;
 
 /** Deal kinds where the club only spends money and nobody else is paid. */
-const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack', 'repay', 'ground'];
+const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack', 'repay', 'ground', 'sellon'];
 /** Deal kinds that are not transfers: money with the bank only. */
 const BANKING: Deal['kind'][] = ['borrow', 'repay'];
 
@@ -604,9 +604,21 @@ export function bid(s: Season, buyerId: string, uid: string, fee: number, kind: 
   });
   const pool = limited.released.length ? [...(market.pool ?? []), ...limited.released] : market.pool;
   const deal: Deal = { kind, uid, from: s.sides[seller].id, to: buyerId, fee: price, round: s.log.length };
+  // Selling a player who came with a sell-on clause pays the old club its share.
+  const clause = kind === 'transfer' && seller === 0 ? s.sellOns?.[uid] : undefined;
+  const extra: Deal[] = clause
+    ? [{ kind: 'sellon', uid, from: s.sides[0].id, to: s.sides[0].id, fee: Math.round((price * clause.pct) / 100), round: s.log.length }]
+    : [];
+  const { [uid]: _gone, ...otherClauses } = s.sellOns ?? {};
+  void _gone;
   return {
     ok: true,
-    season: { ...s, sides, market: { ...market, ...(pool ? { pool } : {}), deals: [...market.deals, deal] } },
+    season: {
+      ...s,
+      sides,
+      ...(clause ? { sellOns: Object.keys(otherClauses).length ? otherClauses : undefined } : {}),
+      market: { ...market, ...(pool ? { pool } : {}), deals: [...market.deals, deal, ...extra] },
+    },
     message:
       (kind === 'loan' ? 'Loaned ' : 'Signed ') +
       player.name +
@@ -783,7 +795,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
   if (Array.isArray(m.pool)) for (const p of m.pool) if (typeof p?.uid === 'string') known.add(p.uid);
   for (const d of m.deals) {
     const ok =
-      ['transfer', 'loan', 'staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack', 'borrow', 'repay', 'ground'].includes(d?.kind) &&
+      ['transfer', 'loan', 'staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack', 'borrow', 'repay', 'ground', 'sellon'].includes(d?.kind) &&
       (clubIds.has(d.from) || ((d.kind === 'transfer' || d.kind === 'loan') && typeof d.from === 'string' && d.from.length > 0 && d.from.length < 400)) &&
       clubIds.has(d.to) &&
       Number.isFinite(d.fee) &&

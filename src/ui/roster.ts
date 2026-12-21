@@ -21,6 +21,7 @@ import { SCOUT_MODE_LABELS, type ScoutMode } from '../game/scouting';
 import { openCareer } from './career/shell';
 import { hubView } from './career/hub';
 import { mountCareerPreview } from './career/preview';
+import { makeClassic } from '../game/finance';
 import { careerDivisions, careerLeague, GENERATED_TIERS, startCareer } from './career/start';
 import { cleanShort, createdLeague, tierName, validClubName, type ClubSpec } from '../game/generate';
 import { badge, esc, roleGroup } from './career/kit';
@@ -289,7 +290,8 @@ export function showCareer(format: MatchFormat, start: Launch, resume = false): 
         go.onclick = () => {
           if (!club.value) return;
           try {
-            const season = startCareer(league.get(club.value)!, league, chosenFormat, undefined, scouting, clubs);
+            const started = startCareer(league.get(club.value)!, league, chosenFormat, undefined, scouting, clubs);
+            const season = classic ? makeClassic(started) : started;
             if (custom?.key === club.value) season.sides[0].short = cleanShort(custom.spec.short, custom.spec.name);
             let saving = false;
             const returnToPicker = () => {
@@ -343,6 +345,12 @@ export function showCareer(format: MatchFormat, start: Launch, resume = false): 
         for (const [mode, label] of Object.entries(SCOUT_MODE_LABELS)) speed.add(new Option(label, mode));
         speed.value = scouting;
         speed.onchange = () => (scouting = speed.value as ScoutMode);
+        let classic = false;
+        const classicBox = document.createElement('select');
+        classicBox.className = 'dlg-select';
+        classicBox.add(new Option('Normal: manage the money', 'no'));
+        classicBox.add(new Option('Classic: money is never short', 'yes'));
+        classicBox.onchange = () => (classic = classicBox.value === 'yes');
 
         const create = document.createElement('button');
         create.className = 'btn';
@@ -437,6 +445,7 @@ export function showCareer(format: MatchFormat, start: Launch, resume = false): 
           reroll,
           editor,
           labelled('Scouting speed', speed),
+          labelled('Money', classicBox),
           go,
         );
       });

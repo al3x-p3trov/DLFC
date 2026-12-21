@@ -15,6 +15,7 @@ import type { Match } from '../sim/match';
 import { MAX_SQUAD_SIZE, validateMarket } from './market';
 import { validateLineups, validateRanks } from './lineups';
 import { validateClubLife } from './clubLife';
+import { validateSellOns } from './finance';
 import { careerClubs } from './careerPyramid';
 import { scoutMode } from './scouting';
 import { MAX_LEAGUE_CLUBS, MIN_LEAGUE_CLUBS, scheduleOf } from './fixtures';
@@ -116,6 +117,8 @@ export function validateSave(raw: Season | CompactSeason): Season {
   validateLineups(value.lineups, value.format);
   validateRanks(value.ranks);
   validateClubLife(value);
+  validateSellOns(value.sellOns);
+  if (value.classic !== undefined && typeof value.classic !== 'boolean') throw Error('Invalid classic flag');
   if (value.captain !== undefined && (typeof value.captain !== 'string' || value.captain.length === 0 || value.captain.length > 64))
     throw Error('Invalid captain');
   const lastLeagueSize = value.lastLeagueSize ?? value.sides.length;
