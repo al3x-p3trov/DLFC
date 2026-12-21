@@ -17,6 +17,9 @@
  * Dynamic mix: crowd intensity drives the ambience level and brightness (a low-pass opens as the crowd
  * gets louder), whistles and the goal roar duck the bed, and one-shots get pitch/level variation.
  */
+/** The continuous stadium bed (ambience loop, chant, murmur). Off: matches have effects and goal sounds only. */
+const BACKGROUND_CROWD = false;
+
 export type SampleName = 'ambience' | 'goal' | 'cheer' | 'groan' | 'ooh' | 'applause' | 'whistle_long' | 'whistle_short' | 'kick1' | 'kick2';
 export const SAMPLE_NAMES: SampleName[] = ['ambience', 'goal', 'cheer', 'groan', 'ooh', 'applause', 'whistle_long', 'whistle_short', 'kick1', 'kick2'];
 
@@ -204,6 +207,9 @@ export class AudioEngine {
 
   /** Start the continuous stadium crowd ambience. */
   startCrowd(): void {
+    // The constant crowd bed, chanting and murmur were removed: only effects (kicks, whistles, goal
+    // roars, cheers, groans) play now. Set to true to bring the bed back.
+    if (!BACKGROUND_CROWD) return;
     const ctx = this.ctx;
     if (!ctx || this.crowdRunning) return;
     this.crowdRunning = true;

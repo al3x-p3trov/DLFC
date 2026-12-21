@@ -432,6 +432,8 @@ export class UI {
             ['4', '4 min'],
             ['6', '6 min'],
             ['8', '8 min'],
+            ['12', '12 min'],
+            ['16', '16 min'],
           ],
           String(s.minutes),
         )}</div></div>

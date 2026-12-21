@@ -429,7 +429,7 @@ export class Game implements UIHost {
       seasonGame: !!season,
       format: season?.format ?? s.format,
       difficulty: s.difficulty,
-      duration: season ? 60 : s.minutes * 60,
+      duration: s.minutes * 60,
       replays: s.replays,
       autoSwitch: s.autoSwitch,
       seed: season ? season.seed + season.log.length : Math.floor(Math.random() * 1e9),
@@ -595,6 +595,7 @@ export class Game implements UIHost {
       format: t.settings.format,
       difficulty: t.settings.difficulty,
       duration: t.settings.minutes * 60,
+      extraTime: !shootout && this.cupMatch !== null && !!this.cup.active?.fixtures.find((x) => x.id === f.id && x.stage !== 'group'),
       replays: this.settings.replays,
       autoSwitch: this.settings.autoSwitch,
       seed: Math.floor(Math.random() * 1e9),
@@ -1493,7 +1494,18 @@ export class Game implements UIHost {
         if (m.options.seasonGame) void savePlayed(m).catch(() => this.ui.banner('Season result could not be saved', 'Check the fixture list', 'info', 5));
         const unlocked = this.recordFinishedMatch(m);
         const cup = this.finishCupMatch(m, unlocked);
-        this.ui.showFullTime(this.clubs, [m.score[0], m.score[1]], m.winner, m.stats, this.mode, goals, m.options.difficulty, unlocked, cup, !!m.options.seasonGame);
+        this.ui.showFullTime(
+          this.clubs,
+          [m.score[0], m.score[1]],
+          m.winner,
+          m.stats,
+          this.mode,
+          goals,
+          m.options.difficulty,
+          unlocked,
+          cup,
+          !!m.options.seasonGame,
+        );
       }
     }
     this.trackPerformance(this.rawFrameDt);

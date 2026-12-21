@@ -17,6 +17,9 @@ import { arrive, lastDefenderX, moveTo, slotPosition, TacticalContext } from './
 import { KeeperMemory, newKeeperMemory, thinkKeeper } from './goalkeeper';
 import { Vec2, clamp, hyp } from '../../core/math';
 
+/** How much the AI favours moving the ball towards goal over keeping it safe (1 = the old cautious play). */
+const ATTACK_DRIVE = 2.2;
+
 interface Memory {
   decisionTimer: number;
   dribble: Vec2;
@@ -697,16 +700,16 @@ export class TeamBrain {
     const shot = evaluateShot(world, this.team, ball.pos.x, ball.pos.z, p.id);
     // A shot just below the quality threshold from the edge of the box is a reasonable attempt in 11v11
     // (the alternative is usually dribbling into a crowd); elsewhere it stays discouraged.
-    const belowThresholdShot = elevenASide && shot.distance < 21 ? -0.03 : -0.12;
+    const belowThresholdShot = elevenASide && shot.distance < 25 ? 0.02 : -0.08;
     // no hopeful punts — a shot needs a real chance (and long range costs extra).
     const longRange = Math.max(0, shot.distance - 22) * 0.025;
-    if (!p.isGK && shot.quality > Math.max(prof.shotThreshold * 0.5, 0.07) && shot.distance < 27) {
+    if (!p.isGK && shot.quality > Math.max(prof.shotThreshold * 0.3, 0.04) && shot.distance < 29) {
       const goalX = dir * L2;
       const power = clamp(0.5 + shot.distance / 34, 0.5, 0.9);
       const curl = shot.distance > 12 && rng.chance(0.4) ? Math.sign(shot.aimZ) * dir * 0.6 : 0;
       options.push({
         label: 'shoot',
-        utility: shot.quality * 1.8 + (shot.quality > prof.shotThreshold ? 0.34 : belowThresholdShot) + m.patience * 0.05 - longRange + noise(),
+        utility: shot.quality * 1.8 * ATTACK_DRIVE + (shot.quality > prof.shotThreshold ? 0.34 : belowThresholdShot) + m.patience * 0.08 - longRange + noise(),
         why: ex ? `quality ${f2(shot.quality)} (threshold ${f2(prof.shotThreshold)}), ${shot.distance.toFixed(0)} m` : undefined,
         kick: {
           kind: 'shot',
@@ -753,7 +756,7 @@ export class TeamBrain {
       // Losing the ball is costly (more so deep in our own half): favour safe, patient circulation.
       const lossCost = 0.45 + (1 - positionValue(world, this.team, ball.pos.x, ball.pos.z)) * 0.5;
       const sure = ev.success * ev.success;
-      let u = sure * (0.3 + gain * (3.0 + m.patience * 0.8)) - (1 - ev.success) * lossCost + noise();
+      let u = sure * (0.3 + gain * (3.0 * ATTACK_DRIVE + m.patience * 1.2)) - (1 - ev.success) * lossCost * 0.75 + noise();
       if (underPressure) u += 0.12;
       if (t.id === ctx.humanId) u += 0.08; // AI teammates like involving the human
       options.push({
@@ -769,7 +772,7 @@ export class TeamBrain {
         const rx = clamp(t.pos.x + (t.vel.x / (t.speed || 1)) * lead, -L2 + 1.5, L2 - 1.5);
         const rz = clamp(t.pos.z + (t.vel.z / (t.speed || 1)) * lead, -W2 + 1.5, W2 - 1.5);
         const ev2 = evaluatePass(world, p, t, rx, rz, prof.reaction * 0.8);
-        const u2 = ev2.success * ev2.success * (0.42 + (ev2.value - here) * 3.4) - (1 - ev2.success) * lossCost + noise();
+        const u2 = ev2.success * ev2.success * (0.42 + (ev2.value - here) * 3.4 * ATTACK_DRIVE) - (1 - ev2.success) * lossCost * 0.75 + noise();
         options.push({
           label: 'through',
           utility: u2,
@@ -894,7 +897,7 @@ export class TeamBrain {
       cmd.move.set(best.kick.dir.x, best.kick.dir.z).normalize().scale(0.3);
     } else if (best.hold) {
       m.holdTimer = 0.9;
-      m.patience += 0.5;
+      m.patience += 0.9;
       this.steerDribble(p, world, cmd, m);
     } else if (best.dribble) {
       m.holdTimer = 0;

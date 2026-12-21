@@ -58,7 +58,8 @@ export const PEN_TUNING = {
 
 export const SIM_PROFILE = { enabled: false, aiMs: 0 };
 
-export type Phase = 'kickoff' | 'playing' | 'stoppage' | 'restart' | 'goal' | 'replay' | 'fullTime' | 'penReady' | 'penRunup' | 'penFlight' | 'penResult';
+export type Phase =
+  'kickoff' | 'playing' | 'stoppage' | 'restart' | 'goal' | 'replay' | 'halfTime' | 'fullTime' | 'penReady' | 'penRunup' | 'penFlight' | 'penResult';
 
 export interface MatchOptions {
   seasonGame?: boolean;
@@ -68,6 +69,8 @@ export interface MatchOptions {
   difficulty: Difficulty;
   /** Match length in real seconds. */
   duration: number;
+  /** Play 2 x 15 minutes of extra time (a third of the match length) if the score is level at full time. */
+  extraTime?: boolean;
   seed?: number;
   /** Goal replays: off, only standout goals, or every goal. `true`/`false` map to 'best'/'off'. */
   replays?: boolean | ReplayMode;
@@ -88,6 +91,8 @@ export type RestartStage = 'live' | 'outOfPlay' | 'decision' | 'positioning' | '
 
 /** Players get this long to take position before a restart may be taken. */
 export const RESTART_READY_TIME = 0.4;
+/** Seconds the teams stand still at half time and before extra time. */
+export const BREAK_TIME = 4;
 /** How long an advantage has to materialise before the original foul is penalised (Law 5.3). */
 export const ADVANTAGE_WINDOW = 2.5;
 /**
@@ -244,9 +249,15 @@ export class Match {
   private stepCount = 0;
   private practiceOutTimer = 0;
   private winnerTeam: TeamId | null = null;
+  /** Half time, extra time and the extra-time break are each taken once. */
+  private halfDone = false;
+  private extraStarted = false;
+  private extraHalfDone = false;
+  private breakKind: 'half' | 'extra' | 'extraHalf' = 'half';
 
   constructor(opts: MatchOptions) {
     this.options = {
+      extraTime: false,
       seasonGame: false,
       clubFixture: null,
       seed: 1234,
@@ -294,7 +305,7 @@ export class Match {
 
   /** Displayed match minute (0..90). */
   get minute(): number {
-    return Math.min(90, (this.clock / this.options.duration) * 90);
+    return Math.min(this.extraStarted ? 120 : 90, (this.clock / this.options.duration) * 90);
   }
 
   get winner(): TeamId | null {
@@ -758,6 +769,10 @@ export class Match {
       this.stepPenalties(dt, input);
       return;
     }
+    if (this.phase === 'halfTime') {
+      if (this.phaseTime > BREAK_TIME) this.resumeAfterBreak();
+      return;
+    }
 
     const ctxPhase: TacticalContext['phase'] =
       this.phase === 'playing'
@@ -1205,15 +1220,20 @@ export class Match {
         w.ball.vel.set(0, 0, 0);
         w.clearPossession();
       }
-      // Full time.
-      if (!practice && this.clock >= this.options.duration) {
+      // Half time, then full time (or extra time).
+      if (!practice && this.options.mode === 'match') {
+        const d = this.options.duration;
         const shotInFlight = w.lastKick && (w.lastKick.kind === 'shot' || w.lastKick.kind === 'header') && w.time - w.lastKick.time < 1.5;
-        if (!shotInFlight) this.endMatch();
+        if (!shotInFlight) {
+          if (!this.halfDone && this.clock >= d / 2) return this.beginBreak('half');
+          if (this.extraStarted && !this.extraHalfDone && this.clock >= d * (7 / 6)) return this.beginBreak('extraHalf');
+          if (this.clock >= this.endClock) this.finishOrExtend();
+        }
       }
     } else if (this.phase === 'stoppage') {
       this.clock += dt * 0.5;
-      if (!practice && this.clock >= this.options.duration && this.phaseTime > 0.8) {
-        this.endMatch();
+      if (!practice && this.clock >= this.endClock && this.phaseTime > 0.8) {
+        this.finishOrExtend();
         return;
       }
       if (this.phaseTime > OUT_DELAY && this.pendingRestart) this.beginRestart(this.pendingRestart);
@@ -1518,8 +1538,8 @@ export class Match {
 
   private afterGoal(): void {
     this.clearMoods();
-    if (this.options.mode === 'match' && this.clock >= this.options.duration) {
-      this.endMatch();
+    if (this.options.mode === 'match' && this.clock >= this.endClock) {
+      this.finishOrExtend();
       return;
     }
     const conceded: TeamId = this.lastGoalTeam === 0 ? 1 : 0;
@@ -1532,6 +1552,42 @@ export class Match {
       p.gesture = Gesture.None;
       p.gestureTime = 0;
     }
+  }
+
+  /** Clock value at which the current period of play ends (90 minutes, or 120 once extra time has started). */
+  private get endClock(): number {
+    return this.options.duration * (this.extraStarted ? 4 / 3 : 1);
+  }
+
+  /** Whistle for half time or the break before / during extra time; players stand still for {@link BREAK_TIME}. */
+  private beginBreak(kind: 'half' | 'extra' | 'extraHalf'): void {
+    this.breakKind = kind;
+    if (kind === 'half') this.halfDone = true;
+    if (kind === 'extraHalf') this.extraHalfDone = true;
+    this.clearMoods();
+    this.officials.refSignal('whistle', 0, 0, 1.6);
+    this.world.restrictTouchTo = -1;
+    this.setPhase('halfTime');
+    this.events.emit('whistle', { kind: 'long' });
+    const text = kind === 'extra' ? 'EXTRA TIME' : kind === 'half' ? 'HALF TIME' : 'EXTRA TIME: HALF TIME';
+    this.events.emit('banner', { text, sub: `${this.teamName(0)} ${this.score[0]} - ${this.score[1]} ${this.teamName(1)}`, kind: 'big' });
+  }
+
+  /** After the break: teams change ends (not before extra time) and the other side kicks off. */
+  private resumeAfterBreak(): void {
+    const w = this.world;
+    if (this.breakKind !== 'extra') w.dirOverride = [(w.attackDir(0) === 1 ? -1 : 1) as 1 | -1, (w.attackDir(1) === 1 ? -1 : 1) as 1 | -1];
+    this.setupKickoff(this.breakKind === 'extra' ? 0 : 1);
+  }
+
+  /** Full time: a level knockout match goes to extra time once; anything else ends. */
+  private finishOrExtend(): void {
+    if (this.options.extraTime && !this.extraStarted && this.score[0] === this.score[1]) {
+      this.extraStarted = true;
+      this.beginBreak('extra');
+      return;
+    }
+    this.endMatch();
   }
 
   private endMatch(): void {

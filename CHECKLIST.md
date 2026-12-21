@@ -168,3 +168,28 @@
 
 ### 8.9 Polish
 - [x] Complete | Tests for every engine change (641 passing), soak and save-size tests (tests/perf-career.test.ts, 200-season staffing soak with adverts and sackings), phone-landscape check at 844x390 (no horizontal overflow on hub, academy, stadium, finances, ledger), docs and changelog.
+
+## 10. Playtest round 2: matches, sound, visuals, less text
+
+### 10.1 Sound
+- [x] Complete | No background crowd, chant or murmur: matches keep only effects (kicks, whistles) and goal, cheer and groan sounds (src/audio/audio.ts).
+
+### 10.2 Matches
+- [x] Complete | Opponents attack: more forward passes, more shots, less patient passing at the back (src/sim/ai/teamBrain.ts, ATTACK_DRIVE; about 5 to 8 shots a side in 5 sim matches on easy and medium, up from 1).
+- [x] Complete | Half time with a banner, a 4 second stop, and teams changing ends (tests/halftime.test.ts).
+- [x] Complete | Extra time (2 x 15 minutes) for level knockout cup matches, then penalties as before (tests/halftime.test.ts).
+- [x] Complete | Matches are longer: career matches use the match length setting (not 60 seconds), default 8 minutes, 12 and 16 minute options added.
+- [ ] Browser check of the second half (controls after changing ends, clock, score).
+
+### 10.3 League table team card
+- [ ] Tap a club in the league table: a card pops up with the last line-up, recent results, signings and sales, form, and top scorers (no finances).
+
+### 10.4 Visual club
+- [ ] Stadium shown as a picture: stands drawn, extensions and work in progress visible.
+- [ ] Grounds drawn around the stadium (shop, cafe, car park, hotel, museum, pitches placed on a map).
+- [ ] Trophy room as a shelf with cups and medals.
+
+### 10.5 Less text, friendlier UI
+- [ ] Icons and pictures in place of sentences on the hub, squad, transfers and club screens.
+- [ ] Touch sizes: 40 px minimum for buttons, selects and table rows on touch screens.
+- [ ] Fix the console 404 on load.

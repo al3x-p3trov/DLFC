@@ -296,7 +296,7 @@ export const DEFAULT_SETTINGS: Settings = {
   touchLeftHanded: false,
   format: '5v5',
   difficulty: 'easy',
-  minutes: 4,
+  minutes: 8,
   squad: 'mixed',
   homeTeam: 'BRA',
   awayTeam: 'FRA',
