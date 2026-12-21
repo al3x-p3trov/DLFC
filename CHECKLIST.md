@@ -33,7 +33,8 @@
 - [x] Complete | Domestic knockout cups for every country and a two-legged continental cup from league and cup qualifiers, with tests (tests/cups.test.ts) and the preview screen.
 - [x] Complete | Promotion playoff for a third top-flight place in England, Spain and Italy (tests/pyramid.test.ts).
 - [x] Complete | Saved whole-world league career (`dreamfc-world-v1`), validated on load, with a reset button (tests/worldSave.test.ts).
-- [ ] Add other country rules (slot counts, relegation playoffs) and continental league phases.
+- [x] Complete | Country promotion slot counts (Belgium 1, Turkey 3, Netherlands 1 plus a playoff place) (tests/pyramid.test.ts).
+- [ ] Add relegation playoffs and continental league phases.
 - [x] Complete | Fitness, injuries, suspensions, bench cover and a three-way approach in the season, with tests (tests/condition.test.ts).
 - [x] Complete | Formations for the managed club (4-3-3, 4-4-2, 3-5-2, 5-3-2, 4-5-1) used by the match engine for that side, saved and validated (tests/formation.test.ts). The physio department is the medical staff.
 - [ ] Check the approach buttons, formation picker and unavailable-player list in Chrome, then check the set-piece taker pickers.

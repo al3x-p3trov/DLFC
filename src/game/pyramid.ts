@@ -180,8 +180,15 @@ export function playDivision(division: Division, seed: number): TableRow[] {
   return rows.sort((a, b) => b.pts - a.pts || b.gf - b.ga - (a.gf - a.ga) || b.gf - a.gf || a.id.localeCompare(b.id));
 }
 
-/** Clubs that go up and down between two neighbouring tiers: two, or fewer when a division is tiny. */
-export const movers = (upper: Division, lower: Division): number => Math.min(2, Math.floor(upper.clubs.length / 4), Math.floor(lower.clubs.length / 4));
+/** Automatic promotion places between the top two tiers where a country differs from the usual two (before any playoff). */
+export const AUTOMATIC_SLOTS: Readonly<Record<string, number>> = { Belgium: 1, Netherlands: 1, Turkey: 3 };
+
+/**
+ * Clubs that go up and down between two neighbouring tiers: two (or the country's own number, see
+ * {@link AUTOMATIC_SLOTS}), or fewer when a division is tiny.
+ */
+export const movers = (upper: Division, lower: Division, country?: string): number =>
+  Math.min((country && AUTOMATIC_SLOTS[country]) || 2, Math.floor(upper.clubs.length / 4), Math.floor(lower.clubs.length / 4));
 
 /** Places in continental competition for the top flight: one in five clubs, at least 1 and at most 4. */
 export const continentalPlaces = (topFlightSize: number): number => Math.max(1, Math.min(4, Math.round(topFlightSize / 5)));
@@ -197,7 +204,7 @@ export interface CountrySeason {
 }
 
 /** Countries whose second tier ends with a playoff for one more promotion place, as in real football. */
-export const PLAYOFF_COUNTRIES: ReadonlySet<string> = new Set(['England', 'Spain', 'Italy']);
+export const PLAYOFF_COUNTRIES: ReadonlySet<string> = new Set(['England', 'Spain', 'Italy', 'Netherlands']);
 /** Clubs in a promotion playoff: the four that finish just below the automatic places. */
 export const PLAYOFF_SIZE = 4;
 
@@ -241,7 +248,9 @@ export function promoteAndRelegate(
 ): { pyramid: Pyramid; promoted: CountrySeason['promoted']; relegated: CountrySeason['relegated'] } {
   const order = pyramid.divisions.map((d) => tables[d.name].map((r) => d.clubs.find((c) => c.id === r.id)!));
   // k[t] clubs swap between tier t and tier t + 1 (0-based), decided before anything moves.
-  const k = pyramid.divisions.slice(0, -1).map((d, t) => movers(d, pyramid.divisions[t + 1]) + (t === 0 && hasPlayoff(pyramid) ? 1 : 0));
+  const k = pyramid.divisions
+    .slice(0, -1)
+    .map((d, t) => movers(d, pyramid.divisions[t + 1], t === 0 ? pyramid.country : undefined) + (t === 0 && hasPlayoff(pyramid) ? 1 : 0));
   const promoted: CountrySeason['promoted'] = [],
     relegated: CountrySeason['relegated'] = [];
   // Promotion goes to the best clubs of the lower tier that are allowed in: reserve sides cannot enter the top flight.

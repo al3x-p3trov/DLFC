@@ -131,7 +131,7 @@ describe('scores and tables', () => {
 });
 
 describe('promotion and relegation', () => {
-  const pyramid = (): Pyramid => buildPyramids(roster(10)).pyramids[0];
+  const pyramid = (): Pyramid => buildPyramids(roster(10)).pyramids.find((p) => p.country === 'Bulgaria')!;
   it('swaps the same number of clubs between every pair of tiers and keeps sizes', () => {
     const p = pyramid();
     const { season, pyramid: after } = playSeason(p, 3);
@@ -260,6 +260,26 @@ describe('promotion playoffs', () => {
       expect(r.pyramid.divisions.map((d) => d.clubs.length)).toEqual(sizes);
       const ids = r.pyramid.divisions.flatMap((d) => d.clubs.map((c) => c.id));
       expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+});
+
+describe('country slot counts', () => {
+  it('give Belgium one automatic place, Turkey three and the Netherlands one plus a playoff place', () => {
+    const all = buildPyramids(roster(12)).pyramids;
+    const by = (c: string) => all.find((p) => p.country === c);
+    for (const [country, up] of [
+      ['Belgium', 1],
+      ['Turkey', 3],
+      ['Netherlands', 2],
+      ['Germany', 2],
+    ] as const) {
+      const p = by(country);
+      if (!p) continue;
+      const r = playSeason(p, 4);
+      expect(r.season.promoted.filter((m) => m.to === 1)).toHaveLength(up);
+      expect(r.season.relegated.filter((m) => m.from === 1)).toHaveLength(up);
+      expect(r.pyramid.divisions.map((d) => d.clubs.length)).toEqual(p.divisions.map((d) => d.clubs.length));
     }
   });
 });
