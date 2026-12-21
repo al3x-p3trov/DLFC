@@ -12,6 +12,17 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 
 ## [Unreleased]
 
+### Added
+- **Computer-club transfers.** In the summer the other clubs trade players with each other, so rival squads change from season to season. Your own squad only changes when you decide.
+- **Scouting.** Other clubs' players show as a rating range, for example 64-72. Upgrade your scouting network to narrow the range; at the top level it is exact. Your own players are always exact.
+- **International tournament preview.** Play a tournament between the 11 nations from the squads screen: groups, then a knockout.
+- **National leagues preview.** In Squads, play whole seasons for all 11 countries at once: home-and-away tables, champions, domestic cup winners, a two-legged continental cup, continental places, promotion and relegation. Each country has its two real divisions plus two invented ones below. A preview only: nothing is saved yet.
+- **Manager jobs.** Between seasons you can resign and wait unemployed, or take a job offer from another club. How good the offers are depends on how your last season went; a title opens doors to stronger clubs.
+- **Youth academy and stadium in the club season.** Each summer your academy delivers two invented prospects (a better academy means better ones), young players improve for three summers, and squads are trimmed to 24. Upgrade the stadium to earn more every match.
+- **An inbox for the club season.** News about your club: results, injuries, suspensions, signings, sales and staff upgrades, newest first, rebuilt from the season so it always agrees with it.
+- **Transfers, loans, budgets and staff in the club season.** Players now have a rating, a market value and a wage. Buy players from the other clubs (up to four deals a season, offers below 90% of the asking price are refused), loan them for 8% of their value until the end of the season, or sell your own. A budget is kept for every club from match income, wages and deals. Upgrade your physio (fewer, shorter injuries) and fitness coach (faster recovery). Older saved seasons still load.
+- **Fitness, injuries, suspensions and approach in the club season.** Players tire with minutes and recover between matches, tired players are slightly slower, injuries come from a repeatable roll, a red card or a fifth yellow earns a one-match ban, and unavailable starters are replaced from the bench. Choose a defensive, balanced or attacking approach for your club. The season screen lists who is unavailable. Older saved seasons still load.
+
 ## [0.1.1] - 2026-11-16
 
 ### Fixed

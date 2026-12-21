@@ -23,26 +23,26 @@
  */
 export const BRAND = {
   /** The canonical display name. */
-  name: 'Open Clutch XI',
+  name: 'Dream FC V2',
   /**
    * The logo's two lines, for layouts that need a shorter arrangement: the name is split, never changed.
    * The second line is the emphasised "XI" (football's starting eleven).
    */
-  logoLines: ['Open Clutch', 'XI'] as const,
+  logoLines: ['Dream', 'FC V2'] as const,
   /** Short line under the logo. */
-  tagline: 'Free 3D football in your browser',
+  tagline: 'Powered by Open Clutch XI',
   /** One-sentence description for metadata and link previews. */
   description: 'A free, open-source 3D football game for the browser. Pick a national team and play — no download, no account.',
   maintainer: 'Christopher Guindon',
   maintainerUrl: 'https://www.chrisguindon.com/about/',
   contact: 'info@chrisguindon.com',
   /** Prefix for files the game lets players download (exports, diagnostics). Lowercase, no spaces. */
-  filePrefix: 'open-clutch-xi',
+  filePrefix: 'dream-fc-v2',
   /**
    * Name of the game's fictional international tournament. Never the name of a real competition.
    * See docs/gameplay/tournament.md.
    */
   tournamentName: 'XI Nations Cup',
   /** Text on the stadium's advertising boards. */
-  boardText: 'OPEN CLUTCH XI',
+  boardText: 'DREAM FC V2',
 } as const;

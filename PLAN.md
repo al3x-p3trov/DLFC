@@ -1,0 +1,31 @@
+# Dream FC V2 development plan
+
+## 1. Preserve the playing experience
+
+Start from Open Clutch XI 0.1.1 at 9760ac9 on branch dreamfc-v2. Keep the upstream EPL-2.0 license, notices and credit. The Godot project in Downloads/dls remains a design reference. Port career rules as tested TypeScript modules. Keep the existing national-team modes available for comparison.
+
+Run npm.cmd run build and then python -m http.server 8771 --bind 127.0.0.1 --directory dist from this folder. Open http://127.0.0.1:8771/. Compare with the clean build on port 8770 while it is running.
+
+## 2. Establish the player database
+
+Run python scripts/build_roster.py after replacing the combined CSV. Open Squads and select Downloads/INFO/Combined/DreamFC-V2/players.json. The preview lasts until reload. Keep personal data outside Git and dist. Use fictional squads for a shareable build. Verify rights before any distribution.
+
+Retain FM player IDs, 47 technical, physical, mental and goalkeeper attributes and one highest-rated position for the preview. Next preserve all position ratings, stable team IDs, loans and reserve affiliations. Audit short squads before selection. Review FC candidate matches by identity before using overall and six category ratings. Keep unconfirmed links separate.
+
+## 3. First playable club fixture
+
+Select two squads in the existing menu. Build legal lineups for the selected format, reserve a goalkeeper, prevent duplicate IDs and explain missing positions. Feed names and roles into the simulation, HUD, commentary and results. First use existing balance. Then calibrate FM attributes against the original match, one behavior at a time. Verify 11-a-side support and substitutions before league play.
+
+Compare keeper catches, dives, handling, assisted passing, headers, emergency clearances, switching, running and contact animations in repeated scenarios. Preserve responsive touch controls. Test on iPhone 16 landscape and record performance, safe areas and battery impact.
+
+## 4. First saved season
+
+Start with four fictional clubs and a six-round home and away calendar. Use one match engine for play, simulation and holiday. Persist fixture IDs, seed, lineups, events and player statistics. Apply results once. Verify 12 unique fixtures, points, goal difference, reload mid-season, season rollover and backup restore. Version IndexedDB saves separately from upstream settings. Test offline launch from the iPhone home screen.
+
+## 5. Expand the career
+
+Cover England, Italy, Spain, Germany, France, Portugal, Belgium, Netherlands, Turkey, Greece and Bulgaria. Validate the first two tiers against source data and generate tiers three and four. Verify promotion, relegation, registration, cup and continental rules separately for each country.
+
+Build tactics, fitness, suspensions, injuries, contracts, finances, staff, scouting, transfers, loans, inbox and manager jobs. Add nation youth ratings, U9 through U21 development, facilities and stadium construction. Finish with international competitions, long-save simulations, accessibility and performance testing.
+
+Work through CHECKLIST.md in order. Record Complete after verification. Keep failures open with a reproducible test.

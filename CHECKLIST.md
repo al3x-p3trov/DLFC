@@ -1,0 +1,49 @@
+# Dream FC V2 checklist
+
+## Foundation
+
+- [x] Complete | Isolate V2 from Godot and preserve upstream credit and notices.
+- [x] Complete | Build original Open Clutch XI and serve on localhost 8770.
+- [x] Complete | Brand V2 menu and serve production build on localhost 8771.
+- [x] Complete | Validate 20,378 unique FM IDs, 47 ratings per player, 404 squad groups and 11 countries.
+- [x] Complete | Build players.json outside the repository.
+- [x] Complete | Chrome test of Squads import, player expansion and 47 displayed ratings.
+- [x] Complete | TypeScript, production build and 20 match and storage tests.
+- [x] Complete | Chrome test from Squads to Brazil versus France kickoff.
+
+## Club match
+
+- [x] Complete | Preserve all position strengths and team IDs. Audit reserve sides, loans and short squads.
+- [x] Complete | Test malformed imports, duplicate IDs and retention of the previous valid roster.
+- [x] Complete | Select home and away clubs. Validate unique lineups and goalkeepers.
+- [x] Complete | Use selected players in match, HUD and results. Verify national mode is unaffected.
+- [x] Complete | Confirm full 11v11 fixtures and substitutions.
+- [x] Complete | Apply bounded FM pace and stamina changes. Display FC ratings only for unique matches with matching name and date of birth.
+- [ ] Playtest keeper hands, assisted passes, aerial duels, clearances and movement.
+- [ ] Test touch and landscape layout on iPhone 16.
+
+## Career
+
+- [x] Complete | Generate four-team schedule and standings with tests.
+- [x] Complete | Connect played, simulated and holiday results to one event log.
+- [x] Complete | Save, resume, back up and restore, with no duplicate results (tests/market.test.ts backup round-trip, tests/league.test.ts, Chrome reload).
+- [x] Complete | Full season, rollover, then offline launch from the service-worker cache in desktop Chrome with the server stopped (emulation, not a real device).
+- [ ] Launch offline from the iPhone home screen on a real device.
+- [x] Complete | National pyramids for the 11 countries from the roster (two real tiers each, two generated), round-robin schedules, simulated tables, promotion, relegation and continental places, with tests (tests/pyramid.test.ts) and a preview screen.
+- [x] Complete | Domestic knockout cups for every country and a two-legged continental cup from league and cup qualifiers, with tests (tests/cups.test.ts) and the preview screen.
+- [ ] Add country-specific promotion rules (playoffs, slot counts), continental league phases, and a saved whole-world career.
+- [x] Complete | Fitness, injuries, suspensions, bench cover and a three-way approach in the season, with tests (tests/condition.test.ts).
+- [ ] Check the approach buttons and unavailable-player list in Chrome, then add formations, set pieces and a medical staff.
+- [x] Complete | Transfers, loans, budgets, wages and physio and coach staff in the season, with tests (tests/market.test.ts).
+- [x] Complete | Check transfer, loan and staff screens in desktop Chrome with the real roster (signing, upgrade, simulate, reload).
+- [x] Complete | Scouting network: rival ratings are shown as a range that narrows with the department level and is exact at the top, with tests (tests/scouting.test.ts).
+- [x] Complete | AI-to-AI summer transfers: each computer club buys at most one clear upgrade, money is conserved and your squad is never touched (tests/market.test.ts).
+- [ ] Add contracts and assistant staff.
+- [x] Complete | Inbox derived from results, injuries, bans, deals and staff, with tests (tests/inbox.test.ts).
+- [x] Complete | Youth academy intake and growth at rollover, and academy and stadium upgrades, with tests (tests/academy.test.ts).
+- [x] Complete | Resign, unemployment and job offers between seasons, with tests (tests/jobs.test.ts).
+- [ ] Add regional youth ratings, U9 to U21 ladders, training facilities and stadium building; check the jobs panel in Chrome.
+- [x] Complete | International tournament between national teams (groups and knockout) with tests (tests/internationals.test.ts) and a preview button. Nations are the best players of each country's clubs until the roster carries nationality.
+- [x] Complete | Forty-season career test (play, signings, upgrades, job moves, rollovers, save validation) found and fixed a role-cover bug in transfers and loan returns.
+- [x] Complete | Reserve sides (every player outside the first-team slot) are never promoted into the top flight.
+- [ ] Test mobile performance on an iPhone and release permissions; add national-team management.

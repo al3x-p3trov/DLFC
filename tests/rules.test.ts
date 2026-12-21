@@ -580,7 +580,7 @@ describe('own goals', () => {
     expect(def.gesture).toBe(10); // hands on head
     expect(m.celebration?.style).toBe('fistPump');
     // The full-time goal timeline reads the same record.
-    expect(m.goalLog).toEqual([{ team: 0, scorerId: def.id, minute: Math.floor(m.minute), ownGoal: true }]);
+    expect(m.goalLog).toMatchObject([{ team: 0, scorerId: def.id, minute: Math.floor(m.minute), ownGoal: true }]);
   });
 });
 

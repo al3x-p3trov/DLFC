@@ -23,3 +23,7 @@ if (!stage || !ui) throw new Error('Missing #stage or #ui');
 
 const game = new Game(stage, ui);
 void game.init();
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('./sw.js').catch(() => console.warn('Offline cache unavailable.'));
+}

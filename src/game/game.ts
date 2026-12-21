@@ -14,6 +14,7 @@ import { GameMode, SIM_DT } from '../sim/config';
 import { BRAND } from '../brand';
 import { loadProgress, recordCupMilestone, recordMatch, recordTutorialCompleted, saveProgress, summariseMatch, type PlayerProgress } from './progress';
 import { achievementById, type AchievementId } from './achievements';
+import { savePlayed } from './leagueSave';
 import { TeamIdentity } from '../sim/teams';
 import { NATIONS, nationByCode } from '../sim/nations';
 import { chargeToPower, consumeEdges } from '../sim/human';
@@ -393,25 +394,45 @@ export class Game implements UIHost {
     this.ui.tutorial(null);
   }
 
-  startMatch(mode: GameMode): void {
-    this.launchTeams = null;
+  startMatch(mode: GameMode, teams?: import('../sim/clubs').Fixture, season?: import('../game/league').Season): void {
+    this.launchTeams = teams
+      ? (teams.map((side, i) => {
+          const base = NATIONS[i];
+          const colour = i ? '#ef5637' : '#1364d5';
+          return {
+            ...base,
+            id: side.id,
+            name: side.name,
+            short: side.short,
+            flag: undefined,
+            away: undefined,
+            iso: undefined,
+            primary: colour,
+            shorts: colour,
+            socks: colour,
+            secondary: '#ffffff',
+          };
+        }) as [TeamIdentity, TeamIdentity])
+      : null;
     this.cupMatch = null;
     this.audio.unlock();
     this.applyVolumes();
     this.audio.startCrowd();
-    if (mode === 'match' && !this.settings.tutorialSeen && this.ui.screen === 'menu') {
+    if (!teams && mode === 'match' && !this.settings.tutorialSeen && this.ui.screen === 'menu') {
       this.ui.showTutorialOffer();
       return;
     }
     const s = this.settings;
     const opts: MatchOptions = {
       mode,
-      format: s.format,
+      clubFixture: teams ?? null,
+      seasonGame: !!season,
+      format: season?.format ?? s.format,
       difficulty: s.difficulty,
-      duration: s.minutes * 60,
+      duration: season ? 60 : s.minutes * 60,
       replays: s.replays,
       autoSwitch: s.autoSwitch,
-      seed: Math.floor(Math.random() * 1e9),
+      seed: season ? season.seed + season.log.length : Math.floor(Math.random() * 1e9),
     };
     this.launch(opts);
   }
@@ -460,9 +481,18 @@ export class Game implements UIHost {
     this.renderer.canvas.focus?.();
   }
 
+  subOptions() {
+    return this.state === 'paused' ? (this.match?.subOptions() ?? null) : null;
+  }
+  substitute(id: number, uid: string) {
+    if (this.state !== 'paused' || !this.match?.substitute(id, uid)) return false;
+    this.labelName = null;
+    this.ui.showPause(this.mode);
+    return true;
+  }
   restart(): void {
     if (!this.lastMatchOptions) return;
-    const o = { ...this.lastMatchOptions, seed: Math.floor(Math.random() * 1e9) };
+    const o = { ...this.lastMatchOptions, seed: this.lastMatchOptions.seasonGame ? this.lastMatchOptions.seed : Math.floor(Math.random() * 1e9) };
     const wasTutorial = !!this.tutorial;
     this.launch(o);
     if (wasTutorial) this.tutorial = new Tutorial(this.match!, this.settings, (s, m, d) => this.ui.tutorial(s, m, d));
@@ -1458,8 +1488,9 @@ export class Game implements UIHost {
           team: g.team,
           minute: g.minute,
           ownGoal: g.ownGoal,
-          scorer: g.scorerId !== null ? m.world.players[g.scorerId].name : 'Unknown',
+          scorer: g.scorerName ?? 'Unknown',
         }));
+        if (m.options.seasonGame) void savePlayed(m).catch(() => this.ui.banner('Season result could not be saved', 'Check the fixture list', 'info', 5));
         const unlocked = this.recordFinishedMatch(m);
         const cup = this.finishCupMatch(m, unlocked);
         this.ui.showFullTime(this.clubs, [m.score[0], m.score[1]], m.winner, m.stats, this.mode, goals, m.options.difficulty, unlocked, cup);

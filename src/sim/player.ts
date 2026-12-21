@@ -78,6 +78,9 @@ export function emptyCommand(): PlayerCommand {
  * lives here; deciding *what* to do is the job of the AI or the human input.
  */
 export class Player {
+  clubPlayerId?: string;
+  clubSpeed = 1;
+  clubDrain = 1;
   readonly pos = new Vec2();
   readonly vel = new Vec2();
   /** Facing angle (radians, atan2(z, x)). */
@@ -154,7 +157,7 @@ export class Player {
     readonly team: TeamId,
     readonly role: Role,
     readonly number: number,
-    readonly name: string,
+    public name: string,
     /** Index within the team. */
     readonly index: number,
   ) {}
@@ -238,6 +241,7 @@ export class Player {
       this.intent = mag;
       sprint = cmd.sprint && mag > 0.3 && this.stamina > 0.05;
       let top = sprint ? PLAYER.sprintSpeed * (0.82 + 0.18 * Math.min(1, this.stamina * 2)) : PLAYER.runSpeed;
+      top *= this.clubSpeed;
       if (hasBall) top *= PLAYER.dribbleSpeedFactor;
       if (this.burst > 0) top *= 1.16;
       if (mag > 1e-3) {
@@ -250,7 +254,7 @@ export class Player {
     this.lastSprint = sprint;
 
     // Stamina.
-    if (sprint && this.speed > 3) this.stamina = Math.max(0, this.stamina - PLAYER.staminaDrain * dt);
+    if (sprint && this.speed > 3) this.stamina = Math.max(0, this.stamina - PLAYER.staminaDrain * this.clubDrain * dt);
     else this.stamina = Math.min(1, this.stamina + PLAYER.staminaRegen * dt * (this.speed < 3 ? 1.6 : 1));
 
     if (this.anim === Anim.Dive && this.animTime < GK.diveWindup + 0.05) {

@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: EPL-2.0
  */
 
+import { showRoster } from './roster';
 import { BRAND } from '../brand';
 import { SQUAD_LABELS, SquadMix } from '../render/characters/squad';
 import { ACHIEVEMENTS } from '../game/achievements';
@@ -48,9 +49,11 @@ import {
  */
 export interface UIHost {
   settings: Settings;
-  startMatch(mode: GameMode): void;
+  startMatch(mode: GameMode, teams?: import('../sim/clubs').Fixture, season?: import('../game/league').Season): void;
   startTutorial(): void;
   tutorialAction(a: 'retry' | 'skip' | 'restart' | 'exit'): void;
+  subOptions?(): ReturnType<Match['subOptions']>;
+  substitute?(id: number, uid: string): boolean;
   resume(): void;
   restart(): void;
   quitToMenu(): void;
@@ -297,13 +300,14 @@ export class UI {
           <button class="btn" data-action="records">Records</button>
         </div>
         <div class="menu-row">
+          <button class="btn" data-action="roster">Squads</button>
           <button class="btn" data-action="howto">How to play</button>
           <button class="btn" data-action="settings">Settings</button>
           <button class="btn" data-action="about">About</button>
         </div>
       </nav>
       <div class="footer"><span class="pill">${pad ? 'Controller: ' + escapeHtml(pad.slice(0, 40)) : 'Keyboard · controller · touch'}</span><span class="spacer"></span>
-        <span class="byline">${escapeHtml(BRAND.name)} — by <a href="${BRAND.maintainerUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(BRAND.maintainer)}</a>${sourceLink(' · ')}</span></div>
+        <span class="byline">Open Clutch XI by <a href="${BRAND.maintainerUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(BRAND.maintainer)}</a>${sourceLink(' · ')}</span></div>
     </div>`),
     );
     this.hide();
@@ -862,6 +866,7 @@ export class UI {
       <h2>Paused</h2>
       <nav>
         <button class="btn primary" data-action="resume">Resume</button>
+        ${this.host.subOptions?.() ? '<button class="btn" data-action="subs">Substitutions</button>' : ''}
         <button class="btn" data-action="restart">Restart ${mode === 'penalties' ? 'shootout' : mode === 'practice' ? 'practice' : 'match'}</button>
         <button class="btn" data-action="settings">Settings</button>
         <button class="btn" data-action="howto">How to play</button>
@@ -1011,6 +1016,9 @@ export class UI {
   private handleAction(action: string, node: HTMLElement): void {
     const s = this.host.settings;
     switch (action) {
+      case 'roster':
+        showRoster(s.format, (teams, season) => this.host.startMatch('match', teams, season));
+        break;
       case 'play':
         this.host.startMatch('match');
         break;
@@ -1148,6 +1156,34 @@ export class UI {
         this.host.applySettings('tutorialSeen');
         this.host.startMatch('match');
         break;
+      case 'subs': {
+        const data = this.host.subOptions?.();
+        if (!data) break;
+        const d = document.createElement('dialog');
+        d.style.cssText = 'margin:auto;padding:20px;color:white;background:#102234;border-radius:15px;max-width:95vw;pointer-events:auto';
+        d.innerHTML =
+          '<h2>Substitutions</h2><p>' +
+          data.remaining +
+          ' remaining</p><label>Off<select></select></label><label>On<select></select></label><button class="btn primary">Confirm</button><button class="btn">Cancel</button>';
+        const [off, on] = d.querySelectorAll('select');
+        for (const select of [off, on])
+          select.style.cssText = 'display:block;width:100%;padding:10px;font:inherit;color:#102234;background:white;margin:10px 0';
+        for (const p of data.active) off.add(new Option(p.role + ' ' + p.name + ' ' + Math.round(p.stamina * 100) + '%', String(p.id)));
+        off.onchange = () => {
+          on.replaceChildren();
+          for (const b of data.bench) if ((b.role === 'GK') === data.active[off.selectedIndex].isGK) on.add(new Option(b.role + ' ' + b.name, b.uid));
+        };
+        off.dispatchEvent(new Event('change'));
+        const [confirm, cancel] = d.querySelectorAll('button');
+        confirm.onclick = () => {
+          if (this.host.substitute?.(Number(off.value), on.value)) d.close();
+        };
+        cancel.onclick = () => d.close();
+        d.onclose = () => d.remove();
+        document.body.append(d);
+        d.showModal();
+        break;
+      }
       case 'resume':
         this.host.resume();
         break;

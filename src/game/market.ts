@@ -1,0 +1,384 @@
+/*
+ * Copyright (c) 2026 Christopher Guindon
+ *
+ * This program and the accompanying materials are made available
+ * under the terms of the Eclipse Public License 2.0,
+ * which is available at https://www.eclipse.org/legal/epl-2.0/.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ */
+
+/**
+ * Transfers, loans, club finances and staff for the club season.
+ *
+ * Idea: money and staff are never stored as running totals. The season keeps the starting
+ * budgets and staff plus a list of {@link Deal}s; a club's balance and staff levels are derived
+ * from those and the match log, exactly as squad condition is derived in `condition.ts`. A
+ * balance can therefore never disagree with the history that produced it, and a restored backup
+ * is checked simply by replaying it.
+ *
+ * Prices are in thousands of pounds-equivalent game money ("k"). Numbers are tuned so a club's
+ * match-day income roughly covers its wages, leaving the starting budget for deals.
+ *
+ * Everything is deterministic: asking prices come from a hash of the season seed and player,
+ * never from `Math.random`. Read next: {@link bid}, {@link balance}, {@link upgradeStaff}.
+ */
+
+import type { ClubSide, Starter } from '../sim/clubs';
+import { hash } from './condition';
+import { schedule } from './fixtures';
+import type { Season } from './league';
+
+/** Transfers and loans a club may complete in one season. */
+export const MAX_DEALS = 4;
+/** A club must keep at least this many players. */
+export const MIN_SQUAD = 14;
+/** Highest staff level. */
+export const MAX_STAFF_LEVEL = 5;
+
+/** Departments the club can improve: two staff, the youth academy and the stadium. */
+export type StaffRole = 'physio' | 'coach' | 'academy' | 'stadium' | 'scout';
+export const STAFF_ROLES: readonly StaffRole[] = ['physio', 'coach', 'academy', 'stadium', 'scout'];
+/** Display names for {@link STAFF_ROLES}. */
+export const STAFF_LABELS: Record<StaffRole, string> = {
+  physio: 'Physio',
+  coach: 'Fitness coach',
+  academy: 'Youth academy',
+  stadium: 'Stadium',
+  scout: 'Scouting network',
+};
+/** Starting level of every department. */
+export const START_STAFF: Readonly<Staff> = { physio: 1, coach: 1, academy: 1, stadium: 1, scout: 1 };
+/** Levels by department, 0 (none) to {@link MAX_STAFF_LEVEL}. */
+export type Staff = Record<StaffRole, number>;
+
+/** One signed deal. `staff` deals use `uid` for the role name and `to` for the club; `from` is the same club. */
+export interface Deal {
+  kind: 'transfer' | 'loan' | 'staff';
+  uid: string;
+  from: string;
+  to: string;
+  /** Game money in k paid by `to`, received by `from` (for staff, spent by the club). */
+  fee: number;
+  /** Fixtures already played when the deal was struck. */
+  round: number;
+}
+
+/** Starting position of a season's money and staff, by club id. */
+export interface Market {
+  budgets: Record<string, number>;
+  staff: Record<string, Staff>;
+  deals: Deal[];
+}
+
+/** Rating used when a squad was saved before ratings existed. */
+const DEFAULT_OVR = 50;
+export const ovrOf = (p: Starter): number => p.ovr ?? DEFAULT_OVR;
+
+/** Market value in k: about 5m at 40, 26m at 60 and 82m at 80, rising steeply for stars. */
+export function valueOf(p: Starter): number {
+  return Math.round(((ovrOf(p) / 10) ** 4 * 20) / 10) * 10;
+}
+/** Weekly wage in k, a small fraction of value. */
+export const wageOf = (p: Starter): number => Math.max(1, Math.round(valueOf(p) / 400));
+/** Weekly cost in k of a staff member of this level. */
+export const staffWage = (level: number): number => level * 40;
+/** Fee in k to raise a department to `level`. */
+export const upgradeCost = (level: number): number => level * level * 300;
+
+/** How many players of each role a club's starting eleven needs. */
+export function roleNeeds(side: ClubSide): Record<Starter['role'], number> {
+  const need = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+  for (const p of side.starters) need[p.role]++;
+  return need;
+}
+
+/** Everyone a club has, starters first. */
+export const squadOf = (side: ClubSide): Starter[] => [...side.starters, ...side.bench];
+
+/** Starting budget: a quarter of the squad's value, so deals are meaningful but bounded. */
+export function startingBudget(side: ClubSide): number {
+  return Math.round(squadOf(side).reduce((sum, p) => sum + valueOf(p), 0) * 0.25);
+}
+
+/** A fresh market for the season's clubs. */
+export function createMarket(sides: ClubSide[]): Market {
+  const budgets: Record<string, number> = {},
+    staff: Record<string, Staff> = {};
+  for (const side of sides) {
+    budgets[side.id] = startingBudget(side);
+    staff[side.id] = { ...START_STAFF };
+  }
+  return { budgets, staff, deals: [] };
+}
+
+/** The season's market, creating the default one for saves from before the market existed. */
+export function marketOf(s: Season): Market {
+  return s.market ?? createMarket(s.sides);
+}
+
+/** Staff of a club now: the starting staff plus every upgrade bought this season. */
+export function staffOf(s: Season, clubId: string): Staff {
+  const m = marketOf(s);
+  const staff = { ...START_STAFF, ...m.staff[clubId] };
+  for (const d of m.deals) if (d.kind === 'staff' && d.to === clubId) staff[d.uid as StaffRole] = Math.min(MAX_STAFF_LEVEL, staff[d.uid as StaffRole] + 1);
+  return staff;
+}
+
+/** Weekly wage bill in k: players plus staff. */
+export function wageBill(side: ClubSide, staff: Staff): number {
+  return squadOf(side).reduce((sum, p) => sum + wageOf(p), 0) + STAFF_ROLES.reduce((sum, r) => sum + staffWage(staff[r]), 0);
+}
+
+/**
+ * Money a club gains or loses from one played fixture: gate and sponsors roughly cover the wage
+ * bill, a win adds a bonus and a draw half of it.
+ */
+export function fixtureNet(side: ClubSide, staff: Staff, goalsFor: number, goalsAgainst: number): number {
+  const bill = wageBill(side, staff);
+  const bonus = goalsFor > goalsAgainst ? 150 : goalsFor === goalsAgainst ? 60 : 0;
+  // A bigger stadium sells more tickets: 80k a fixture for every level above the first.
+  return Math.round(bill * 0.05 + bonus + (staff.stadium - 1) * 80);
+}
+
+/** Budget now: starting budget, fixture results and every deal, in k. */
+export function balance(s: Season, clubId: string): number {
+  const m = marketOf(s);
+  const idx = s.sides.findIndex((x) => x.id === clubId);
+  if (idx < 0) throw Error('Unknown club');
+  let total = m.budgets[clubId] ?? 0;
+  for (const r of s.log) {
+    const pair: readonly number[] = schedule[r.index];
+    const at = pair.indexOf(idx);
+    if (at < 0) continue;
+    // Money is stored when a fixture is played, so later signings never rewrite earlier weeks.
+    total += r.money?.[at] ?? fixtureNet(s.sides[idx], staffOf(s, clubId), r.score[at], r.score[1 - at]);
+  }
+  for (const d of m.deals) {
+    if (d.kind === 'staff') {
+      if (d.to === clubId) total -= d.fee;
+    } else {
+      if (d.to === clubId) total -= d.fee;
+      if (d.from === clubId) total += d.fee;
+    }
+  }
+  return total;
+}
+
+/** Deals a club has completed this season, staff upgrades excluded. */
+export const dealsDone = (s: Season, clubId: string): number =>
+  marketOf(s).deals.filter((d) => d.kind !== 'staff' && (d.to === clubId || d.from === clubId)).length;
+
+/** Asking price in k for a transfer: value plus a repeatable 5% to 30% premium per player. */
+export function askingPrice(s: Season, p: Starter): number {
+  const premium = 1.05 + (0.25 * (hash(s.seed, p.uid, 'ask') % 100)) / 100;
+  return Math.round((valueOf(p) * premium) / 10) * 10;
+}
+/** Loan fee in k: 8% of value, for the rest of the season. */
+export const loanFee = (p: Starter): number => Math.round((valueOf(p) * 0.08) / 10) * 10;
+
+export type BidResult = { ok: true; season: Season; message: string } | { ok: false; reason: string; counter?: number };
+
+/**
+ * Re-pick a club's best XI after its squad changed: each starting slot keeps its role and takes
+ * the highest-rated available player of that role, and the bench is ordered by rating.
+ */
+export function bestXI(side: ClubSide, squad: Starter[] = squadOf(side), roles: Starter['role'][] = side.starters.map((p) => p.role)): ClubSide {
+  const pool = [...squad];
+  const starters = roles.map((role) => {
+    let best = -1;
+    pool.forEach((p, i) => {
+      if (p.role === role && (best < 0 || ovrOf(p) > ovrOf(pool[best]))) best = i;
+    });
+    if (best < 0) throw Error('No player for ' + role);
+    return pool.splice(best, 1)[0];
+  });
+  return { ...side, starters, bench: pool.sort((a, b) => ovrOf(b) - ovrOf(a)) };
+}
+
+function without(side: ClubSide, uid: string): ClubSide {
+  return bestXI(
+    side,
+    squadOf(side).filter((p) => p.uid !== uid),
+  );
+}
+
+/**
+ * Buy or borrow a player.
+ *
+ * The selling club refuses to sink below {@link MIN_SQUAD}, to sell its last player of a role it
+ * needs, or to accept less than 90% of the asking price; between 90% and 100% it answers with a
+ * counter-offer at the asking price. The buyer needs the money and must be under
+ * {@link MAX_DEALS}. A loan costs {@link loanFee} and the player goes home at rollover.
+ *
+ * @param fee offer in k; ignored for loans
+ */
+export function bid(s: Season, buyerId: string, uid: string, fee: number, kind: 'transfer' | 'loan' = 'transfer'): BidResult {
+  if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
+  const buyer = s.sides.findIndex((x) => x.id === buyerId);
+  const seller = s.sides.findIndex((x) => squadOf(x).some((p) => p.uid === uid));
+  if (buyer < 0 || seller < 0) return { ok: false, reason: 'Unknown club or player.' };
+  if (buyer === seller) return { ok: false, reason: 'The player is already at your club.' };
+  const player = squadOf(s.sides[seller]).find((p) => p.uid === uid)!;
+  const price = kind === 'loan' ? loanFee(player) : Math.round(fee);
+  if (!Number.isFinite(price) || price < 0) return { ok: false, reason: 'Enter a valid fee.' };
+  if (dealsDone(s, buyerId) >= MAX_DEALS || dealsDone(s, s.sides[seller].id) >= MAX_DEALS)
+    return { ok: false, reason: 'A club has reached ' + MAX_DEALS + ' deals this season.' };
+  if (squadOf(s.sides[seller]).length <= MIN_SQUAD) return { ok: false, reason: s.sides[seller].name + ' cannot sell: their squad is too small.' };
+  const left = squadOf(s.sides[seller]).filter((p) => p.uid !== uid);
+  // The starting eleven needs as many players of a role as it has slots for it.
+  if (left.filter((p) => p.role === player.role).length < roleNeeds(s.sides[seller])[player.role])
+    return { ok: false, reason: s.sides[seller].name + ' cannot spare a ' + player.role + '.' };
+  if (balance(s, buyerId) < price) return { ok: false, reason: 'Not enough money. You have ' + balance(s, buyerId) + 'k.' };
+  if (kind === 'transfer') {
+    const ask = askingPrice(s, player);
+    if (price < ask * 0.9) return { ok: false, reason: 'Offer rejected.' };
+    if (price < ask) return { ok: false, reason: 'They want ' + ask + 'k.', counter: ask };
+  }
+  const sides = s.sides.map((x, i) => {
+    if (i === seller) return without(x, uid);
+    if (i === buyer) return bestXI(x, [...squadOf(x), player]);
+    return x;
+  });
+  const market = marketOf(s);
+  const deal: Deal = { kind, uid, from: s.sides[seller].id, to: buyerId, fee: price, round: s.log.length };
+  return {
+    ok: true,
+    season: { ...s, sides, market: { ...market, deals: [...market.deals, deal] } },
+    message: (kind === 'loan' ? 'Loaned ' : 'Signed ') + player.name + ' for ' + price + 'k.',
+  };
+}
+
+/** Sell a player of the managed club to the club that offers most. Used for the user's own squad. */
+export function sell(s: Season, sellerId: string, uid: string, buyerId: string): BidResult {
+  const seller = s.sides.find((x) => x.id === sellerId);
+  const player = seller && squadOf(seller).find((p) => p.uid === uid);
+  if (!player) return { ok: false, reason: 'Unknown player.' };
+  // Rivals pay the asking price: selling is a decision, haggling is not modelled.
+  return bid(s, buyerId, uid, askingPrice(s, player));
+}
+
+/** Raise a staff department by one level, paying {@link upgradeCost}. */
+export function upgradeStaff(s: Season, clubId: string, role: StaffRole): BidResult {
+  if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
+  const level = staffOf(s, clubId)[role];
+  if (level >= MAX_STAFF_LEVEL) return { ok: false, reason: 'Already at the top level.' };
+  const cost = upgradeCost(level + 1);
+  if (balance(s, clubId) < cost) return { ok: false, reason: 'Not enough money. It costs ' + cost + 'k.' };
+  const market = marketOf(s);
+  const deal: Deal = { kind: 'staff', uid: role, from: clubId, to: clubId, fee: cost, round: s.log.length };
+  return { ok: true, season: { ...s, market: { ...market, deals: [...market.deals, deal] } }, message: 'Hired a better ' + role + '.' };
+}
+
+/**
+ * Season rollover for the market: loaned players go home, budgets carry over, staff keep the
+ * levels they reached, and the deal list restarts.
+ */
+export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market } {
+  let sides = s.sides;
+  const m = marketOf(s);
+  for (const d of m.deals) {
+    if (d.kind !== 'loan') continue;
+    const borrower = sides.findIndex((x) => x.id === d.to);
+    const owner = sides.findIndex((x) => x.id === d.from);
+    const player = borrower < 0 ? undefined : squadOf(sides[borrower]).find((p) => p.uid === d.uid);
+    if (!player || owner < 0) continue;
+    // Lineups are rebuilt by the summer intake, which also fills any role the loan return leaves short.
+    sides = sides.map((x, i) =>
+      i === borrower
+        ? { ...x, starters: x.starters.filter((p) => p.uid !== d.uid), bench: x.bench.filter((p) => p.uid !== d.uid) }
+        : i === owner
+          ? { ...x, bench: [...x.bench, player] }
+          : x,
+    );
+  }
+  const budgets: Record<string, number> = {},
+    staff: Record<string, Staff> = {};
+  for (const x of s.sides) {
+    budgets[x.id] = balance(s, x.id);
+    staff[x.id] = staffOf(s, x.id);
+  }
+  const traded = aiTransfers(sides, budgets, s.seed, s.year);
+  return { sides: traded.sides, market: { budgets: traded.budgets, staff, deals: [] } };
+}
+
+/** A club never spends more than this share of its budget on one summer signing. */
+const AI_SPEND = 0.4;
+/** A target must beat the buyer's weakest starter in that role by this many rating points. */
+const AI_UPGRADE = 3;
+
+/**
+ * Summer transfers between the computer-run clubs. The managed club (index 0) is left alone, so
+ * the player's squad only changes by their own decisions. In a repeatable order each club buys at
+ * most one player: the best one at another club that is a clear upgrade on its weakest starter in
+ * that role, costs no more than {@link AI_SPEND} of its budget, and that the seller can spare.
+ * The fee moves between budgets, so money is conserved.
+ */
+export function aiTransfers(
+  sidesIn: ClubSide[],
+  budgetsIn: Record<string, number>,
+  seed: number,
+  year: number,
+): { sides: ClubSide[]; budgets: Record<string, number>; moves: { uid: string; from: string; to: string; fee: number }[] } {
+  let sides = sidesIn;
+  const budgets = { ...budgetsIn };
+  const moves: { uid: string; from: string; to: string; fee: number }[] = [];
+  const order = sides
+    .map((_, i) => i)
+    .filter((i) => i > 0)
+    .sort((a, b) => hash(seed, year, a, 'ai') - hash(seed, year, b, 'ai'));
+  // The asking price only needs the seed, so a stand-in season carrying it is enough.
+  const priceOf = (p: Starter) => askingPrice({ seed } as Season, p);
+  for (const b of order) {
+    const buyer = sides[b];
+    const worst = (role: Starter['role']) => Math.min(...buyer.starters.filter((p) => p.role === role).map(ovrOf));
+    let pick: { p: Starter; from: number; fee: number } | undefined;
+    sides.forEach((seller, from) => {
+      if (from === 0 || from === b || squadOf(seller).length <= MIN_SQUAD) return;
+      const needs = roleNeeds(seller);
+      for (const p of squadOf(seller)) {
+        if (!buyer.starters.some((q) => q.role === p.role) || ovrOf(p) < worst(p.role) + AI_UPGRADE) continue;
+        if (squadOf(seller).filter((q) => q.role === p.role).length <= needs[p.role]) continue;
+        const fee = priceOf(p);
+        if (fee > budgets[buyer.id] * AI_SPEND) continue;
+        if (!pick || ovrOf(p) > ovrOf(pick.p) || (ovrOf(p) === ovrOf(pick.p) && p.uid < pick.p.uid)) pick = { p, from, fee };
+      }
+    });
+    if (!pick) continue;
+    const { p, from, fee } = pick;
+    sides = sides.map((x, i) => (i === from ? without(x, p.uid) : i === b ? bestXI(x, [...squadOf(x), p]) : x));
+    budgets[buyer.id] -= fee;
+    budgets[sides[from].id] += fee;
+    moves.push({ uid: p.uid, from: sides[from].id, to: buyer.id, fee });
+  }
+  return { sides, budgets, moves };
+}
+
+/** Validate stored market data; throws on anything a valid game could not have produced. */
+export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uids: ReadonlySet<string>): Market | undefined {
+  if (value === undefined) return undefined;
+  const m = value as Market;
+  if (!m || typeof m !== 'object' || !m.budgets || !m.staff || !Array.isArray(m.deals) || m.deals.length > 64) throw Error('Invalid market');
+  for (const id of clubIds) {
+    const st = m.staff[id];
+    if (
+      !Number.isFinite(m.budgets[id]) ||
+      !st ||
+      STAFF_ROLES.some((r) => st[r] !== undefined && (!Number.isInteger(st[r]) || st[r] < 0 || st[r] > MAX_STAFF_LEVEL))
+    )
+      throw Error('Invalid market');
+  }
+  for (const d of m.deals) {
+    const ok =
+      ['transfer', 'loan', 'staff'].includes(d?.kind) &&
+      clubIds.has(d.from) &&
+      clubIds.has(d.to) &&
+      Number.isFinite(d.fee) &&
+      d.fee >= 0 &&
+      Number.isInteger(d.round) &&
+      d.round >= 0 &&
+      (d.kind === 'staff' ? (STAFF_ROLES as readonly string[]).includes(d.uid) && d.from === d.to : uids.has(d.uid));
+    if (!ok) throw Error('Invalid deal');
+  }
+  return m;
+}

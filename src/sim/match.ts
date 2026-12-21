@@ -61,6 +61,8 @@ export const SIM_PROFILE = { enabled: false, aiMs: 0 };
 export type Phase = 'kickoff' | 'playing' | 'stoppage' | 'restart' | 'goal' | 'replay' | 'fullTime' | 'penReady' | 'penRunup' | 'penFlight' | 'penResult';
 
 export interface MatchOptions {
+  seasonGame?: boolean;
+  clubFixture?: import('./clubs').Fixture | null;
   mode: GameMode;
   format: MatchFormat;
   difficulty: Difficulty;
@@ -193,7 +195,7 @@ export class Match {
    * Every goal of the match in order, for the full-time summary. `team` is the team credited with the goal;
    * `scorerId` is the player who put the ball in (for an own goal, a player of the other team).
    */
-  readonly goalLog: Array<{ team: TeamId; scorerId: number | null; minute: number; ownGoal: boolean }> = [];
+  readonly goalLog: Array<{ scorerName?: string; team: TeamId; scorerId: number | null; minute: number; ownGoal: boolean }> = [];
   lastGoalTeam: TeamId | null = null;
   /** Whether the last goal deserves an automatic replay under the current replay mode. */
   replayWorthy = false;
@@ -201,6 +203,8 @@ export class Match {
   readonly officials: Officials;
   /** Cautions and sendings-off so far. */
   readonly cards = new Map<number, { yellow: number; red: boolean }>();
+  /** Cautions and sendings-off by club player uid. Unlike {@link cards} it survives substitutions, so a season can apply suspensions. */
+  readonly cardsByUid = new Map<string, { yellow: number; red: boolean }>();
   /** The restart just taken, until a player other than the taker touches the ball (direct-goal rules). */
   lastRestart: RestartInfo | null = null;
   private advantage: { restart: RestartInfo; team: TeamId; t: number; sanction: Sanction; offenderId: number; text: string } | null = null;
@@ -243,6 +247,8 @@ export class Match {
 
   constructor(opts: MatchOptions) {
     this.options = {
+      seasonGame: false,
+      clubFixture: null,
       seed: 1234,
       replays: true,
       autoSwitch: true,
@@ -309,6 +315,26 @@ export class Match {
   // Setup
   // ---------------------------------------------------------------------------
 
+  readonly substitutions: { out: string; incoming: string; minute: number }[] = [];
+  subOptions() {
+    const club = this.options.clubFixture?.[0];
+    if (!club || this.phase === 'fullTime' || this.substitutions.length >= 5) return null;
+    const bench = club.bench.filter((b) => !this.substitutions.some((s) => s.incoming === b.uid));
+    const active = this.world.players.filter((p) => p.team === 0 && !p.sentOff && p.clubPlayerId && bench.some((b) => (b.role === 'GK') === p.isGK));
+    return active.length ? { bench, active, remaining: 5 - this.substitutions.length } : null;
+  }
+  substitute(id: number, uid: string) {
+    const options = this.subOptions();
+    const p = options?.active.find((p) => p.id === id);
+    const next = options?.bench.find((b) => b.uid === uid);
+    if (!p?.clubPlayerId || !next || p.isGK !== (next.role === 'GK')) return false;
+    this.substitutions.push({ out: p.clubPlayerId, incoming: uid, minute: Math.floor(this.minute) });
+    p.clubPlayerId = uid;
+    p.name = next.name;
+    p.stamina = 1;
+    this.cards.delete(id);
+    return true;
+  }
   private createPlayers(): void {
     const o = this.options;
     const roles: Record<TeamId, Role[]> = { 0: [], 1: [] };
@@ -326,7 +352,12 @@ export class Match {
     for (const t of [0, 1] as TeamId[]) {
       roles[t].forEach((role, i) => {
         const num = role === 'GK' ? 1 : i + (role === 'FWD' ? 8 : 2);
-        const p = new Player(id++, t, role, num, playerName(t, i), i);
+        const starter = o.clubFixture?.[t].starters[i];
+        if (o.clubFixture && starter?.role !== role) throw Error('Invalid club lineup');
+        const p = new Player(id++, t, role, starter ? i + 1 : num, starter?.name ?? playerName(t, i), i);
+        p.clubPlayerId = starter?.uid;
+        p.clubSpeed = starter?.speed ?? 1;
+        p.clubDrain = starter?.drain ?? 1;
         this.world.players.push(p);
         this.commands.push(emptyCommand());
       });
@@ -487,6 +518,12 @@ export class Match {
     if (p.sentOff) return;
     const rec = this.cards.get(p.id) ?? { yellow: 0, red: false };
     this.cards.set(p.id, rec);
+    const uidRec = p.clubPlayerId ? (this.cardsByUid.get(p.clubPlayerId) ?? { yellow: 0, red: false }) : null;
+    if (uidRec && p.clubPlayerId) {
+      this.cardsByUid.set(p.clubPlayerId, uidRec);
+      if (sanction === 'yellow') uidRec.yellow++;
+      if (sanction === 'red' || (sanction === 'yellow' && rec.yellow >= 1)) uidRec.red = true;
+    }
     if (sanction === 'yellow') {
       rec.yellow++;
       this.officials.refSignal('yellow', 0, 0, 1.8, true);
@@ -1399,7 +1436,13 @@ export class Match {
     }
     this.lastScorer = scorer;
     this.lastGoalScorer = goalScorer;
-    this.goalLog.push({ team, scorerId: goalScorer, minute: Math.floor(this.minute), ownGoal });
+    this.goalLog.push({
+      scorerName: goalScorer === null ? undefined : this.world.players[goalScorer].name,
+      team,
+      scorerId: goalScorer,
+      minute: Math.floor(this.minute),
+      ownGoal,
+    });
     this.lastGoalTeam = team;
     // Standout goals (long range, headers, chips, curlers) get an automatic replay in 'best' mode.
     const lk = w.lastKick;
