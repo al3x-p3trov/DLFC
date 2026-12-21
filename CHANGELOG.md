@@ -13,6 +13,9 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Bank and forecast.** Borrow up to 50m from the bank (8% interest each summer), repay any time, see the forecast budget at season end and a fair-play check of your wage bill. Loans appear in the ledger.
+- **Dressing room, instructions and team talks.** Leaders, age groups, the fans' mood and each player's happiness (from game time against his rank). Give any starter an instruction (get forward, balanced, stay back) and pick a one-match team talk; both nudge pace and stamina.
+- **Trophy room.** One honour line per finished season, plus six challenge goals.
 - **Squad ranks.** Mark each player Key player, First team, Rotation or Prospect on the squad screen (suggested from his rating); a key player left out of the last match is flagged.
 - **Saved line-ups and a captain.** Keep up to five line-ups (formation and eleven) and load them later; players who have left are replaced by the best of their role. Name a captain from the tactics screen; he is shown on the pre-match screen.
 

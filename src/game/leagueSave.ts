@@ -14,6 +14,7 @@ import { FORMATIONS } from '../sim/config';
 import type { Match } from '../sim/match';
 import { MAX_SQUAD_SIZE, validateMarket } from './market';
 import { validateLineups, validateRanks } from './lineups';
+import { validateClubLife } from './clubLife';
 import { careerClubs } from './careerPyramid';
 import { scoutMode } from './scouting';
 import { MAX_LEAGUE_CLUBS, MIN_LEAGUE_CLUBS, scheduleOf } from './fixtures';
@@ -114,6 +115,7 @@ export function validateSave(raw: Season | CompactSeason): Season {
   if (value.board !== undefined) validateBoard(value.board, scheduleOf(value).length);
   validateLineups(value.lineups, value.format);
   validateRanks(value.ranks);
+  validateClubLife(value);
   if (value.captain !== undefined && (typeof value.captain !== 'string' || value.captain.length === 0 || value.captain.length > 64))
     throw Error('Invalid captain');
   const lastLeagueSize = value.lastLeagueSize ?? value.sides.length;

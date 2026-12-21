@@ -17,6 +17,7 @@ import { conditionAt, next } from '../../game/league';
 import { scheduleOf } from '../../game/fixtures';
 import { ovrOf } from '../../game/market';
 import { captainOf } from '../../game/lineups';
+import { TALK_NAMES } from '../../game/orders';
 import { conditionOf, isAvailable } from '../../game/condition';
 import type { ClubSide } from '../../sim/clubs';
 import { badge, esc, formOf, Page, roleGroup } from './kit';
@@ -69,6 +70,7 @@ export const lineupView: View = {
       <p class="actions">${f.managed ? p.btn('Kick off', () => c.play(), 'primary') : ''}${p.btn('Simulate instead', () => void c.simulate(false))}</p>
       <svg class="pitch" viewBox="0 0 100 60" role="img" aria-label="Starting line-ups, home on the left and away on the right"><rect width="100" height="60" fill="#166534"/><g fill="none" stroke="#86efac" stroke-width=".4"><rect x=".5" y=".5" width="99" height="59"/><path d="M50 .5v59"/><circle cx="50" cy="30" r="7"/><rect x=".5" y="18" width="12" height="24"/><rect x="87.5" y="18" width="12" height="24"/></g>${dots(home, true)}${dots(away, false)}</svg>
       <p class="position-key"><span class="role-gk">GK · Goalkeeper</span><span class="role-def">DEF · Defender</span><span class="role-mid">MID · Midfielder</span><span class="role-att">FWD · Forward</span></p>
+      <p class="dim">Team talk: ${s.talk ? esc(TALK_NAMES[s.talk]) : 'none (set one in Team management, Dressing room)'}.</p>
       ${captainOf(s) ? `<p class="dim">Captain: ${esc(captainOf(s)!.name)}.</p>` : ''}
       ${missing.length ? `<p class="warn">Missing from your squad: ${esc(missing.map((q) => q.name).join(', '))}.</p>` : '<p class="dim">Your whole squad is available.</p>'}`,
     );

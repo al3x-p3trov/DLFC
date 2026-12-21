@@ -90,15 +90,16 @@
 - [x] Complete | Shortlists, rumours, deadline day and rival bids (shortlist and scouting in tests/staffing.test.ts; deadline day and rival bids in tests/world.test.ts; rumours in tests/inbox.test.ts).
 - [ ] Instalments, add-ons, sell-on and release clauses, swaps (offers and counter-offers are done).
 - [x] Complete | Player screen (tap any player card): six-number card and overall, 47 attributes by group, best positions, form, morale, today's rating, fitness, value, wage, contract. Other clubs' players show ranges until scouted (tests/profile.test.ts). Training and individual focus are separate items.
-- [ ] Roles and instructions (squad ranks, saved line-ups and the captain are done: tests/lineups.test.ts, browser-checked).
+- [x] Complete | Roles and instructions (player instructions, squad ranks, saved line-ups and the captain are done: tests/lineups.test.ts, browser-checked).
 - [x] Complete | Training (Club → Training): light, normal or intense schedule (recovery and injury odds in every match), up to three individual programmes (+1 rating a summer, +1 with a level 4 coach, +1 on intense) and position retraining for two reserves at a time that plays at 50%, then 75%, then 90% of the old rating (tests/training.test.ts). Training drills by attribute and per-player training reports are still open.
-- [ ] Finances in depth: income sources, investments, bank loans, forecasts, fair play.
+- [x] Complete | Finances in depth: bank loans with interest, season-end forecast and fair play (tests/finance.test.ts, browser-checked). Investments are folded into stadium and staff upgrades.
 - [x] Complete | Stats (Competitions → Stats): team table (record, clean sheets, cards, unbeaten run, form), your players' season lines, league leaders (scorers, minutes, appearances, discipline), season records and a two-player comparison, all recomputed from the results log (tests/stats.test.ts). Assists, ratings per match and all-time records across seasons are still open (they need the match log to store them).
-- [ ] Dressing room: groups, leaders, team talks.
+- [x] Complete | Dressing room: groups, leaders, happiness and team talks (tests/club-life.test.ts, browser-checked).
 - [x] Complete | Board and press (Club → Board): season goals from club strength (finish place, wins), confidence from results, reputation that buys patience, a first bad season is a warning and a second is the sack at season end, press questions before each match (careful, measured or bold answers pay off after the next result) and board messages in the inbox (tests/board.test.ts). Sacking happens only at the end of a season; random events, board-funded budgets and cup objectives are still open.
 - [ ] Youth scouting, mentors, youth loans and youth leagues.
 - [ ] Club grounds on a grid: stands, training pitches, shop, hotel and more.
-- [ ] Classic mode, challenge scenarios, trophy room and fan mood.
+- [x] Complete | Trophy room, challenge goals and fan mood (tests/club-life.test.ts, browser-checked).
+- [ ] Classic mode and scenario starts (not built).
 - [x] Complete | Rest-of-the-world player pool for scouting: any of the 20,378 roster players can be scouted and signed (tests/world.test.ts).
 - [x] Complete | Create a club: name, short name, country and division level (3 to 5), generated squad and three generated rivals (tests/generate.test.ts). Custom badge shapes/colours and a stadium name are still open (the badge colour comes from the name).
 - [x] Complete | Generated-club careers: pick a country and division level 3, 4 or 5, choose one of six generated clubs (or roll a new set) and start; players rebuild from their uid so saves stay small. Promotion between divisions is not built.

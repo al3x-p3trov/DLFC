@@ -16,6 +16,7 @@
 
 import {
   conditionAt,
+  ordinal,
   formationChoices,
   lineupIssues,
   pickBestXI,
@@ -37,6 +38,7 @@ import {
   MAX_SQUAD_SIZE,
   MAX_STAFF_LEVEL,
   marketOf,
+  squadOf,
   ovrOf,
   staffOf,
   stadiumWork,
@@ -71,6 +73,8 @@ import { promoteFirst, promoteTeam, teamsOf } from '../../game/academyActions';
 import { yearsLeft } from '../../game/contracts';
 import { conditionOf, MENTALITIES, missingCover } from '../../game/condition';
 import { releasePlayer } from '../../game/contracts';
+import { challengesOf, fanMood, groupsOf, happinessOf, leadersOf, moodWord, setInstruction, setTalk } from '../../game/clubLife';
+import { INSTRUCTION_NAMES, INSTRUCTIONS, TALK_NAMES, TALKS, type Instruction } from '../../game/orders';
 import { borrow, creditLeft, fairPlay, forecast, repay } from '../../game/finance';
 import {
   deleteLineup,
@@ -133,6 +137,7 @@ export const clubView: View = {
         ${p.tile('Staff', 'Departments and upgrades', () => c.open(staffView))}
         ${p.tile('Board', 'Goals, confidence and the press', () => c.open(boardView))}
         ${p.tile('Inbox', 'News about your club', () => c.open(inboxView))}
+        ${p.tile('Trophy room', 'Honours and challenges', () => c.open(trophyView))}
       </div>`,
     );
   },
@@ -179,6 +184,87 @@ export const financesView: View = {
         ${p.tile('Ledger', 'Every movement of money', () => c.open(ledgerView))}
         ${p.tile('Bank and forecast', debtOf(s) ? 'You owe ' + money(debtOf(s)) : 'Loans, forecast, fair play', () => c.open(bankView))}
       </div>`,
+    );
+  },
+};
+
+/** Leaders, age groups, the fans' mood and how happy each player is. */
+export const dressingRoomView: View = {
+  title: 'Dressing room',
+  render(box, c) {
+    const p = new Page();
+    const s = c.s;
+    const mood = fanMood(s);
+    const leaders = leadersOf(s);
+    const groups = groupsOf(s);
+    const unhappy = squadOf(s.sides[0])
+      .map((q) => ({ q, h: happinessOf(s, q) }))
+      .filter((x) => x.h < 40)
+      .sort((a, b) => a.h - b.h);
+    p.mount(
+      box,
+      `<div class="stats-row"><div class="stat"><span>Fans</span><b>${moodWord(mood)} (${mood})</b></div><div class="stat"><span>Unhappy players</span><b>${unhappy.length}</b></div></div>
+      <h3>Leaders</h3><ul class="rows">${leaders.map((q, i) => `<li><span>${esc(q.name)}</span><span class="dim">${i === 0 && s.captain === q.uid ? 'Captain' : 'Leader'}</span><b>${ovrOf(q)}</b></li>`).join('')}</ul>
+      ${groups
+        .map((g) => {
+          const avg = g.players.length ? Math.round(g.players.reduce((a, q) => a + happinessOf(s, q), 0) / g.players.length) : 0;
+          return `<h3>${esc(g.name)}</h3><p class="dim">${g.players.length} players, ${g.players.length ? 'mood ' + moodWord(avg).toLowerCase() : 'none'}.</p>`;
+        })
+        .join('')}
+      <h3>Not happy</h3>${
+        unhappy.length
+          ? `<ul class="rows">${unhappy
+              .slice(0, 8)
+              .map(
+                (x) =>
+                  `<li><span>${esc(x.q.name)}</span><span class="dim">${esc(RANK_NAMES[rankOfPlayer(s, x.q.uid)])}</span><b class="neg">${moodWord(x.h)}</b></li>`,
+              )
+              .join('')}</ul><p class="dim">Players want game time that fits their rank. Change a rank or play them more.</p>`
+          : '<p class="dim">Everyone is content.</p>'
+      }
+      <h3>Team talk before the next match</h3><div class="seg">${TALKS.map(
+        (k) =>
+          `<span class="${s.talk === k ? 'on' : ''}">${p.btn(
+            TALK_NAMES[k],
+            () => {
+              const r = setTalk(s, s.talk === k ? undefined : k);
+              if (r.ok) void c.edit(() => r.season);
+            },
+            s.talk === k ? 'primary' : '',
+          )}</span>`,
+      ).join('')}</div>
+      <p class="dim">A talk lasts for one match. Praise saves energy, demanding more adds pace but tires the team sooner.</p>`,
+    );
+  },
+};
+
+/** Past seasons and challenge goals. */
+export const trophyView: View = {
+  title: 'Trophy room',
+  render(box, c) {
+    const p = new Page();
+    const honours = c.s.honours ?? [];
+    const titles = honours.filter((h) => h.finish === 0).length;
+    p.mount(
+      box,
+      `<div class="stats-row"><div class="stat"><span>Seasons</span><b>${honours.length}</b></div><div class="stat"><span>League titles</span><b>${titles}</b></div></div>
+      <h3>Honours</h3>${
+        honours.length
+          ? `<ul class="rows">${[...honours]
+              .reverse()
+              .map(
+                (h) =>
+                  `<li><span>${h.year}: ${esc(h.club)}</span><span class="dim">Tier ${h.tier}</span><b class="${h.finish === 0 ? 'pos' : ''}">${h.finish === 0 ? 'Champions' : ordinal(h.finish + 1) + ' of ' + h.clubs}</b></li>`,
+              )
+              .join('')}</ul>`
+          : '<p class="dim">Finish a season to fill the trophy room.</p>'
+      }
+      <h3>Challenges</h3><ul class="rows">${challengesOf(c.s)
+        .map(
+          (x) =>
+            `<li><span>${esc(x.name)}</span><span class="dim">${esc(x.detail)}</span><b class="${x.done ? 'pos' : 'dim'}">${x.done ? 'Done' : 'Open'}</b></li>`,
+        )
+        .join('')}</ul>`,
     );
   },
 };
@@ -474,6 +560,7 @@ export const teamView: View = {
       `<div class="tiles three">
         ${p.tile('Squad', 'Players, fitness, contracts', () => c.open(squadView))}
         ${p.tile('Tactics', 'Formation and approach', () => c.open(tacticsView))}
+        ${p.tile('Dressing room', 'Leaders, groups and mood', () => c.open(dressingRoomView))}
         ${p.tile('Set pieces', 'Penalty, free-kick and corner takers', () => c.open(setPiecesView))}
         ${p.tile('Line-up', 'Review the next match', () => c.open(lineupView))}
       </div>`,
@@ -588,7 +675,16 @@ export const tacticsView: View = {
           const r = setSlot(s, i, v);
           if (!r.ok) c.note(r.reason);
           else void c.edit(() => r.season);
-        })}</li>`;
+        })}${p.select(
+          'Instruction for ' + player.name,
+          INSTRUCTIONS.map((k): [string, string] => [k, INSTRUCTION_NAMES[k]]),
+          s.instructions?.[player.uid] ?? 'balanced',
+          (v) => {
+            const r = setInstruction(s, player.uid, v as Instruction);
+            if (!r.ok) c.note(r.reason);
+            else void c.edit(() => r.season);
+          },
+        )}</li>`;
       })
       .join('');
     p.mount(

@@ -4247,7 +4247,7 @@ li b.warn {
 
 .slots .slot {
   display: grid;
-  grid-template-columns: 3.2rem 1.6rem 1fr;
+  grid-template-columns: 3.2rem 1.6rem 1fr 8.5rem;
   align-items: center;
   gap: 8px;
 }

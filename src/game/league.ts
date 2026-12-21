@@ -27,6 +27,8 @@ import { loadOf, trainingOf, trainingSummer } from './training';
 import { availableSide, updateCondition, reportsFor, FULL_MATCH_MINUTES, type ConditionBook, type Mentality, type PlayerReport } from './condition';
 
 import { quickResult } from './quickMatch';
+import { applyOrders, type Instruction, type Talk } from './orders';
+import type { Honour } from './clubLife';
 
 export { schedule } from './fixtures';
 export type Result = {
@@ -78,6 +80,12 @@ export type Season = {
   captain?: string;
   /** Squad ranks the manager set, by uid (see `lineups.ts`). */
   ranks?: Record<string, 'key' | 'first' | 'rotation' | 'prospect'>;
+  /** Player instructions by uid (see `orders.ts`). */
+  instructions?: Record<string, Instruction>;
+  /** The talk before the next match; cleared when a result is recorded. */
+  talk?: Talk;
+  /** One line per finished season of the managed club, oldest first (see `clubLife.ts`). */
+  honours?: Honour[];
 };
 /** Squad condition after the results recorded so far. */
 export function conditionAt(s: Season): ConditionBook {
@@ -156,7 +164,10 @@ export function next(s: Season) {
   const reverse = a === 0;
   const book = conditionAt(s);
   // Only the managed club (side 0) follows the chosen mentality; others play balanced.
-  const ready = (k: number) => availableSide(s.sides[k], book, k === 0 ? (s.mentality ?? 'balanced') : 'balanced');
+  const ready = (k: number) => {
+    const side = availableSide(s.sides[k], book, k === 0 ? (s.mentality ?? 'balanced') : 'balanced');
+    return k === 0 ? applyOrders(side, s.instructions, s.talk) : side;
+  };
   const teams: Fixture = reverse ? [ready(a), ready(h)] : [ready(h), ready(a)];
   return { teams, reverse, index: i, seed: s.seed + i, managed: h === 0 || a === 0 };
 }
@@ -165,7 +176,10 @@ export function record(s: Season, result: Result): Season {
   if (index >= scheduleOf(s).length) throw Error('Season complete');
   if (index !== result.index || result.seed !== s.seed + index || result.score.length !== 2 || !result.score.every((v) => Number.isSafeInteger(v) && v >= 0))
     throw Error('Stale or invalid result');
-  return { ...s, log: [...s.log, result] };
+  // A team talk is for one match only.
+  const { talk: _talk, ...rest } = s;
+  void _talk;
+  return { ...rest, log: [...s.log, result] };
 }
 /** A prepared background fixture using the same event, money and condition data as a played match. */
 function quickFixture(s: Season, index: number, book: ConditionBook, mode: 'sim' | 'holiday'): Result {
@@ -360,6 +374,9 @@ export function rollover(old: Season): Season {
     market: { ...market, budgets: signed.budgets, pool },
     scoutMode: scoutMode(s),
     lastFinish,
+    honours: [...(s.honours ?? []), { year: s.year, club: s.sides[0].name, finish: lastFinish, clubs: s.sides.length, tier: s.pyramid?.activeTier ?? 1 }].slice(
+      -60,
+    ),
     board: verdict.board,
     ...(verdict.sacked ? { unemployed: true, mentality: 'balanced' as const } : {}),
     year: s.year + 1,
