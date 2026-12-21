@@ -21,6 +21,7 @@ import { openCareer } from './career/shell';
 import { hubView } from './career/hub';
 import { startCareer } from './career/start';
 import { badge, esc } from './career/kit';
+import { loadLogos } from './logos';
 import type { MatchFormat } from '../sim/config';
 import { fixture, type Member as Player, type Roster } from '../sim/clubs';
 import { loadRoster } from '../game/rosterData';
@@ -209,6 +210,7 @@ export function showSquads(format: MatchFormat, start: Launch): void {
 
 /** Career: continue the saved season, or choose a club and begin a new one. */
 export function showCareer(format: MatchFormat, start: Launch, resume = false): void {
+  void loadLogos();
   openDialog('Career', 'Run a club season by season: fixtures, transfers, staff, academy and contracts.', (roster, body, modal) => {
     const clubs = groupClubs(roster.players);
     let chosenFormat: MatchFormat = format;

@@ -40,6 +40,7 @@ import { ageLabel, BANDS, trainingBonus, youthOvr } from '../../game/youth';
 import { yearsLeft } from '../../game/contracts';
 import { conditionOf, isAvailable, MENTALITIES, missingCover } from '../../game/condition';
 import { bar, esc, money, pips, ring, roleGroup, Page } from './kit';
+import { candidates, headsOf, hire, JOB_TITLES, PEOPLE_ROLES, type PeopleRole } from '../../game/staffing';
 import type { View } from './shell';
 
 void loanFee;
@@ -87,6 +88,8 @@ export const financesView: View = {
     const names = new Map(s.sides.flatMap((x) => squadOf(x)).map((q) => [q.uid, q.name]));
     const label = (d: { kind: string; uid: string; from: string; to: string }) => {
       if (d.kind === 'staff') return 'Upgrade: ' + (STAFF_LABELS[d.uid as StaffRole] ?? d.uid);
+      if (d.kind === 'hire') return 'Hired ' + (d.uid.split('|')[2] ?? 'staff');
+      if (d.kind === 'scout') return 'Scouting: ' + (names.get(d.uid) ?? 'a player');
       return { transfer: 'Transfer', loan: 'Loan', renewal: 'Renewal', free: 'Free signing' }[d.kind] + ': ' + (names.get(d.uid) ?? d.uid);
     };
     const mine = marketOf(s)
@@ -186,11 +189,39 @@ export const staffView: View = {
           : level >= MAX_STAFF_LEVEL
             ? p.btn('Top level', () => {}, '', true)
             : p.btn('Upgrade ' + money(upgradeCost(level + 1)), () => void c.deal((old) => upgradeStaff(old, me.id, role)), 'primary');
+        const people = (PEOPLE_ROLES as readonly string[]).includes(role);
+        const head = headsOf(s)[role];
+        if (people)
+          return `<div class="card dept"><h4>${esc(JOB_TITLES[role as PeopleRole])}</h4><p><b>${esc(head?.name ?? 'Interim head')}</b> <span class="dim">${head ? 'ability ' + head.ability : 'club appointee'}</span></p>${pips(level, MAX_STAFF_LEVEL)}<p class="dim">${esc(EFFECTS[role])}</p>${level >= MAX_STAFF_LEVEL ? p.btn('Top level', () => {}, '', true) : p.btn('Find a better one', () => c.open(hireView(role as PeopleRole)), 'primary')}</div>`;
         return `<div class="card dept"><h4>${esc(STAFF_LABELS[role])}</h4>${pips(level, MAX_STAFF_LEVEL)}<p class="dim">${esc(EFFECTS[role])}</p>${action}</div>`;
       }).join('')}</div>`,
     );
   },
 };
+
+/** Candidates for one people department: name, ability, the level they would give and the fee. */
+export const hireView = (role: PeopleRole): View => ({
+  title: 'Hire: ' + JOB_TITLES[role],
+  render(box, c) {
+    const p = new Page();
+    const s = c.s;
+    const me = s.sides[0];
+    const level = staffOf(s, me.id)[role];
+    const head = headsOf(s)[role];
+    p.mount(
+      box,
+      `<p class="dim">Now: <b>${esc(head?.name ?? 'Interim head')}</b>, level ${level}. Budget ${money(balance(s, me.id))}. A new head only helps if the level is higher.</p><div class="cards">${candidates(
+        s,
+        role,
+      )
+        .map((x) => {
+          const better = x.level > level;
+          return `<div class="pcard mid"><span class="role">${esc(JOB_TITLES[role].toUpperCase())}</span><b>${esc(x.name)}</b><span class="ovr">${x.ability}</span><small>Gives level ${x.level} ${better ? '(+' + (x.level - level) + ')' : '(no gain)'}</small>${pips(x.level, MAX_STAFF_LEVEL)}${p.btn('Hire ' + money(x.fee), () => void c.deal((old) => hire(old, me.id, x.id)), better ? 'primary' : '', !better)}</div>`;
+        })
+        .join('')}</div>`,
+    );
+  },
+});
 
 /** The inbox as message cards. */
 export const inboxView: View = {

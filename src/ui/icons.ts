@@ -48,6 +48,7 @@ const PATHS: Record<string, string> = {
   jobs: "<rect x='3' y='7' width='18' height='13' rx='2'/><path d='M9 7V4h6v3M3 13h18'/>",
   backup: "<path d='M12 3v12M7 10l5 5 5-5M4 20h16'/>",
   leave: "<path d='M10 4H5v16h5M14 8l4 4-4 4M18 12H9'/>",
+  scouting: "<circle cx='11' cy='11' r='6.5'/><path d='m16 16 5 5'/>",
   howto: "<circle cx='12' cy='12' r='9'/><path d='M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.4-1 .9-1 1.700M12 17v.5'/>",
 };
 
@@ -79,6 +80,7 @@ const BY_TITLE: Record<string, string> = {
   Tactics: 'tactics',
   'Set pieces': 'setpieces',
   Transfers: 'transfers',
+  Scouting: 'scouting',
   Sell: 'sell',
   Contracts: 'contracts',
   'Free agents': 'freeagents',

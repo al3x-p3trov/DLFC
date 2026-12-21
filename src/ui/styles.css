@@ -3803,3 +3803,45 @@ tr.champ td:first-child {
 tr.champ {
   box-shadow: inset 3px 0 0 var(--highlight);
 }
+
+.report {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.report h2 {
+  margin: 0;
+}
+.report .ovr.big {
+  margin-left: auto;
+  font-size: 40px;
+  font-weight: 900;
+  color: var(--highlight);
+}
+.grade {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  font-weight: 900;
+  color: #05091a;
+  background: #94a3b8;
+}
+.grade.gA {
+  background: #4ade80;
+}
+.grade.gB {
+  background: #a3e635;
+}
+.grade.gC {
+  background: #facc15;
+}
+.grade.gD {
+  background: #fb923c;
+}
+.grade.gE {
+  background: #f87171;
+}

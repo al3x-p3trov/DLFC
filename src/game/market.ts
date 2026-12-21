@@ -56,7 +56,7 @@ export type Staff = Record<StaffRole, number>;
 
 /** One signed deal. `staff` deals use `uid` for the role name and `to` for the club; `from` is the same club. */
 export interface Deal {
-  kind: 'transfer' | 'loan' | 'staff' | 'renewal' | 'free';
+  kind: 'transfer' | 'loan' | 'staff' | 'renewal' | 'free' | 'hire' | 'scout';
   uid: string;
   from: string;
   to: string;
@@ -67,13 +67,35 @@ export interface Deal {
 }
 
 /** Deal kinds where the club only spends money and nobody else is paid. */
-const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free'];
+const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free', 'hire', 'scout'];
 
 /** Starting position of a season's money and staff, by club id. */
+/** A department head hired by name: ability 1 to 20 sets the department level. */
+export interface Head {
+  name: string;
+  ability: number;
+}
+
+/** The department level a head of this ability gives: 1 to 5. */
+export const levelOfAbility = (ability: number): number => Math.max(1, Math.min(MAX_STAFF_LEVEL, Math.ceil(ability / 4)));
+
+/** A hire deal's uid is `role|ability|name`; this reads it back, or returns undefined when it is malformed. */
+export function parseHire(uid: string): { role: StaffRole; head: Head } | undefined {
+  const [role, ability, ...name] = uid.split('|');
+  const n = Number(ability);
+  const text = name.join('|');
+  if (!(STAFF_ROLES as readonly string[]).includes(role) || !Number.isInteger(n) || n < 1 || n > 20 || !/^[\p{L}' .-]{1,40}$/u.test(text)) return undefined;
+  return { role: role as StaffRole, head: { name: text, ability: n } };
+}
+
 export interface Market {
   budgets: Record<string, number>;
   staff: Record<string, Staff>;
   deals: Deal[];
+  /** The named heads of the managed club's people departments, kept across summers (see `staffing.ts`). */
+  heads?: Partial<Record<StaffRole, Head>>;
+  /** Players the manager is watching, as uids (see `scouting.ts`). */
+  shortlist?: string[];
   /** Free agents: players whose contracts ended at the managed club last summer. They can be re-signed until the next summer. */
   pool?: Starter[];
 }
@@ -149,6 +171,11 @@ export function staffOf(s: Season, clubId: string, settled = false): Staff {
   const m = marketOf(s);
   const staff = { ...START_STAFF, ...m.staff[clubId] };
   for (const d of m.deals) {
+    if (d.kind === 'hire' && d.to === clubId) {
+      const h = parseHire(d.uid);
+      if (h) staff[h.role] = Math.max(staff[h.role], levelOfAbility(h.head.ability));
+      continue;
+    }
     if (d.kind !== 'staff' || d.to !== clubId) continue;
     if (d.uid === 'stadium' && !settled && s.log.length < d.round + BUILD_FIXTURES) continue;
     staff[d.uid as StaffRole] = Math.min(MAX_STAFF_LEVEL, staff[d.uid as StaffRole] + 1);
@@ -186,7 +213,7 @@ export function balance(s: Season, clubId: string): number {
     total += r.money?.[at] ?? fixtureNet(s.sides[idx], staffOf(s, clubId), r.score[at], r.score[1 - at]);
   }
   for (const d of m.deals) {
-    if (d.kind === 'staff' || d.kind === 'renewal' || d.kind === 'free') {
+    if (SPENDING.includes(d.kind)) {
       if (d.to === clubId) total -= d.fee;
     } else {
       if (d.to === clubId) total -= d.fee;
@@ -340,7 +367,21 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
     staff[x.id] = staffOf(s, x.id, true);
   }
   const traded = aiTransfers(sides, budgets, s.seed, s.year);
-  return { sides: traded.sides, market: { budgets: traded.budgets, staff, deals: [] } };
+  const heads = { ...m.heads };
+  for (const d of m.deals) {
+    const h = d.kind === 'hire' ? parseHire(d.uid) : undefined;
+    if (h && d.to === s.sides[0].id) heads[h.role] = h.head;
+  }
+  return {
+    sides: traded.sides,
+    market: {
+      budgets: traded.budgets,
+      staff,
+      deals: [],
+      ...(Object.keys(heads).length ? { heads } : {}),
+      ...(m.shortlist?.length ? { shortlist: m.shortlist } : {}),
+    },
+  };
 }
 
 /** A club never spends more than this share of its budget on one summer signing. */
@@ -411,7 +452,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
   }
   for (const d of m.deals) {
     const ok =
-      ['transfer', 'loan', 'staff', 'renewal', 'free'].includes(d?.kind) &&
+      ['transfer', 'loan', 'staff', 'renewal', 'free', 'hire', 'scout'].includes(d?.kind) &&
       clubIds.has(d.from) &&
       clubIds.has(d.to) &&
       Number.isFinite(d.fee) &&
@@ -420,8 +461,28 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       d.round >= 0 &&
       (d.kind === 'staff'
         ? (STAFF_ROLES as readonly string[]).includes(d.uid) && d.from === d.to
-        : uids.has(d.uid) && (d.kind === 'transfer' || d.kind === 'loan' || d.from === d.to));
+        : d.kind === 'hire'
+          ? parseHire(d.uid) !== undefined && d.from === d.to
+          : uids.has(d.uid) && (d.kind === 'transfer' || d.kind === 'loan' || d.from === d.to));
     if (!ok) throw Error('Invalid deal');
+  }
+  if (m.heads !== undefined) {
+    if (typeof m.heads !== 'object' || m.heads === null) throw Error('Invalid market');
+    for (const [role, h] of Object.entries(m.heads))
+      if (
+        !(STAFF_ROLES as readonly string[]).includes(role) ||
+        !h ||
+        typeof h.name !== 'string' ||
+        !/^[\p{L}' .-]{1,40}$/u.test(h.name) ||
+        !Number.isInteger(h.ability) ||
+        h.ability < 1 ||
+        h.ability > 20
+      )
+        throw Error('Invalid market');
+  }
+  if (m.shortlist !== undefined) {
+    if (!Array.isArray(m.shortlist) || m.shortlist.length > 20 || m.shortlist.some((u) => typeof u !== 'string' || !u || u.length > 64))
+      throw Error('Invalid market');
   }
   if (m.pool !== undefined) {
     if (!Array.isArray(m.pool) || m.pool.length > 24) throw Error('Invalid market');

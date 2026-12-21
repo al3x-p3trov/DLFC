@@ -15,6 +15,7 @@
 
 import type { Season } from '../../game/league';
 import { icon } from '../icons';
+import { logoFor } from '../logos';
 
 /** Escape text for HTML: every name from a save, a backup or the player database goes through this. */
 export function esc(text: unknown): string {
@@ -26,6 +27,8 @@ export const money = (k: number): string => (k < 0 ? '-' : '') + Math.abs(Math.r
 
 /** A club badge drawn from the club's name (no real crests): a shield with a colour and initials. */
 export function badge(name: string, size = 44): string {
+  const logo = logoFor(name);
+  if (logo) return `<img class="badge logo" src="${esc(logo)}" width="${size}" height="${size}" alt="${esc(name)} logo" loading="lazy" decoding="async">`;
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const hue = h % 360;

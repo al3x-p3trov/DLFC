@@ -20,6 +20,7 @@ import { createSeason, record, schedule, next } from '../src/game/league';
 import { selectSide, type Member } from '../src/sim/clubs';
 import { groupClubs } from '../src/ui/roster';
 import { topScorers } from '../src/ui/career/compete';
+import { cleanLogoMap, setLogos } from '../src/ui/logos';
 
 const club = (name: string, league = 'Division') =>
   Array.from({ length: 11 }, (_, i): Member => [
@@ -142,5 +143,19 @@ describe('topScorers', () => {
     const top = topScorers(s);
     expect(top[0]).toMatchObject({ name: 'Ace', goals: 2 });
     expect(top.map((x) => x.name)).toEqual(['Ace', 'Bob']);
+  });
+});
+
+describe('club logos', () => {
+  it('keeps plain image paths and drops anything unsafe', () => {
+    expect(cleanLogoMap({ A: 'a.png', B: '../x.png', C: 'https://evil/x.png', D: 'dir/d.svg', E: 'e.png?x=1', F: 5 })).toEqual({ A: 'a.png', D: 'dir/d.svg' });
+  });
+
+  it('shows the logo image when one is set and the generated badge otherwise', () => {
+    setLogos({ 'Real FC': 'real.png' });
+    expect(badge('Real FC')).toContain('<img');
+    expect(badge('Real FC')).toContain('data/logos/real.png');
+    expect(badge('Other FC')).toContain('<svg');
+    setLogos({});
   });
 });

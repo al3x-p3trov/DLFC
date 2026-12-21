@@ -18,7 +18,7 @@
 
 import { applyReport, conditionOf, type ConditionBook } from './condition';
 import { schedule } from './fixtures';
-import { marketOf, squadOf } from './market';
+import { marketOf, parseHire, squadOf } from './market';
 import { standings, type Season } from './league';
 
 export type MessageKind = 'result' | 'injury' | 'suspension' | 'deal' | 'staff' | 'season';
@@ -42,6 +42,12 @@ export function inbox(s: Season): Message[] {
     for (const d of dealsAt(round)) {
       if (d.kind === 'staff') {
         if (d.to === club.id) out.push({ round, kind: 'staff', text: 'Your ' + d.uid + ' department has been upgraded for ' + d.fee + 'k.' });
+      } else if (d.kind === 'hire') {
+        const h = parseHire(d.uid);
+        if (d.to === club.id && h)
+          out.push({ round, kind: 'staff', text: 'Hired ' + h.head.name + ' as ' + h.role + ' head (ability ' + h.head.ability + ') for ' + d.fee + 'k.' });
+      } else if (d.kind === 'scout') {
+        if (d.to === club.id) out.push({ round, kind: 'staff', text: 'Your scout is watching ' + (names.get(d.uid) ?? 'a player') + '.' });
       } else if (d.kind === 'free') {
         if (d.to === club.id)
           out.push({ round, kind: 'deal', text: 'Signed free agent ' + (d.uid ? (names.get(d.uid) ?? 'a player') : 'a player') + ' for ' + d.fee + 'k.' });

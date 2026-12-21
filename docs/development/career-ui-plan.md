@@ -67,8 +67,8 @@ Status: **built** = game logic and tests exist (a text UI exists); **screen** = 
 | Domestic cups, continental league phase | Competitions | built (model) |
 | International tournaments, national-team management | Competitions | built (model) |
 | Backup and restore | Manager | built |
-| Named staff with attributes, hiring and firing | Club → Staff | planned |
-| Full scouting: knowledge by country, assignments, reports | Market → Scouting | planned |
+| Named heads of physio, fitness coach, assistant and chief scout, with hiring | Club → Staff → Hire | built, screen |
+| Scouting desk: shortlist, assignments, written reports | Market → Scouting | built, screen |
 | Shortlists, rumours, deadline day, bidding wars | Market | planned |
 | Negotiation stages, fees in instalments, add-ons, clauses, swaps | Market | planned |
 | Player attributes, FIFA overall, form and morale, six-number card | Squad, player screen | planned (roster has the data) |
@@ -82,6 +82,10 @@ Status: **built** = game logic and tests exist (a text UI exists); **screen** = 
 | Club grounds on a grid: stands, training pitches, shop, hotel… | Club → Stadium | planned |
 | Classic mode, challenge scenarios, trophy room, fan mood | Competitions, Manager | planned |
 | Rest-of-the-world player pool for scouting | Market → Scouting | planned (needs data) |
+| Create a club: name, colours, badge, stadium, start in a chosen league's bottom tier | Career entry → New career → Create a club | planned |
+| Career with a generated club (levels 3 and 4 of each country) | Career entry → New career | planned |
+| Real logos for first-division clubs | everywhere a badge is drawn | loader built; logo files are the owner's to supply (see `docs/governance/club-logos.md`) |
+| No cap on seasons | Career | verified: 200 seasons tested |
 
 ## Building blocks (`src/ui/career/`)
 

@@ -18,6 +18,7 @@ import { scoutedRating } from '../../game/scouting';
 import { freeAgents, MAX_YEARS, renew, renewalCost, signFree, signingBonus, yearsLeft } from '../../game/contracts';
 import { esc, money, Page, roleGroup } from './kit';
 import type { Ctx, View } from './shell';
+import { scoutingView } from './scout';
 
 /** Position filter chosen on the Transfers screen. */
 let filter = 'all';
@@ -36,6 +37,7 @@ export const marketView: View = {
       box,
       `${header(c)}<div class="tiles two">
         ${p.tile('Transfers', 'Buy or loan players from rival clubs', () => c.open(transfersView))}
+        ${p.tile('Scouting', 'Shortlist, assignments and player reports', () => c.open(scoutingView))}
         ${p.tile('Sell', 'Sell players from your squad', () => c.open(sellView))}
         ${p.tile('Contracts', 'Renew players before they run out', () => c.open(contractsView))}
         ${p.tile('Free agents', 'Sign players with no club', () => c.open(freeAgentsView))}
