@@ -31,7 +31,8 @@
 - [ ] Launch offline from the iPhone home screen on a real device.
 - [x] Complete | National pyramids for the 11 countries from the roster (two real tiers each, two generated), round-robin schedules, simulated tables, promotion, relegation and continental places, with tests (tests/pyramid.test.ts) and a preview screen.
 - [x] Complete | Domestic knockout cups for every country and a two-legged continental cup from league and cup qualifiers, with tests (tests/cups.test.ts) and the preview screen.
-- [ ] Add country-specific promotion rules (playoffs, slot counts), continental league phases, and a saved whole-world career.
+- [x] Complete | Promotion playoff for a third top-flight place in England, Spain and Italy (tests/pyramid.test.ts).
+- [ ] Add other country rules (slot counts, relegation playoffs), continental league phases, and a saved whole-world career.
 - [x] Complete | Fitness, injuries, suspensions, bench cover and a three-way approach in the season, with tests (tests/condition.test.ts).
 - [ ] Check the approach buttons and unavailable-player list in Chrome, then add formations, set pieces and a medical staff.
 - [x] Complete | Transfers, loans, budgets, wages and physio and coach staff in the season, with tests (tests/market.test.ts).

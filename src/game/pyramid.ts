@@ -196,6 +196,39 @@ export interface CountrySeason {
   relegated: { club: string; from: number; to: number }[];
 }
 
+/** Countries whose second tier ends with a playoff for one more promotion place, as in real football. */
+export const PLAYOFF_COUNTRIES: ReadonlySet<string> = new Set(['England', 'Spain', 'Italy']);
+/** Clubs in a promotion playoff: the four that finish just below the automatic places. */
+export const PLAYOFF_SIZE = 4;
+
+/** Whether this pyramid settles one top-flight place by playoff. */
+export const hasPlayoff = (p: Pyramid): boolean => PLAYOFF_COUNTRIES.has(p.country) && p.divisions.length > 1 && p.divisions[1].clubs.length >= 8;
+
+/**
+ * Promotion playoff between four clubs listed best first: 1st v 4th and 2nd v 3rd over two legs,
+ * then a final at the better seed's ground. Ties go to a repeatable coin weighted to the better seed.
+ */
+export function playoff(clubs: PyramidClub[], seed: number): PyramidClub {
+  const meet = (a: PyramidClub, b: PyramidClub, tag: string, legs: number): PyramidClub => {
+    let ga = 0,
+      gb = 0;
+    for (let leg = 0; leg < legs; leg++) {
+      const home = leg === 0 ? a : b;
+      const away = leg === 0 ? b : a;
+      const [h, w] = simulateScore(hash(seed, tag, leg), home.strength, away.strength);
+      if (home === a) ((ga += h), (gb += w));
+      else ((gb += h), (ga += w));
+    }
+    if (ga !== gb) return ga > gb ? a : b;
+    return hash(seed, tag, 'coin') % 100 < 55 ? a : b;
+  };
+  const [s1, s2, s3, s4] = clubs;
+  const first = meet(s1, s4, 'sf1', 2);
+  const second = meet(s2, s3, 'sf2', 2);
+  const [high, low] = clubs.indexOf(first) < clubs.indexOf(second) ? [first, second] : [second, first];
+  return meet(high, low, 'final', 1);
+}
+
 /**
  * Apply promotion and relegation to a pyramid after its tables are known. The bottom clubs of
  * each tier swap with the top clubs of the tier below, so every division keeps its size.
@@ -204,14 +237,20 @@ export interface CountrySeason {
 export function promoteAndRelegate(
   pyramid: Pyramid,
   tables: Record<string, TableRow[]>,
+  seed = 0,
 ): { pyramid: Pyramid; promoted: CountrySeason['promoted']; relegated: CountrySeason['relegated'] } {
   const order = pyramid.divisions.map((d) => tables[d.name].map((r) => d.clubs.find((c) => c.id === r.id)!));
   // k[t] clubs swap between tier t and tier t + 1 (0-based), decided before anything moves.
-  const k = pyramid.divisions.slice(0, -1).map((d, t) => movers(d, pyramid.divisions[t + 1]));
+  const k = pyramid.divisions.slice(0, -1).map((d, t) => movers(d, pyramid.divisions[t + 1]) + (t === 0 && hasPlayoff(pyramid) ? 1 : 0));
   const promoted: CountrySeason['promoted'] = [],
     relegated: CountrySeason['relegated'] = [];
   // Promotion goes to the best clubs of the lower tier that are allowed in: reserve sides cannot enter the top flight.
-  const ups = k.map((n, t) => order[t + 1].filter((c) => !(t === 0 && c.reserve)).slice(0, n));
+  const ups = k.map((n, t) => {
+    const eligible = order[t + 1].filter((c) => !(t === 0 && c.reserve));
+    if (t === 0 && hasPlayoff(pyramid))
+      return [...eligible.slice(0, n - 1), playoff(eligible.slice(n - 1, n - 1 + PLAYOFF_SIZE), hash(seed, pyramid.country, 'playoff'))];
+    return eligible.slice(0, n);
+  });
   const downs = k.map((n, t) => order[t].slice(order[t].length - n));
   const next = order.map((clubs, t) => {
     const leaving = new Set([...(t > 0 ? ups[t - 1] : []), ...(t < k.length ? downs[t] : [])].map((c) => c.id));
@@ -233,7 +272,7 @@ export function playSeason(pyramid: Pyramid, seed: number): { season: CountrySea
   const tables: Record<string, TableRow[]> = {};
   for (const d of pyramid.divisions) tables[d.name] = playDivision(d, hash(seed, pyramid.country));
   const top = pyramid.divisions[0];
-  const { pyramid: after, promoted, relegated } = promoteAndRelegate(pyramid, tables);
+  const { pyramid: after, promoted, relegated } = promoteAndRelegate(pyramid, tables, seed);
   const first = tables[top.name];
   return {
     season: {

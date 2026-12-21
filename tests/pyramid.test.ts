@@ -15,7 +15,11 @@ import {
   movers,
   playDivision,
   playSeason,
+  hasPlayoff,
+  playoff,
+  PLAYOFF_SIZE,
   promoteAndRelegate,
+  type PyramidClub,
   roundRobin,
   simulateScore,
   withGeneratedTiers,
@@ -223,8 +227,39 @@ describe('reserve sides', () => {
     for (let y = 0; y < 10; y++) {
       const r = playSeason(boosted, y);
       expect(r.pyramid.divisions[0].clubs.some((c) => c.reserve)).toBe(false);
-      expect(r.season.promoted.filter((m) => m.to === 1)).toHaveLength(movers(boosted.divisions[0], boosted.divisions[1]));
+      expect(r.season.promoted.filter((m) => m.to === 1)).toHaveLength(movers(boosted.divisions[0], boosted.divisions[1]) + 1);
       expect(r.pyramid.divisions.map((d) => d.clubs.length)).toEqual(boosted.divisions.map((d) => d.clubs.length));
+    }
+  });
+});
+
+describe('promotion playoffs', () => {
+  const clubs = (n: number): PyramidClub[] => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i, strength: 70 - i * 3 }));
+  it('only some countries have one, and it needs a deep enough second tier', () => {
+    const england = buildPyramids(roster(10)).pyramids.find((p) => p.country === 'England')!;
+    expect(hasPlayoff(england)).toBe(true);
+    expect(hasPlayoff({ ...england, country: 'Belgium' })).toBe(false);
+    expect(hasPlayoff({ ...england, divisions: england.divisions.map((d, i) => (i === 1 ? { ...d, clubs: d.clubs.slice(0, 6) } : d)) })).toBe(false);
+  });
+  it('picks one of the four clubs, repeatably, and favours the better seeds', () => {
+    const four = clubs(PLAYOFF_SIZE);
+    expect(playoff(four, 3)).toBe(playoff(four, 3));
+    const wins = new Map<string, number>();
+    for (let s = 0; s < 400; s++) wins.set(playoff(four, s).id, (wins.get(playoff(four, s).id) ?? 0) + 1);
+    expect([...wins.keys()].every((id) => four.some((c) => c.id === id))).toBe(true);
+    expect(wins.get('p0') ?? 0).toBeGreaterThan(wins.get('p3') ?? 0);
+  });
+  it('adds a third promotion and relegation place in a playoff country and keeps division sizes', () => {
+    const england = buildPyramids(roster(10)).pyramids.find((p) => p.country === 'England')!;
+    const sizes = england.divisions.map((d) => d.clubs.length);
+    for (let y = 0; y < 8; y++) {
+      const r = playSeason(england, y);
+      const base = movers(england.divisions[0], england.divisions[1]);
+      expect(r.season.promoted.filter((m) => m.to === 1)).toHaveLength(base + 1);
+      expect(r.season.relegated.filter((m) => m.from === 1)).toHaveLength(base + 1);
+      expect(r.pyramid.divisions.map((d) => d.clubs.length)).toEqual(sizes);
+      const ids = r.pyramid.divisions.flatMap((d) => d.clubs.map((c) => c.id));
+      expect(new Set(ids).size).toBe(ids.length);
     }
   });
 });
