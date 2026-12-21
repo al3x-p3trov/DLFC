@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   askingPrice,
+  ovrOf,
   balance,
   bestXI,
   bid,
@@ -462,5 +463,34 @@ describe('instalments', () => {
     expect(() =>
       validateSave(JSON.parse(JSON.stringify({ ...planned, market: { ...planned.market, deals: planned.market!.deals.map((d) => ({ ...d, plan: 9 })) } }))),
     ).toThrow();
+  });
+});
+
+describe('swaps', () => {
+  it('exchanges players, charges only the difference, and refuses bad offers', async () => {
+    const { swapCost, swapPlayers } = await import('../src/game/swap');
+    let s: Season = fresh();
+    s = { ...s, market: { ...s.market!, budgets: Object.fromEntries(s.sides.map((x) => [x.id, 1e7])) } };
+    const target = squadOf(s.sides[1])[3];
+    const give = [...squadOf(s.sides[0])].filter((p) => p.role === target.role).sort((a, b) => ovrOf(b) - ovrOf(a))[0];
+    const cost = swapCost(s, target.uid, give.uid)!;
+    const before = balance(s, s.sides[0].id);
+    const r = swapPlayers(s, target.uid, give.uid);
+    if (!r.ok) throw Error(r.reason);
+    expect(squadOf(r.season.sides[0]).some((p) => p.uid === target.uid)).toBe(true);
+    expect(squadOf(r.season.sides[1]).some((p) => p.uid === give.uid)).toBe(true);
+    expect(squadOf(r.season.sides[0]).some((p) => p.uid === give.uid)).toBe(false);
+    expect(balance(r.season, r.season.sides[0].id)).toBe(before - cost);
+    expect(() => validateSave(JSON.parse(JSON.stringify(r.season)))).not.toThrow();
+    expect(swapPlayers(s, 'nobody', give.uid).ok).toBe(false);
+    expect(swapPlayers(s, target.uid, 'nobody').ok).toBe(false);
+    const weak = { ...give, ovr: 1, current: 1 };
+    const worse = {
+      ...s,
+      sides: s.sides.map((x, i) =>
+        i === 0 ? { ...x, bench: x.bench.map((p) => (p.uid === give.uid ? weak : p)), starters: x.starters.map((p) => (p.uid === give.uid ? weak : p)) } : x,
+      ),
+    };
+    expect(swapPlayers(worse, target.uid, give.uid).ok).toBe(false);
   });
 });

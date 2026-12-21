@@ -15,6 +15,7 @@
 
 import { freeAgents, releasePlayer, signFree, signingBonus, yearsLeft } from '../../game/contracts';
 import { spreadPayment } from '../../game/finance';
+import { swapCost, swapPlayers } from '../../game/swap';
 import { askingPrice, balance, INSTALMENT_GAP, loanBlock, loanFee, MAX_SQUAD_SIZE, ovrOf, rankIn, squadOf, valueOf, wageOf } from '../../game/market';
 import { conditionAt } from '../../game/league';
 import { conditionOf } from '../../game/condition';
@@ -135,6 +136,29 @@ export const playerView = (uid: string): View => ({
       '',
       !window.open || !!loanReason,
     );
+    const swapMenu =
+      !own && !free && sideIndex > 0 && !c.preview
+        ? page.select(
+            'Swap with',
+            [
+              ['', 'Offer a player in exchange'],
+              ...[...s.sides[0].starters, ...s.sides[0].bench].map((q): [string, string] => [
+                q.uid,
+                q.name +
+                  ' · ' +
+                  q.role +
+                  ' ' +
+                  ovrOf(q) +
+                  ' · ' +
+                  (swapCost(s, uid, q.uid)! > 0 ? 'you add ' + money(swapCost(s, uid, q.uid)!) : 'you receive ' + money(-swapCost(s, uid, q.uid)!)),
+              ]),
+            ],
+            '',
+            (v) => {
+              if (v) void c.deal((old) => swapPlayers(old, uid, v));
+            },
+          )
+        : '';
     page.mount(
       box,
       `<div class="report"><div class="grade position-badge role-${roleGroup(p.role)}">${esc(p.role)}</div><div><h2>${esc(p.name)}</h2><p class="dim">${esc(free ? 'Free agent' : (member?.[4] ?? club))}${member ? ' · ' + esc(member[2]) : ''} ${positions}</p></div><div class="ovr big">${ratingText(current)}</div></div>
@@ -146,7 +170,7 @@ export const playerView = (uid: string): View => ({
       ${!own && !free && loanReason ? '<p class="dim">Loan: ' + esc(loanReason) + '</p>' : ''}${!own && full ? '<p class="warn">Your squad is full (' + MAX_SQUAD_SIZE + '). Release or sell a player before you sign anyone.</p>' : ''}
       ${fog ? '<p class="dim">Attributes are shown as ranges because this player has not been scouted yet.</p>' : ''}
       <div class="attr-grid">${attrs}</div>
-      <p class="actions">${free ? page.btn('Sign ' + money(signingBonus(p)), () => void c.deal((old) => signFree(old, uid)), 'primary') : own ? (c.preview ? '' : page.btn('Release player', () => void (confirm('Release ' + p.name + '? He leaves for nothing and becomes a free agent.') && c.deal((old) => releasePlayer(old, uid))))) : buy + loan + page.btn('Scout report', () => c.open(reportView(uid))) + page.btn(listed ? 'Take off shortlist' : 'Add to shortlist', () => void c.edit((old) => toggleShortlist(old, uid)))}</p>`,
+      <p class="actions">${free ? page.btn('Sign ' + money(signingBonus(p)), () => void c.deal((old) => signFree(old, uid)), 'primary') : own ? (c.preview ? '' : page.btn('Release player', () => void (confirm('Release ' + p.name + '? He leaves for nothing and becomes a free agent.') && c.deal((old) => releasePlayer(old, uid))))) : buy + loan + swapMenu + page.btn('Scout report', () => c.open(reportView(uid))) + page.btn(listed ? 'Take off shortlist' : 'Add to shortlist', () => void c.edit((old) => toggleShortlist(old, uid)))}</p>`,
     );
   },
 });

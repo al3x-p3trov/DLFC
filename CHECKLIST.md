@@ -89,7 +89,8 @@
 - [x] Complete | Scouting desk: shortlist, one assignment at a time (length set by the scout's level), written reports (grade, fit against your weakest starter, price, value, confidence) and exact ratings once watched (tests/staffing.test.ts). Knowledge by country and recruitment meetings wait for the wider player pool.
 - [x] Complete | Shortlists, rumours, deadline day and rival bids (shortlist and scouting in tests/staffing.test.ts; deadline day and rival bids in tests/world.test.ts; rumours in tests/inbox.test.ts).
 - [x] Complete | Offers, counter-offers and instalments (tests/market.test.ts, browser-checked).
-- [ ] Add-ons, sell-on and release clauses, swaps (not built).
+- [x] Complete | Player swaps with league clubs (tests/market.test.ts).
+- [ ] Add-ons, sell-on and release clauses (not built).
 - [x] Complete | Player screen (tap any player card): six-number card and overall, 47 attributes by group, best positions, form, morale, today's rating, fitness, value, wage, contract. Other clubs' players show ranges until scouted (tests/profile.test.ts). Training and individual focus are separate items.
 - [x] Complete | Roles and instructions (player instructions, squad ranks, saved line-ups and the captain are done: tests/lineups.test.ts, browser-checked).
 - [x] Complete | Training (Club → Training): light, normal or intense schedule (recovery and injury odds in every match), up to three individual programmes (+1 rating a summer, +1 with a level 4 coach, +1 on intense) and position retraining for two reserves at a time that plays at 50%, then 75%, then 90% of the old rating (tests/training.test.ts). Training drills by attribute and per-player training reports are still open.
