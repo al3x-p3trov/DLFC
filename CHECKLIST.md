@@ -84,7 +84,7 @@
 - [ ] Roles and instructions, saved line-ups, squad ranks and captain.
 - [ ] Training schedule, individual focus and position retraining (90/75/50% rule).
 - [ ] Finances in depth: income sources, investments, bank loans, forecasts, fair play.
-- [ ] Stats: player and team, league leaders, records, comparison.
+- [x] Complete | Stats (Competitions → Stats): team table (record, clean sheets, cards, unbeaten run, form), your players' season lines, league leaders (scorers, minutes, appearances, discipline), season records and a two-player comparison, all recomputed from the results log (tests/stats.test.ts). Assists, ratings per match and all-time records across seasons are still open (they need the match log to store them).
 - [ ] Dressing room: groups, leaders, team talks.
 - [ ] Board goals, sacking, reputation, press conferences and events.
 - [ ] Youth scouting, mentors, youth loans and youth leagues.

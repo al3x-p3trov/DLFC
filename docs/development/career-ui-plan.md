@@ -75,7 +75,7 @@ Status: **built** = game logic and tests exist (a text UI exists); **screen** = 
 | Roles and instructions, saved line-ups, squad ranks, captain | Team management | planned |
 | Training schedule, individual focus, position retraining | Club → Training | planned |
 | Finances: income sources, investments, loans, forecasts, fair play | Club → Finances | planned (basic balance only) |
-| Stats: player and team, leaders, records, comparison | Club → Stats | planned |
+| Stats: player and team, leaders, records, comparison | Competitions → Stats | built, screens |
 | Dressing room: groups, leaders, team talks | Team management | planned |
 | Board goals, sacking, reputation, press conferences and events | Manager | planned |
 | Youth scouting, mentors, youth loans, youth leagues | Club → Academy | planned |

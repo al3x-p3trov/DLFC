@@ -3908,3 +3908,98 @@ tr.champ {
   background: rgba(255, 255, 255, 0.1);
   font-size: 11px;
 }
+
+.scroll-x {
+  overflow-x: auto;
+}
+table.grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+table.grid th,
+table.grid td {
+  padding: 6px 8px;
+  text-align: right;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  white-space: nowrap;
+}
+table.grid th:first-child,
+table.grid td:first-child {
+  text-align: left;
+}
+table.grid tr.me td {
+  background: rgba(59, 130, 246, 0.14);
+}
+table.grid tr[role='button'] {
+  cursor: pointer;
+}
+table.grid tr[role='button']:hover td {
+  background: rgba(255, 255, 255, 0.06);
+}
+.form {
+  display: inline-block;
+  width: 18px;
+  text-align: center;
+  margin-left: 2px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #05091a;
+}
+.form.W {
+  background: #4ade80;
+}
+.form.D {
+  background: #facc15;
+}
+.form.L {
+  background: #f87171;
+}
+.cards.two {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+ol.leaders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+ol.leaders li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+}
+ol.leaders li span {
+  flex: 1;
+}
+.cmp-pick {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.cmp {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 6px 14px;
+  align-items: center;
+  text-align: center;
+}
+.cmp-h {
+  display: grid;
+}
+.cmp span {
+  font-size: 22px;
+  font-weight: 800;
+}
+.cmp span.win {
+  color: #4ade80;
+}
+.cmp em {
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.7;
+}

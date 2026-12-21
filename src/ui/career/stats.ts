@@ -1,0 +1,147 @@
+/*
+ * Copyright (c) 2026 Christopher Guindon
+ *
+ * This program and the accompanying materials are made available
+ * under the terms of the Eclipse Public License 2.0,
+ * which is available at https://www.eclipse.org/legal/epl-2.0/.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ */
+
+/**
+ * Statistics screens: the stats menu, team stats, your players, league leaders, records and a
+ * two-player comparison. All numbers come from `game/stats.ts`, recomputed from the results log.
+ */
+
+import { compare, leaders, playerLines, records, teamLines, type PlayerLine } from '../../game/stats';
+import { badge, esc, Page, pips } from './kit';
+import { playerView } from './player';
+import type { Ctx, View } from './shell';
+
+/** The Stats menu. */
+export const statsView: View = {
+  title: 'Stats',
+  render(box, c) {
+    const p = new Page();
+    p.mount(
+      box,
+      `<div class="tiles three">
+        ${p.tile('Team stats', 'Every club, side by side', () => c.open(teamStatsView))}
+        ${p.tile('Your players', 'Appearances, goals and cards', () => c.open(squadStatsView))}
+        ${p.tile('League leaders', 'Scorers, minutes and discipline', () => c.open(leadersView))}
+        ${p.tile('Records', 'Biggest wins and best runs', () => c.open(recordsView))}
+        ${p.tile('Compare players', 'Two players head to head', () => c.open(compareView))}
+      </div>`,
+    );
+  },
+};
+
+/** Every club's season in one table. */
+export const teamStatsView: View = {
+  title: 'Team stats',
+  render(box, c) {
+    const rows = teamLines(c.s);
+    const p = new Page();
+    p.mount(
+      box,
+      `<div class="scroll-x"><table class="grid"><thead><tr><th>Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>CS</th><th>0 GF</th><th>YC</th><th>RC</th><th>Unbeaten</th><th>Form</th></tr></thead><tbody>${rows
+        .map(
+          (r) =>
+            `<tr class="${r.side === 0 ? 'me' : ''}"><td>${badge(r.name, 22)} ${esc(r.name)}</td><td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td>${r.gf}</td><td>${r.ga}</td><td>${r.cleanSheets}</td><td>${r.failedToScore}</td><td>${r.yellows}</td><td>${r.reds}</td><td>${r.unbeaten}</td><td>${r.form.map((f) => `<span class="form ${f}">${f}</span>`).join('')}</td></tr>`,
+        )
+        .join('')}</tbody></table></div><p class="dim">CS: clean sheets. 0 GF: matches without scoring. YC and RC: yellow and red cards.</p>`,
+    );
+  },
+};
+
+/** The player table; names open the player screen. */
+function playerTable(c: Ctx, p: Page, lines: PlayerLine[]): string {
+  return `<div class="scroll-x"><table class="grid"><thead><tr><th>Player</th><th>Pos</th><th>OVR</th><th>Apps</th><th>Min</th><th>Goals</th><th>YC</th><th>RC</th></tr></thead><tbody>${lines
+    .map(
+      (l) =>
+        `<tr ${p.open(() => c.open(playerView(l.uid)))}><td>${esc(l.name)}</td><td>${esc(l.role)}</td><td>${l.ovr}</td><td>${l.apps}</td><td>${l.minutes}</td><td>${l.goals}</td><td>${l.yellows}</td><td>${l.reds}</td></tr>`,
+    )
+    .join('')}</tbody></table></div>`;
+}
+
+/** Your own squad, best performers first. */
+export const squadStatsView: View = {
+  title: 'Your players',
+  render(box, c) {
+    const p = new Page();
+    const mine = playerLines(c.s)
+      .filter((l) => l.club === c.s.sides[0].name)
+      .sort((a, b) => b.goals - a.goals || b.minutes - a.minutes || b.ovr - a.ovr);
+    p.mount(box, playerTable(c, p, mine) + '<p class="dim">Tap a player to open his screen.</p>');
+  },
+};
+
+/** The league leaders in four categories. */
+export const leadersView: View = {
+  title: 'League leaders',
+  render(box, c) {
+    const p = new Page();
+    const l = leaders(c.s, 5);
+    const list = (title: string, rows: PlayerLine[], value: (x: PlayerLine) => string) =>
+      `<div class="card"><h4>${title}</h4>${
+        rows.length
+          ? `<ol class="leaders">${rows.map((x) => `<li ${p.open(() => c.open(playerView(x.uid)))}>${badge(x.club, 20)}<span>${esc(x.name)} <small class="dim">${esc(x.club)}</small></span><b>${value(x)}</b></li>`).join('')}</ol>`
+          : '<p class="dim">Nobody yet.</p>'
+      }</div>`;
+    p.mount(
+      box,
+      `<div class="cards two">${list('Top scorers', l.goals, (x) => String(x.goals))}${list('Most minutes', l.minutes, (x) => String(x.minutes))}${list('Most appearances', l.apps, (x) => String(x.apps))}${list('Discipline', l.cards, (x) => `${x.yellows}Y ${x.reds}R`)}</div>`,
+    );
+  },
+};
+
+/** League records so far. */
+export const recordsView: View = {
+  title: 'Records',
+  render(box, c) {
+    const r = records(c.s);
+    box.innerHTML = r.length
+      ? `<div class="cards two">${r.map((x) => `<div class="card"><h4>${esc(x.title)}</h4><p>${esc(x.text)}</p></div>`).join('')}</div>`
+      : '<p class="dim">Records appear after the first match.</p>';
+  },
+};
+
+let left = '';
+let right = '';
+
+/** Two players side by side. */
+export const compareView: View = {
+  title: 'Compare players',
+  render(box, c) {
+    const p = new Page();
+    const all = playerLines(c.s).sort((a, b) => a.club.localeCompare(b.club) || b.ovr - a.ovr);
+    if (all.length < 2) {
+      box.textContent = 'Not enough players.';
+      return;
+    }
+    if (!all.some((x) => x.uid === left)) left = all[0].uid;
+    if (!all.some((x) => x.uid === right)) right = all[Math.min(all.length - 1, 15)].uid;
+    const options: [string, string][] = all.map((x) => [x.uid, `${x.name} (${x.club}, ${x.role} ${x.ovr})`]);
+    const rows = compare(c.s, left, right) ?? [];
+    const a = all.find((x) => x.uid === left)!;
+    const b = all.find((x) => x.uid === right)!;
+    p.mount(
+      box,
+      `<div class="cmp-pick">${p.select('Player one', options, left, (v) => {
+        left = v;
+        c.refresh();
+      })}${p.select('Player two', options, right, (v) => {
+        right = v;
+        c.refresh();
+      })}</div>
+      <div class="cmp"><div class="cmp-h"><b>${esc(a.name)}</b><small>${esc(a.club)}</small></div><div></div><div class="cmp-h"><b>${esc(b.name)}</b><small>${esc(b.club)}</small></div>${rows
+        .map(
+          (r) =>
+            `<span class="${r.better === 0 ? 'win' : ''}">${r.values[0]}</span><em>${esc(r.label)}</em><span class="${r.better === 1 ? 'win' : ''}">${r.values[1]}</span>`,
+        )
+        .join('')}</div>
+      <p class="actions">${p.btn('Open ' + a.name, () => c.open(playerView(left)))}${p.btn('Open ' + b.name, () => c.open(playerView(right)))}</p>`,
+    );
+    void pips;
+  },
+};

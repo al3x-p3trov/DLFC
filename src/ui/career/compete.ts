@@ -17,6 +17,7 @@ import { schedule, standings, type Season } from '../../game/league';
 import { pyramidPanel } from '../pyramidPanel';
 import { badge, esc, formOf, Page } from './kit';
 import type { View } from './shell';
+import { statsView } from './stats';
 
 /** The Competitions menu. */
 export const competitionsView: View = {
@@ -28,6 +29,7 @@ export const competitionsView: View = {
       `<div class="tiles three">
         ${p.tile('League table', 'Standings and form', () => c.open(tableView))}
         ${p.tile('Fixtures', 'Results and scorers', () => c.open(fixturesView))}
+        ${p.tile('Stats', 'Teams, players, leaders and records', () => c.open(statsView))}
         ${p.tile('National leagues', 'Pyramids, cups and the tournament', () => c.open(nationalView))}
       </div>`,
     );
