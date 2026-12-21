@@ -16,6 +16,8 @@ import {
   playDivision,
   playSeason,
   hasPlayoff,
+  hasRelegationPlayoff,
+  meetOver,
   playoff,
   PLAYOFF_SIZE,
   promoteAndRelegate,
@@ -281,5 +283,38 @@ describe('country slot counts', () => {
       expect(r.season.relegated.filter((m) => m.from === 1)).toHaveLength(up);
       expect(r.pyramid.divisions.map((d) => d.clubs.length)).toEqual(p.divisions.map((d) => d.clubs.length));
     }
+  });
+});
+
+describe('relegation playoffs', () => {
+  const clubs = (n: number): PyramidClub[] => Array.from({ length: n }, (_, i) => ({ id: 'r' + i, name: 'R' + i, strength: 70 - i * 2 }));
+  it('only some countries have one', () => {
+    const all = buildPyramids(roster(12)).pyramids;
+    const has = (c: string) => hasRelegationPlayoff(all.find((p) => p.country === c)!);
+    expect(has('Germany')).toBe(true);
+    expect(has('France')).toBe(true);
+    expect(has('England')).toBe(false);
+  });
+  it('is a two-leg tie that can go either way and is repeatable', () => {
+    const [a, b] = clubs(2);
+    expect(meetOver(a, b, 4, 't', 2)).toBe(meetOver(a, b, 4, 't', 2));
+    const winners = new Set(Array.from({ length: 60 }, (_, s) => meetOver(a, b, s, 't', 2).id));
+    expect(winners.size).toBe(2);
+  });
+  it('sometimes sends the defender down and the challenger up, always keeping sizes and the same number each way', () => {
+    const base = buildPyramids(roster(12)).pyramids.find((p) => p.country === 'Germany')!;
+    const sizes = base.divisions.map((d) => d.clubs.length);
+    const counts = new Set<number>();
+    for (let y = 0; y < 40; y++) {
+      const r = playSeason(base, y);
+      const up = r.season.promoted.filter((m) => m.to === 1).length;
+      expect(r.season.relegated.filter((m) => m.from === 1)).toHaveLength(up);
+      expect(r.pyramid.divisions.map((d) => d.clubs.length)).toEqual(sizes);
+      const ids = r.pyramid.divisions.flatMap((d) => d.clubs.map((c) => c.id));
+      expect(new Set(ids).size).toBe(ids.length);
+      counts.add(up);
+    }
+    const auto = movers(base.divisions[0], base.divisions[1], 'Germany');
+    expect(counts).toEqual(new Set([auto, auto + 1]));
   });
 });

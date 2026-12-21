@@ -212,23 +212,34 @@ export const PLAYOFF_SIZE = 4;
 export const hasPlayoff = (p: Pyramid): boolean => PLAYOFF_COUNTRIES.has(p.country) && p.divisions.length > 1 && p.divisions[1].clubs.length >= 8;
 
 /**
+ * A tie over one or two legs, `a` at home first. Level on aggregate goes to a repeatable coin that
+ * favours `a` slightly, so list the club that deserves the benefit of the doubt first.
+ */
+export function meetOver(a: PyramidClub, b: PyramidClub, seed: number, tag: string, legs: number): PyramidClub {
+  let ga = 0,
+    gb = 0;
+  for (let leg = 0; leg < legs; leg++) {
+    const home = leg === 0 ? a : b;
+    const away = leg === 0 ? b : a;
+    const [h, w] = simulateScore(hash(seed, tag, leg), home.strength, away.strength);
+    if (home === a) ((ga += h), (gb += w));
+    else ((gb += h), (ga += w));
+  }
+  if (ga !== gb) return ga > gb ? a : b;
+  return hash(seed, tag, 'coin') % 100 < 55 ? a : b;
+}
+
+/** Countries where the club just above the drop plays the third-placed club of the tier below for a top-flight place. */
+export const RELEGATION_PLAYOFF_COUNTRIES: ReadonlySet<string> = new Set(['Germany', 'France']);
+export const hasRelegationPlayoff = (p: Pyramid): boolean =>
+  RELEGATION_PLAYOFF_COUNTRIES.has(p.country) && p.divisions.length > 1 && p.divisions[0].clubs.length >= 8 && p.divisions[1].clubs.length >= 8;
+
+/**
  * Promotion playoff between four clubs listed best first: 1st v 4th and 2nd v 3rd over two legs,
  * then a final at the better seed's ground. Ties go to a repeatable coin weighted to the better seed.
  */
 export function playoff(clubs: PyramidClub[], seed: number): PyramidClub {
-  const meet = (a: PyramidClub, b: PyramidClub, tag: string, legs: number): PyramidClub => {
-    let ga = 0,
-      gb = 0;
-    for (let leg = 0; leg < legs; leg++) {
-      const home = leg === 0 ? a : b;
-      const away = leg === 0 ? b : a;
-      const [h, w] = simulateScore(hash(seed, tag, leg), home.strength, away.strength);
-      if (home === a) ((ga += h), (gb += w));
-      else ((gb += h), (ga += w));
-    }
-    if (ga !== gb) return ga > gb ? a : b;
-    return hash(seed, tag, 'coin') % 100 < 55 ? a : b;
-  };
+  const meet = (a: PyramidClub, b: PyramidClub, tag: string, legs: number) => meetOver(a, b, seed, tag, legs);
   const [s1, s2, s3, s4] = clubs;
   const first = meet(s1, s4, 'sf1', 2);
   const second = meet(s2, s3, 'sf2', 2);
@@ -261,6 +272,15 @@ export function promoteAndRelegate(
     return eligible.slice(0, n);
   });
   const downs = k.map((n, t) => order[t].slice(order[t].length - n));
+  // Relegation playoff: the club just above the drop meets the best eligible club left below the promotion places.
+  if (hasRelegationPlayoff(pyramid)) {
+    const defender = order[0][order[0].length - k[0] - 1];
+    const challenger = order[1].filter((c) => !c.reserve && !ups[0].includes(c))[0];
+    if (defender && challenger && meetOver(defender, challenger, hash(seed, pyramid.country, 'relegation'), 'tie', 2) === challenger) {
+      ups[0] = [...ups[0], challenger];
+      downs[0] = [defender, ...downs[0]];
+    }
+  }
   const next = order.map((clubs, t) => {
     const leaving = new Set([...(t > 0 ? ups[t - 1] : []), ...(t < k.length ? downs[t] : [])].map((c) => c.id));
     return [...clubs.filter((c) => !leaving.has(c.id)), ...(t < k.length ? ups[t] : []), ...(t > 0 ? downs[t - 1] : [])];
