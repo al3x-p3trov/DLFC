@@ -71,8 +71,15 @@ export function develop(side: ClubSide, roles?: Role[], assistant = 1): ClubSide
  * Add this summer's prospects and release the weakest reserves above {@link MAX_SQUAD}.
  * A player is never released if he is the club's only one of his role.
  */
-export function intake(side: ClubSide, seed: number, year: number, academyLevel: number, roles: Role[] = side.starters.map((p) => p.role)): ClubSide {
-  const added = Array.from({ length: INTAKE_SIZE }, (_, slot) => prospect(seed, side.id, year, slot, academyLevel));
+export function intake(
+  side: ClubSide,
+  seed: number,
+  year: number,
+  academyLevel: number,
+  roles: Role[] = side.starters.map((p) => p.role),
+  prospects = INTAKE_SIZE,
+): ClubSide {
+  const added = Array.from({ length: prospects }, (_, slot) => prospect(seed, side.id, year, slot, academyLevel));
   let squad = [...squadOf(side), ...added];
   const need = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
   for (const r of roles) need[r]++;

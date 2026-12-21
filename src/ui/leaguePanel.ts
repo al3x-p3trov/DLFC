@@ -18,6 +18,7 @@ import {
   schedule,
   setFormation,
   setTaker,
+  youthOf,
   TAKER_KINDS,
   type TakerKind,
   conditionAt,
@@ -44,7 +45,8 @@ import {
   type BidResult,
 } from '../game/market';
 import { inbox } from '../game/inbox';
-import { scoutedRating } from '../game/scouting';
+import { SCOUT_ERROR, scoutedRating } from '../game/scouting';
+import { ageLabel, BANDS, trainingBonus, youthOvr } from '../game/youth';
 import { freeAgents, MAX_YEARS, renew, renewalCost, signFree, signingBonus, yearsLeft } from '../game/contracts';
 import { canMove, changeClub, clubStrength, jobOffers, resign } from '../game/jobs';
 import { conditionOf, isAvailable, MENTALITIES, missingCover } from '../game/condition';
@@ -376,6 +378,25 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
         () => transact((old) => bid(old, club.id, p.uid, askingPrice(old, p))),
         ['Loan ' + loanFee(p) + 'k', () => transact((old) => bid(old, club.id, p.uid, 0, 'loan'))],
       );
+    heading('Youth academy');
+    const training = staffOf(s, club.id).training;
+    const range = SCOUT_ERROR[Math.max(0, Math.min(5, staffOf(s, club.id).scout))];
+    const ladder = youthOf(s);
+    for (let band = BANDS - 1; band >= 0; band--) {
+      const group = ladder.filter((y) => y.band === band);
+      const p = document.createElement('p');
+      p.style.cssText = 'margin:4px 0;font-size:13px';
+      p.textContent =
+        ageLabel(band) +
+        ': ' +
+        (group
+          .map((y) => {
+            const top = Math.min(99, y.potential + trainingBonus(training));
+            return y.name + ' (' + y.role + ' ' + youthOvr(y, training) + ', potential ' + (range ? Math.max(1, top - range) + '-' + (top + range) : top) + ')';
+          })
+          .join(', ') || 'nobody');
+      box.append(p);
+    }
     heading('Contracts');
     const expiring = [...squadOf(club)]
       .filter((p) => yearsLeft(p) < MAX_YEARS)

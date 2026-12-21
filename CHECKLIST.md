@@ -51,7 +51,8 @@
 - [x] Complete | Inbox derived from results, injuries, bans, deals and staff, with tests (tests/inbox.test.ts).
 - [x] Complete | Youth academy intake and growth at rollover, and academy and stadium upgrades, with tests (tests/academy.test.ts).
 - [x] Complete | Resign, unemployment and job offers between seasons, with tests (tests/jobs.test.ts).
-- [ ] Add regional youth ratings, U9 to U21 ladders, training facilities and stadium building; check the jobs panel in Chrome.
+- [x] Complete | Youth ladder U9 to U21 (graduation to the first team at 21), training facilities department, and the youth list in the market panel (tests/youth.test.ts).
+- [ ] Add regional youth ratings and stadium building; check the jobs panel and youth list in Chrome.
 - [x] Complete | International tournament between national teams (groups and knockout) with tests (tests/internationals.test.ts) and a preview button. Nations are the best players of each country's clubs until the roster carries nationality.
 - [x] Complete | Forty-season career test (play, signings, upgrades, job moves, rollovers, save validation) found and fixed a role-cover bug in transfers and loan returns.
 - [x] Complete | Reserve sides (every player outside the first-team slot) are never promoted into the top flight.

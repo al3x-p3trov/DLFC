@@ -12,8 +12,9 @@ import { Match } from '../sim/match';
 import { FORMATIONS, SIM_DT, type MatchFormat } from '../sim/config';
 import type { ClubSide, Fixture, Starter } from '../sim/clubs';
 import { schedule } from './fixtures';
-import { develop, intake } from './academy';
+import { develop, intake, INTAKE_SIZE } from './academy';
 import { ageContracts } from './contracts';
+import { advanceYouth, initialYouth, type Youth } from './youth';
 import { bestXI, fixtureNet, createMarket, rolloverMarket, squadOf, staffOf, type Market } from './market';
 import { availableSide, applyReport, reportsFor, FULL_MATCH_MINUTES, type ConditionBook, type Mentality, type PlayerReport } from './condition';
 
@@ -47,6 +48,8 @@ export type Season = {
   market?: Market;
   /** Finishing position of the managed club last season, 0 (champions) to 3; absent before the first season ends. */
   lastFinish?: number;
+  /** The managed club's youth ladder, U9 to U21; absent until the first summer (see {@link youthOf}). */
+  youth?: Youth[];
   /** True after resigning, until another club's job is accepted. */
   unemployed?: boolean;
 };
@@ -167,17 +170,27 @@ export function rollover(s: Season): Season {
   // Summer: young players grow, then each academy delivers its prospects.
   // Players the managed club lets go become free agents until next summer.
   let pool: Starter[] = [];
+  let youth = s.youth;
   const sides = home.map((side, i) => {
     // Contracts run down first: the managed club can lose players, the computer clubs renew.
     const aged = ageContracts(side, i === 0 && !s.unemployed);
     if (i === 0) pool = aged.left;
-    const x = aged.side;
+    let x = aged.side;
+    let prospects = INTAKE_SIZE;
+    if (i === 0 && !s.unemployed) {
+      // The managed club's players come up through the youth ladder instead of a direct intake.
+      const staff = market.staff[x.id];
+      const step = advanceYouth(youthOf(s), s.seed, x.id, s.year + 1, staff.academy, staff.training);
+      youth = step.youth;
+      x = { ...x, bench: [...x.bench, ...step.graduates] };
+      prospects = 0;
+    }
     // The formation's roles come from the club's lineup before the summer, which a loan return may have shortened.
     const roles = s.sides.find((o) => o.id === x.id)!.starters.map((p) => p.role);
-    return intake(develop(x, roles, market.staff[x.id].assistant), s.seed, s.year + 1, market.staff[x.id].academy, roles);
+    return intake(develop(x, roles, market.staff[x.id].assistant), s.seed, s.year + 1, market.staff[x.id].academy, roles, prospects);
   });
   const lastFinish = standings(s).findIndex((row) => row.i === 0);
-  return { ...s, sides, market: { ...market, pool }, lastFinish, year: s.year + 1, seed: s.seed + 12, log: [], start };
+  return { ...s, sides, youth, market: { ...market, pool }, lastFinish, year: s.year + 1, seed: s.seed + 12, log: [], start };
 }
 
 /** Formations the managed club can pick, by index into `FORMATIONS[season.format]`, with their names. */
@@ -220,4 +233,9 @@ export function setTaker(s: Season, kind: TakerKind, uid: string | undefined): {
   if (uid === undefined) delete takers[kind];
   else takers[kind] = uid;
   return { ok: true, season: { ...s, sides: s.sides.map((x, i) => (i === 0 ? { ...x, takers } : x)) } };
+}
+
+/** The managed club's youth ladder: the saved one, or the starting ladder before the first summer. */
+export function youthOf(s: Season): Youth[] {
+  return s.youth ?? initialYouth(s.seed, s.sides[0].id, s.year, staffOf(s, s.sides[0].id).academy);
 }

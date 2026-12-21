@@ -61,5 +61,6 @@ export function changeClub(s: Season, clubId: string): Season {
   if (!canMove(s)) throw Error('You can only change club between seasons.');
   if (!jobOffers(s).some((x) => x.id === clubId)) throw Error('That club is not offering you a job.');
   const chosen = s.sides.find((x) => x.id === clubId)!;
-  return { ...s, sides: [chosen, ...s.sides.filter((x) => x.id !== clubId)], unemployed: false, mentality: 'balanced', lastFinish: 3 };
+  // A new club has its own youth ladder, so the old one stays behind.
+  return { ...s, sides: [chosen, ...s.sides.filter((x) => x.id !== clubId)], unemployed: false, mentality: 'balanced', lastFinish: 3, youth: undefined };
 }

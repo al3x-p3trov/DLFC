@@ -12,6 +12,7 @@ import { next, record, finish, type Season } from './league';
 import { FORMATIONS } from '../sim/config';
 import type { Match } from '../sim/match';
 import { validateMarket } from './market';
+import { validateYouth } from './youth';
 import { validateBook, MENTALITIES, FULL_MATCH_MINUTES } from './condition';
 export function validateSave(value: Season): Season {
   if (
@@ -68,6 +69,7 @@ export function validateSave(value: Season): Season {
   if (value.lastFinish !== undefined && ![0, 1, 2, 3].includes(value.lastFinish)) throw Error('Invalid finish');
   if (value.mentality !== undefined && !MENTALITIES.includes(value.mentality)) throw Error('Invalid tactic');
   const start = validateBook(value.start, ids);
+  validateYouth(value.youth, ids);
   validateMarket(value.market, new Set(value.sides.map((x) => x.id)), ids);
   let copy: Season = { ...value, log: [] };
   if (value.start !== undefined) copy.start = start;
