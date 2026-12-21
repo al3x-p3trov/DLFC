@@ -18,19 +18,39 @@
 
 import { watchLength } from './scouting';
 import { careerDivision } from './careerPyramid';
-import { applyReport, conditionOf, type ConditionBook } from './condition';
+import { applyReport, conditionOf, hash, type ConditionBook } from './condition';
 import { scheduleOf } from './fixtures';
-import { marketOf, parseHire, squadOf } from './market';
+import { marketOf, ovrOf, parseHire, squadOf } from './market';
 import { ordinal, standings, type Season } from './league';
 import { confidenceNow, goalStatus, goalsOf, verdictOf } from './board';
 
-export type MessageKind = 'result' | 'injury' | 'suspension' | 'deal' | 'staff' | 'season' | 'board';
+export type MessageKind = 'result' | 'injury' | 'suspension' | 'deal' | 'staff' | 'season' | 'board' | 'rumour';
 
 export interface Message {
   /** Fixtures played when it arrived; 0 is before the first match. */
   round: number;
   kind: MessageKind;
   text: string;
+}
+
+/**
+ * A transfer rumour that reaches the managed club after this many fixtures, or nothing. It is a
+ * pure function of the season seed, so the same rumour appears every time the inbox is rebuilt.
+ * Half the rumours say a rival is watching one of your best players; the rest name a player at a
+ * rival club who may be available.
+ */
+export function rumourAt(s: Season, round: number): string | undefined {
+  if (s.sides.length < 2 || (hash(s.seed, s.year, round, 'rumour') >>> 0) % 100 >= 14) return undefined;
+  const pick = hash(s.seed, s.year, round, 'rumour-pick') >>> 0;
+  const rival = s.sides[1 + (pick % (s.sides.length - 1))];
+  if (pick % 2 === 0) {
+    const mine = [...squadOf(s.sides[0])].sort((a, b) => ovrOf(b) - ovrOf(a) || a.uid.localeCompare(b.uid)).slice(0, 8);
+    if (!mine.length) return undefined;
+    return 'Rumour: ' + rival.name + ' are said to be monitoring ' + mine[(pick >>> 3) % mine.length].name + '.';
+  }
+  const theirs = [...squadOf(rival)].sort((a, b) => ovrOf(b) - ovrOf(a) || a.uid.localeCompare(b.uid)).slice(0, 8);
+  if (!theirs.length) return undefined;
+  return 'Rumour: ' + theirs[(pick >>> 3) % theirs.length].name + ' of ' + rival.name + ' could be available for the right offer.';
 }
 
 /** Messages about the managed club (club 0), newest first. */
@@ -114,6 +134,8 @@ export function inbox(s: Season): Message[] {
     }
     book = next;
     say(i + 1);
+    const rumour = at >= 0 ? rumourAt(s, i + 1) : undefined;
+    if (rumour) out.push({ round: i + 1, kind: 'rumour', text: rumour });
   });
   if (s.log.length === schedule.length) {
     const first = standings(s)[0];

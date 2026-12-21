@@ -78,7 +78,7 @@
 - [x] Complete | Named heads for physio, fitness coach, assistant manager and chief scout: four repeatable candidates each season, signing fees, ability sets the department level, heads persist across summers (tests/staffing.test.ts). Firing, wages per person and the other staff roles (analysts, goalkeeping coach, doctor) are still open.
 - [x] Complete | Scouting modes: Normal, Faster (one fixture per watch) or Already scouted (every rating and attribute exact, no assignments), switchable any time on the scouting desk (tests/staffing.test.ts).
 - [x] Complete | Scouting desk: shortlist, one assignment at a time (length set by the scout's level), written reports (grade, fit against your weakest starter, price, value, confidence) and exact ratings once watched (tests/staffing.test.ts). Knowledge by country and recruitment meetings wait for the wider player pool.
-- [ ] Shortlists, rumours, deadline day and rival bids.
+- [x] Complete | Shortlists, rumours, deadline day and rival bids (shortlist and scouting in tests/staffing.test.ts; deadline day and rival bids in tests/world.test.ts; rumours in tests/inbox.test.ts).
 - [ ] Negotiation stages, instalments, add-ons, sell-on and release clauses, swaps.
 - [x] Complete | Player screen (tap any player card): six-number card and overall, 47 attributes by group, best positions, form, morale, today's rating, fitness, value, wage, contract. Other clubs' players show ranges until scouted (tests/profile.test.ts). Training and individual focus are separate items.
 - [ ] Roles and instructions, saved line-ups, squad ranks and captain.
@@ -90,7 +90,7 @@
 - [ ] Youth scouting, mentors, youth loans and youth leagues.
 - [ ] Club grounds on a grid: stands, training pitches, shop, hotel and more.
 - [ ] Classic mode, challenge scenarios, trophy room and fan mood.
-- [ ] Rest-of-the-world player pool for scouting.
+- [x] Complete | Rest-of-the-world player pool for scouting: any of the 20,378 roster players can be scouted and signed (tests/world.test.ts).
 - [x] Complete | Create a club: name, short name, country and division level (3 to 5), generated squad and three generated rivals (tests/generate.test.ts). Custom badge shapes/colours and a stadium name are still open (the badge colour comes from the name).
 - [x] Complete | Generated-club careers: pick a country and division level 3, 4 or 5, choose one of six generated clubs (or roll a new set) and start; players rebuild from their uid so saves stay small. Promotion between divisions is not built.
 - [ ] Real club logos for the first division: optional logo files per club (the loader and `docs/governance/club-logos.md` are done; the files are the owner's to supply and clear the rights for).

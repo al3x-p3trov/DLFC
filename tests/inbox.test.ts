@@ -9,7 +9,7 @@
  */
 
 import { it, expect } from 'vitest';
-import { inbox } from '../src/game/inbox';
+import { inbox, rumourAt } from '../src/game/inbox';
 import { createSeason, next, record, type Season } from '../src/game/league';
 import { askingPrice, bid, squadOf } from '../src/game/market';
 import { selectSide, type Member } from '../src/sim/clubs';
@@ -58,4 +58,25 @@ it('announces the champions when the season is complete', () => {
   expect(kinds).toContain('season');
   expect(kinds).toContain('board');
   expect(kinds.indexOf('board')).toBeLessThan(kinds.indexOf('season'));
+});
+
+it('brings repeatable transfer rumours about your players and rival players', () => {
+  const s: Season = start();
+  const a = Array.from({ length: 40 }, (_, i) => rumourAt(s, i + 1));
+  expect(a).toEqual(Array.from({ length: 40 }, (_, i) => rumourAt(s, i + 1)));
+  const found = a.filter((t): t is string => !!t);
+  expect(found.length).toBeGreaterThan(0);
+  expect(found.length).toBeLessThan(20);
+  for (const t of found) expect(t).toMatch(/^Rumour: .*(monitoring|could be available)/);
+  expect(found.some((t) => /monitoring/.test(t))).toBe(true);
+  expect(found.some((t) => /could be available/.test(t))).toBe(true);
+  expect(rumourAt({ ...s, sides: [s.sides[0]] }, 1)).toBeUndefined();
+  // Rumours reach the inbox as their own kind once fixtures are played.
+  let played: Season = s;
+  for (let i = 0; i < 12; i++) {
+    const f = next(played);
+    played = record(played, { index: i, seed: f.seed, mode: 'sim', score: [1, 0], goals: [] });
+  }
+  const kinds = inbox(played).map((m) => m.kind);
+  expect(kinds.includes('rumour')).toBe(Array.from({ length: 12 }, (_, i) => rumourAt(played, i + 1)).some(Boolean));
 });

@@ -383,7 +383,7 @@ export const inboxView: View = {
   title: 'Inbox',
   render(box, c) {
     const messages = inbox(c.s);
-    const icon: Record<string, string> = { result: '⚽', injury: '✚', suspension: '▮', deal: '⇄', staff: '⚙', season: '★', board: '▤' };
+    const icon: Record<string, string> = { result: '⚽', injury: '✚', suspension: '▮', deal: '⇄', staff: '⚙', season: '★', board: '▤', rumour: '?' };
     box.innerHTML = messages.length
       ? `<ul class="mail">${messages
           .slice(0, 60)

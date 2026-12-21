@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Transfer rumours.** The inbox now carries the odd rumour: a rival watching one of your best players, or a rival's player who may be available. They are repeatable for a given season.
 - **Finance screens.** Finances now has Income, Expenditure and Ledger screens: totals per category with the items behind them, and a running budget that always adds up to the real budget.
 - **Stadium stands.** Build extensions in one of four stands (main, north, south, east); each adds seats and ticket income, shown per match and per season. Taking a job at another club leaves the old stands and department heads behind.
 - **Staff jobs.** Each department head has its own screen. Advertise the job (30k) and applicants arrive over the next matchdays, one at once and one more each matchday. Hire one, or sack the current head for severance; an interim head at level 1 takes over until you hire again.
