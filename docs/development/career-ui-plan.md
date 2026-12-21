@@ -96,7 +96,7 @@ Position colours are shared by player cards, profile badges and line-up markers:
 5. **Competitions and season end.** Table with bands, brackets, international tournament, season summary.
 6. **Depth.** Work down the "planned" rows above, one feature at a time: game logic and tests first, then its screen. Player attribute cards and finances come first.
 7. **Polish.** Transitions, empty and error states, accessibility, phone performance, screenshots.
-8. **Retire `leaguePanel.ts`** once nothing links to it.
+8. **Retire `leaguePanel.ts`** (done: deleted, `Launch` now lives in `roster.ts`).
 
 ## How we check it
 

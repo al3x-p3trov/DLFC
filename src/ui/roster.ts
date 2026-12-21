@@ -14,7 +14,6 @@
  * Both load `data/players.json` on first use, with no file to choose.
  */
 
-import type { Launch } from './leaguePanel';
 import { replaceSaved, saved } from '../game/leagueSave';
 import type { Season } from '../game/league';
 import { matchdayAt, scheduleOf } from '../game/fixtures';
@@ -27,7 +26,7 @@ import { cleanShort, createdLeague, tierName, validClubName, type ClubSpec } fro
 import { badge, esc, roleGroup } from './career/kit';
 import { loadLogos } from './logos';
 import type { MatchFormat } from '../sim/config';
-import { fixture, type Member as Player, type Roster } from '../sim/clubs';
+import { fixture, type Fixture, type Member as Player, type Roster } from '../sim/clubs';
 import { loadRoster } from '../game/rosterData';
 
 type Clubs = Map<string, Player[]>;
@@ -127,6 +126,9 @@ function clubPicker(clubs: Clubs, onChange: (key: string) => void, label = 'Club
   fillLeagues();
   return box;
 }
+
+/** Starts a match from a screen; a season is passed for career fixtures. */
+export type Launch = (teams: Fixture, season?: Season) => void;
 
 /** Play → Squads: browse every club and its players, or start a friendly between two clubs. */
 export function showSquads(format: MatchFormat, start: Launch): void {

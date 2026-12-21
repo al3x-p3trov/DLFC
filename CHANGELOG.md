@@ -36,6 +36,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 - **Worldwide transfers.** Search covers every club in the player database, your league, your country's other divisions and free agents. Buying and loans work across countries, rivals can outbid you (more often on deadline day), deals are only possible while a registration window is open, scouts can be sent to players abroad, and a loan abroad ends with the player leaving at the end of the season. No player can appear at two clubs.
 
 ### Removed
+- The old `leaguePanel.ts` career panel; the new career screens replaced it.
 - **National leagues preview.** The separate career screen and its tile have been removed ahead of full seasons. The XI Nations Cup remains available under Play.
 
 ### Fixed
