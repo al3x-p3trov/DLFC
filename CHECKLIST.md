@@ -102,7 +102,7 @@
 - [x] Complete | Youth mentors, youth loans, intake report and youth-league tables (tests/youth.test.ts, browser-checked). The league tables are indicative only; they do not play real matches.
 - [x] Complete | Club grounds on a 4 by 3 grid: shop, cafe, car park, hotel and museum with per-fixture income (tests/grounds.test.ts, browser-checked). Training pitches lift training by one level each (two at most; tests/market.test.ts).
 - [x] Complete | Trophy room, challenge goals and fan mood (tests/club-life.test.ts, browser-checked).
-- [x] Complete | Classic mode: a new career can start with unlimited money (tests/market.test.ts). Scenario starts are not built.
+- [x] Complete | Classic mode: a new career can start with unlimited money (tests/market.test.ts). Money scenarios (rich owner, shoestring) are a "Challenge" choice when starting a career.
 - [x] Complete | Rest-of-the-world player pool for scouting: any of the 20,378 roster players can be scouted and signed (tests/world.test.ts).
 - [x] Complete | Create a club: name, short name, country and division level (3 to 5), generated squad and three generated rivals (tests/generate.test.ts). Custom badge shapes/colours and a stadium name are still open (the badge colour comes from the name).
 - [x] Complete | Generated-club careers: pick a country and division level 3, 4 or 5, choose one of six generated clubs (or roll a new set) and start; players rebuild from their uid so saves stay small. Promotion between divisions is not built.

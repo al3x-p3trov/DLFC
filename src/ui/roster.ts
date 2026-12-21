@@ -21,7 +21,7 @@ import { SCOUT_MODE_LABELS, type ScoutMode } from '../game/scouting';
 import { openCareer } from './career/shell';
 import { hubView } from './career/hub';
 import { mountCareerPreview } from './career/preview';
-import { makeClassic } from '../game/finance';
+import { applyScenario, makeClassic, SCENARIOS, type ScenarioKey } from '../game/finance';
 import { careerDivisions, careerLeague, GENERATED_TIERS, startCareer } from './career/start';
 import { cleanShort, createdLeague, tierName, validClubName, type ClubSpec } from '../game/generate';
 import { badge, esc, roleGroup } from './career/kit';
@@ -291,7 +291,7 @@ export function showCareer(format: MatchFormat, start: Launch, resume = false): 
           if (!club.value) return;
           try {
             const started = startCareer(league.get(club.value)!, league, chosenFormat, undefined, scouting, clubs);
-            const season = classic ? makeClassic(started) : started;
+            const season = classic ? makeClassic(started) : applyScenario(started, scenario);
             if (custom?.key === club.value) season.sides[0].short = cleanShort(custom.spec.short, custom.spec.name);
             let saving = false;
             const returnToPicker = () => {
@@ -346,6 +346,11 @@ export function showCareer(format: MatchFormat, start: Launch, resume = false): 
         speed.value = scouting;
         speed.onchange = () => (scouting = speed.value as ScoutMode);
         let classic = false;
+        let scenario: ScenarioKey = 'normal';
+        const scenarioBox = document.createElement('select');
+        scenarioBox.className = 'dlg-select';
+        for (const [k, v] of Object.entries(SCENARIOS)) scenarioBox.add(new Option(v.label, k));
+        scenarioBox.onchange = () => (scenario = scenarioBox.value as ScenarioKey);
         const classicBox = document.createElement('select');
         classicBox.className = 'dlg-select';
         classicBox.add(new Option('Normal: manage the money', 'no'));
@@ -446,6 +451,7 @@ export function showCareer(format: MatchFormat, start: Launch, resume = false): 
           editor,
           labelled('Scouting speed', speed),
           labelled('Money', classicBox),
+          labelled('Challenge', scenarioBox),
           go,
         );
       });

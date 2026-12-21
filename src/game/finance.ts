@@ -164,6 +164,24 @@ export function payReleaseClause(s: Season, uid: string): BidResult {
 /** Budget given to a classic-mode club, in k. */
 export const CLASSIC_BUDGET = 1e9;
 
+/** Start-of-career money scenarios, in k added to the club's starting budget (or a fixed budget). */
+export const SCENARIOS = {
+  normal: { label: 'Normal: the usual budget' },
+  rich: { label: 'Rich owner: +200m to spend', add: 200000 },
+  shoestring: { label: 'Shoestring: only 2m to spend', fixed: 2000 },
+} as const;
+export type ScenarioKey = keyof typeof SCENARIOS;
+
+/** Apply a money scenario to a new career. Classic mode takes priority and is applied separately. */
+export function applyScenario(s: Season, key: ScenarioKey): Season {
+  const sc = SCENARIOS[key] as { add?: number; fixed?: number };
+  if (sc.add === undefined && sc.fixed === undefined) return s;
+  const m = marketOf(s);
+  const id = s.sides[0].id;
+  const budget = sc.fixed ?? (m.budgets[id] ?? 0) + (sc.add ?? 0);
+  return { ...s, market: { ...m, budgets: { ...m.budgets, [id]: budget } } };
+}
+
 /** Switch a new career to classic mode: the managed club's money is never short. */
 export function makeClassic(s: Season): Season {
   const m = marketOf(s);

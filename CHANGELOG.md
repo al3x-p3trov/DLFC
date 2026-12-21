@@ -13,6 +13,8 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- Player cards, a tappable tactics pitch, generated club crests and player faces, hub badges, a soft menu click and a screen slide-in.
+- A "Challenge" choice when starting a career: rich owner (+200m) or shoestring (2m to spend).
 - **Matches and sound.** No background crowd, chant or murmur: only effects and goal sounds. Half time with a change of ends, extra time for level knockout cup matches, longer career matches (they follow the match length setting, default 8 minutes, 12 and 16 added), and opponents that attack: far more shots and forward play.
 - **Team card and pictures.** Tap a club in the league table for its last line-up, results, signings, sales and scorers. The stadium, grounds and trophy room are now drawn as pictures; hub tiles show only a title and icon.
 - **UI audit.** `npm run test:ui-audit` walks every career screen in headless Chrome, presses buttons, and reports layout problems and console errors (see `docs/development/ui-audit.md`). Fixed the Grounds buttons running off a phone screen.

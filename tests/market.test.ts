@@ -607,3 +607,16 @@ describe('team card', () => {
     expect(JSON.stringify(theirs)).not.toMatch(/budget|wage|fee/i);
   });
 });
+
+describe('money scenarios', () => {
+  it('rich owner adds to the budget and shoestring fixes it low', async () => {
+    const { applyScenario } = await import('../src/game/finance');
+    const { marketOf, balance } = await import('../src/game/market');
+    const s = createSeason([club('Big', 0, 17, 48), club('Another', 1, 7), club('Third', 2, 8), club('Fourth', 3, 6)], '11v11', 9);
+    const base = balance(s, s.sides[0].id);
+    expect(balance(applyScenario(s, 'rich'), s.sides[0].id)).toBe(base + 200000);
+    expect(balance(applyScenario(s, 'shoestring'), s.sides[0].id)).toBe(2000);
+    expect(applyScenario(s, 'normal')).toBe(s);
+    expect(marketOf(s)).toBeTruthy();
+  });
+});
