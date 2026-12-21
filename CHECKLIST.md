@@ -38,7 +38,7 @@
 - [x] Complete | Continental competition with a league phase of groups of four before the two-legged knockout (tests/cups.test.ts).
 - [x] Complete | Fitness, injuries, suspensions, bench cover and a three-way approach in the season, with tests (tests/condition.test.ts).
 - [x] Complete | Formations for the managed club (4-3-3, 4-4-2, 3-5-2, 5-3-2, 4-5-1) used by the match engine for that side, saved and validated (tests/formation.test.ts). The physio department is the medical staff.
-- [ ] Check the approach buttons, formation picker and unavailable-player list in Chrome, then check the set-piece taker pickers.
+- [x] Complete | Check the approach buttons, formation picker and unavailable-player list in Chrome, then check the set-piece taker pickers.
 - [x] Complete | Set-piece takers: name your penalty, free-kick and corner taker; the match uses him when he is on the pitch (tests/setpieces.test.ts).
 - [x] Complete | Transfers, loans, budgets, wages and physio and coach staff in the season, with tests (tests/market.test.ts).
 - [x] Complete | Check transfer, loan and staff screens in desktop Chrome with the real roster (signing, upgrade, simulate, reload).
@@ -53,7 +53,7 @@
 - [x] Complete | Resign, unemployment and job offers between seasons, with tests (tests/jobs.test.ts).
 - [x] Complete | Youth ladder U9 to U21 (graduation to the first team at 21), training facilities department, and the youth list in the market panel (tests/youth.test.ts).
 - [x] Complete | Regional youth ratings per country and stadium building (an extension takes 4 fixtures and blocks a second one meanwhile) (tests/regions.test.ts).
-- [ ] Check the jobs panel, youth list and stadium build status in Chrome.
+- [x] Complete | Check the jobs panel, youth list and stadium build status in Chrome.
 - [x] Complete | International tournament between national teams (groups and knockout) with tests (tests/internationals.test.ts) and a preview button. Nations are the best players of each country's clubs until the roster carries nationality.
 - [x] Complete | Forty-season career test (play, signings, upgrades, job moves, rollovers, save validation) found and fixed a role-cover bug in transfers and loan returns.
 - [x] Complete | Reserve sides (every player outside the first-team slot) are never promoted into the top flight.
