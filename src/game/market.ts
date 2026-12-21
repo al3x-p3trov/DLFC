@@ -72,7 +72,20 @@ export interface Deal {
   round: number;
   /** Matchdays promised at the start of a scouting assignment. Absent in older saves. */
   watchLength?: number;
+  /** The stand a stadium extension was built in. Absent in older saves (counted as the main stand). */
+  section?: StandSection;
 }
+
+/** The four stands of the stadium; each takes extensions of its own. */
+export const STAND_SECTIONS = ['main', 'north', 'south', 'east'] as const;
+export type StandSection = (typeof STAND_SECTIONS)[number];
+/** Extensions one stand can take. */
+export const MAX_STAND_LEVEL = 3;
+/** Seats of an unbuilt stand and the seats one extension adds. */
+export const STAND_SEATS = 5000;
+export const EXTENSION_SEATS = 3000;
+/** Ticket income in k per fixture that one extension adds. */
+export const EXTENSION_INCOME = 80;
 
 /** Deal kinds where the club only spends money and nobody else is paid. */
 const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack'];
@@ -102,6 +115,8 @@ export interface Market {
   deals: Deal[];
   /** The named heads of the managed club's people departments, kept across summers (see `staffing.ts`). */
   heads?: Partial<Record<StaffRole, Head>>;
+  /** Extensions built in each stand of the managed club's stadium, kept across summers. */
+  stands?: Partial<Record<StandSection, number>>;
   /** Players the manager is watching, as uids (see `scouting.ts`). */
   shortlist?: string[];
   /** Legacy scouting setting; new saves store it on Season. */
@@ -193,6 +208,21 @@ export function stadiumWork(s: Season, clubId: string): number {
     if (d.kind === 'staff' && d.uid === 'stadium' && d.to === clubId) left = Math.max(left, BUILD_MATCHDAYS - elapsedMatchdays(s, d.round));
   return Math.max(0, left);
 }
+
+/** Extensions in each stand of the managed club now: earlier summers plus every extension built this season. */
+export function standsOf(s: Season, clubId: string, settled = false): Record<StandSection, number> {
+  const m = marketOf(s);
+  const out = { main: 0, north: 0, south: 0, east: 0, ...(clubId === s.sides[0].id ? m.stands : undefined) };
+  for (const d of m.deals) {
+    if (d.kind !== 'staff' || d.uid !== 'stadium' || d.to !== clubId) continue;
+    if (!settled && elapsedMatchdays(s, d.round) < BUILD_MATCHDAYS) continue;
+    out[d.section ?? 'main'] += 1;
+  }
+  return out;
+}
+
+/** Seats in the stadium for these stands. */
+export const seatsOf = (stands: Record<StandSection, number>): number => STAND_SECTIONS.reduce((sum, k) => sum + STAND_SEATS + EXTENSION_SEATS * stands[k], 0);
 
 /**
  * Staff of a club now: the starting staff plus every upgrade bought this season. A stadium
@@ -413,16 +443,28 @@ export function sell(s: Season, sellerId: string, uid: string, buyerId: string):
 }
 
 /** Raise a staff department by one level, paying {@link upgradeCost}. */
-export function upgradeStaff(s: Season, clubId: string, role: StaffRole): BidResult {
+export function upgradeStaff(s: Season, clubId: string, role: StaffRole, section?: StandSection): BidResult {
   if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
+  if (section !== undefined && (role !== 'stadium' || !(STAND_SECTIONS as readonly string[]).includes(section))) return { ok: false, reason: 'No such stand.' };
   if (role === 'stadium' && stadiumWork(s, clubId) > 0) return { ok: false, reason: 'The stadium extension is still being built.' };
   const level = staffOf(s, clubId)[role];
   if (level >= MAX_STAFF_LEVEL) return { ok: false, reason: 'Already at the top level.' };
   const cost = upgradeCost(level + 1);
   if (balance(s, clubId) < cost) return { ok: false, reason: 'Not enough money. It costs ' + cost + 'k.' };
   const market = marketOf(s);
-  const deal: Deal = { kind: 'staff', uid: role, from: clubId, to: clubId, fee: cost, round: s.log.length };
-  return { ok: true, season: { ...s, market: { ...market, deals: [...market.deals, deal] } }, message: 'Hired a better ' + role + '.' };
+  let stand = section;
+  if (role === 'stadium') {
+    // Without a choice, extend the smallest stand.
+    const stands = standsOf(s, clubId, true);
+    stand ??= STAND_SECTIONS.reduce((best, k) => (stands[k] < stands[best] ? k : best), STAND_SECTIONS[0]);
+    if (stands[stand] >= MAX_STAND_LEVEL) return { ok: false, reason: 'That stand is fully built.' };
+  }
+  const deal: Deal = { kind: 'staff', uid: role, from: clubId, to: clubId, fee: cost, round: s.log.length, ...(stand ? { section: stand } : {}) };
+  return {
+    ok: true,
+    season: { ...s, market: { ...market, deals: [...market.deals, deal] } },
+    message: role === 'stadium' ? 'Started building the ' + (stand ?? 'main') + ' stand extension.' : 'Upgraded the ' + role + ' department.',
+  };
 }
 
 /**
@@ -465,6 +507,7 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
     if (h && d.to === s.sides[0].id) heads[h.role] = h.head;
     if (d.kind === 'sack' && d.to === s.sides[0].id) delete heads[d.uid as StaffRole];
   }
+  const stands = standsOf(s, s.sides[0].id, true);
   return {
     sides: traded.sides,
     market: {
@@ -472,6 +515,7 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
       staff,
       deals: [],
       ...(Object.keys(heads).length ? { heads } : {}),
+      ...(STAND_SECTIONS.some((k) => stands[k]) ? { stands } : {}),
       ...(m.shortlist?.length ? { shortlist: m.shortlist } : {}),
       ...(m.training ? { training: m.training } : {}),
     },
@@ -557,6 +601,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       d.fee >= 0 &&
       Number.isInteger(d.round) &&
       d.round >= 0 &&
+      (d.section === undefined || (d.kind === 'staff' && d.uid === 'stadium' && (STAND_SECTIONS as readonly string[]).includes(d.section))) &&
       (d.watchLength === undefined || (d.kind === 'scout' && Number.isInteger(d.watchLength) && d.watchLength >= 1 && d.watchLength <= 4)) &&
       (d.kind === 'staff' || d.kind === 'advert' || d.kind === 'sack'
         ? (STAFF_ROLES as readonly string[]).includes(d.uid) && d.from === d.to
@@ -579,6 +624,12 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
         h.ability < 1 ||
         h.ability > 20
       )
+        throw Error('Invalid market');
+  }
+  if (m.stands !== undefined) {
+    if (typeof m.stands !== 'object' || m.stands === null) throw Error('Invalid market');
+    for (const [k, v] of Object.entries(m.stands))
+      if (!(STAND_SECTIONS as readonly string[]).includes(k) || !Number.isInteger(v) || (v as number) < 0 || (v as number) > MAX_STAND_LEVEL)
         throw Error('Invalid market');
   }
   if (m.training !== undefined) validateTraining(m.training);

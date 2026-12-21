@@ -58,6 +58,14 @@ export function resign(s: Season): Season {
   return { ...s, unemployed: true, mentality: 'balanced' };
 }
 
+/** A market without the named heads and stands of the club that is being left. */
+const withoutClubStaff = (m: NonNullable<Season['market']>): NonNullable<Season['market']> => {
+  const { heads: _heads, stands: _stands, ...rest } = m;
+  void _heads;
+  void _stands;
+  return rest;
+};
+
 /** Take a job: the chosen club moves to the front and the manager is employed again. */
 export function changeClub(s: Season, clubId: string): Season {
   if (!canMove(s)) throw Error('You can only change club between seasons.');
@@ -74,5 +82,7 @@ export function changeClub(s: Season, clubId: string): Season {
     lastTier: s.pyramid?.activeTier,
     youth: undefined,
     board: freshBoard(s),
+    // The old club's department heads and stands stay behind too.
+    ...(s.market ? { market: withoutClubStaff(s.market) } : {}),
   };
 }

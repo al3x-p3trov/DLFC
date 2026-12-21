@@ -21,19 +21,29 @@ import {
   loanFee,
   MAX_STAFF_LEVEL,
   ovrOf,
-  squadOf,
   staffOf,
   stadiumWork,
   upgradeCost,
   upgradeStaff,
   wageBill,
   wageOf,
-  marketOf,
   STAFF_LABELS,
   STAFF_ROLES,
   BUILD_MATCHDAYS,
+  EXTENSION_INCOME,
+  EXTENSION_SEATS,
+  seatsOf,
+  STAND_SECTIONS,
+  STAND_SEATS,
+  standsOf,
+  MAX_STAND_LEVEL,
+  type StandSection,
   type StaffRole,
 } from '../../game/market';
+import { ledgerGroups, ledgerOf, ledgerTotals, openingBalance } from '../../game/ledger';
+import { scheduleOf } from '../../game/fixtures';
+
+const STAND_NAMES: Record<StandSection, string> = { main: 'Main stand', north: 'North end', south: 'South end', east: 'East stand' };
 import { inbox } from '../../game/inbox';
 import { matchdayAt } from '../../game/fixtures';
 import { stadiumNameOf, ticketPriceOf } from '../../game/clubInfo';
@@ -111,7 +121,7 @@ export const developmentView: View = {
   },
 };
 
-/** Budget, wages, income per fixture and the list of deals so far. */
+/** The money hub: balance, income per fixture and the three ledger screens. */
 export const financesView: View = {
   title: 'Finances',
   render(box, c) {
@@ -121,18 +131,7 @@ export const financesView: View = {
     const staff = staffOf(s, me.id);
     const bill = wageBill(me, staff);
     const perMatch = fixtureNet(me, staff, 0, 0);
-    const names = new Map(s.sides.flatMap((x) => squadOf(x)).map((q) => [q.uid, q.name]));
-    const label = (d: { kind: string; uid: string; from: string; to: string }) => {
-      if (d.kind === 'staff') return 'Upgrade: ' + (STAFF_LABELS[d.uid as StaffRole] ?? d.uid);
-      if (d.kind === 'hire') return 'Hired ' + (d.uid.split('|')[2] ?? 'staff');
-      if (d.kind === 'advert') return 'Advert: ' + (STAFF_LABELS[d.uid as StaffRole] ?? d.uid);
-      if (d.kind === 'sack') return 'Severance: ' + (STAFF_LABELS[d.uid as StaffRole] ?? d.uid);
-      if (d.kind === 'scout') return 'Scouting: ' + (names.get(d.uid) ?? 'a player');
-      return { transfer: 'Transfer', loan: 'Loan', renewal: 'Renewal', free: 'Free signing' }[d.kind] + ': ' + (names.get(d.uid) ?? d.uid);
-    };
-    const mine = marketOf(s)
-      .deals.filter((d) => d.to === me.id || d.from === me.id)
-      .reverse();
+    const totals = ledgerTotals(ledgerOf(s));
     p.mount(
       box,
       `<div class="stats-row">
@@ -141,13 +140,75 @@ export const financesView: View = {
         <div class="stat"><span>Gate and sponsors per fixture</span><b>${money(perMatch)}</b></div>
         <div class="stat"><span>Win bonus</span><b>${money(fixtureNet(me, staff, 1, 0) - perMatch)}</b></div>
       </div>
-      <h3>Deals</h3>
+      <p class="dim">Gate and sponsors are paid net of wages: the wage bill is already covered in each fixture's income.</p>
+      <div class="tiles three">
+        ${p.tile('Income', money(totals.income) + ' this season', () => c.open(incomeView))}
+        ${p.tile('Expenditure', money(totals.spent) + ' this season', () => c.open(expenditureView))}
+        ${p.tile('Ledger', 'Every movement of money', () => c.open(ledgerView))}
+      </div>`,
+    );
+  },
+};
+
+const matchLabel = (round: number, clubs: number): string => (round ? 'Matchday ' + matchdayAt(round - 1, clubs) : 'Pre-season');
+
+/** Income or expenditure: totals per category, with the items behind each. */
+const groupsView = (income: boolean): View => ({
+  title: income ? 'Income' : 'Expenditure',
+  render(box, c) {
+    const p = new Page();
+    const entries = ledgerOf(c.s);
+    const groups = ledgerGroups(entries, income);
+    const total = groups.reduce((a, g) => a + g.total, 0);
+    p.mount(
+      box,
+      `<div class="stats-row"><div class="stat"><span>Total ${income ? 'income' : 'expenditure'}</span><b>${money(total)}</b></div><div class="stat"><span>Categories</span><b>${groups.length}</b></div></div>
       ${
-        mine.length
-          ? `<ul class="rows">${mine.map((d) => `<li><span>${esc(label(d))}</span><span class="dim">${d.round ? 'Matchday ' + matchdayAt(d.round - 1, s.sides.length) : 'Pre-season'}</span><b class="${d.to === me.id ? 'neg' : 'pos'}">${d.to === me.id ? '-' : '+'}${money(d.fee)}</b></li>`).join('')}</ul>`
-          : c.preview
-            ? '<p class="dim">No deals yet.</p>'
-            : '<p class="dim">No deals yet. Buy or sell through Transfers and upgrade through Staff.</p>'
+        groups.length
+          ? groups
+              .map(
+                (g) =>
+                  `<h3>${esc(g.category)} <span class="${income ? 'pos' : 'neg'}">${money(g.total)}</span></h3><ul class="rows">${g.items
+                    .slice(-30)
+                    .reverse()
+                    .map(
+                      (e) =>
+                        `<li><span>${esc(e.label)}</span><span class="dim">${esc(matchLabel(e.round, c.s.sides.length))}</span><b class="${income ? 'pos' : 'neg'}">${money(Math.abs(e.amount))}</b></li>`,
+                    )
+                    .join('')}</ul>`,
+              )
+              .join('')
+          : `<p class="dim">${income ? 'No income yet. Play a fixture to earn gate money and sponsors.' : 'Nothing spent yet.'}</p>`
+      }`,
+    );
+  },
+});
+export const incomeView = groupsView(true);
+export const expenditureView = groupsView(false);
+
+/** Every movement of money, newest first, with the running budget. */
+export const ledgerView: View = {
+  title: 'Ledger',
+  render(box, c) {
+    const p = new Page();
+    const s = c.s;
+    const entries = ledgerOf(s);
+    let run = openingBalance(s);
+    const rows = entries.map((e) => ({ e, after: (run += e.amount) }));
+    p.mount(
+      box,
+      `<p class="dim">Season opened with ${money(openingBalance(s))}. Budget now ${money(balance(s, s.sides[0].id))}.</p>
+      ${
+        rows.length
+          ? `<ul class="rows">${rows
+              .slice(-80)
+              .reverse()
+              .map(
+                ({ e, after }) =>
+                  `<li><span>${esc(e.label)}</span><span class="dim">${esc(e.category)} · ${esc(matchLabel(e.round, s.sides.length))}</span><b class="${e.amount < 0 ? 'neg' : 'pos'}">${e.amount < 0 ? '-' : '+'}${money(Math.abs(e.amount))}</b><span class="dim">${money(after)}</span></li>`,
+              )
+              .join('')}</ul>`
+          : '<p class="dim">No money has moved yet.</p>'
       }`,
     );
   },
@@ -210,7 +271,7 @@ const academyTeamView = (band: number): View => ({
   },
 });
 
-/** The stadium: level, build progress and the upgrade. */
+/** Stadium: the four stands, the extension in each, and ticket income per match and per season. */
 export const stadiumView: View = {
   title: 'Stadium',
   render(box, c) {
@@ -219,19 +280,35 @@ export const stadiumView: View = {
     const me = s.sides[0];
     const level = staffOf(s, me.id).stadium;
     const building = stadiumWork(s, me.id);
-    const done = BUILD_MATCHDAYS - building;
-    p.mount(
-      box,
-      `<h3>${esc(stadiumNameOf(me))}</h3><div class="stadium-art" aria-hidden="true"><svg viewBox="0 0 320 120"><ellipse cx="160" cy="70" rx="140" ry="42" fill="#14532d" stroke="#86efac" stroke-width="3"/><rect x="90" y="52" width="140" height="36" fill="none" stroke="#bbf7d0" stroke-width="2"/><circle cx="160" cy="70" r="9" fill="none" stroke="#bbf7d0" stroke-width="2"/>${Array.from({ length: level }, (_, i) => `<path d="M${20 + i * 6} ${70 - 30 - i * 5} Q160 ${4 - i * 2} ${300 - i * 6} ${70 - 30 - i * 5}" fill="none" stroke="#94a3b8" stroke-width="2"/>`).join('')}</svg></div>
-      <div class="stats-row"><div class="stat"><span>Stadium level</span><b>${pips(level, MAX_STAFF_LEVEL)}</b></div><div class="stat"><span>Extra income</span><b>${money((level - 1) * 80)} per fixture</b></div><div class="stat"><span>Standard ticket</span><b>${ticketPriceOf(me)}</b></div></div>
-      ${building ? `<h3>Extension under way</h3>${bar((done / BUILD_MATCHDAYS) * 100, 'build')}<p class="dim">${building} matchday${building === 1 ? '' : 's'} left. It earns nothing until it opens.</p>` : ''}
-      <p>${
-        building
+    const stands = standsOf(s, me.id);
+    const planned = standsOf(s, me.id, true);
+    const perMatch = (level - 1) * EXTENSION_INCOME;
+    const fixtures = scheduleOf(s).filter((pair) => pair.includes(0)).length;
+    const next = level < MAX_STAFF_LEVEL ? upgradeCost(level + 1) : 0;
+    const standCard = (k: StandSection) => {
+      const built = stands[k];
+      const queued = planned[k] - built;
+      const full = planned[k] >= MAX_STAND_LEVEL;
+      const action = c.preview
+        ? ''
+        : building
           ? p.btn('Building…', () => {}, '', true)
           : level >= MAX_STAFF_LEVEL
             ? p.btn('Fully built', () => {}, '', true)
-            : p.btn('Build extension for ' + money(upgradeCost(level + 1)), () => void c.deal((old) => upgradeStaff(old, me.id, 'stadium')), 'primary')
-      }</p>`,
+            : p.btn(full ? 'Stand complete' : 'Extend ' + money(next), () => void c.deal((old) => upgradeStaff(old, me.id, 'stadium', k)), 'primary', full);
+      return `<div class="card dept"><h4>${esc(STAND_NAMES[k])}</h4>${pips(built, MAX_STAND_LEVEL)}<p><b>${(STAND_SEATS + EXTENSION_SEATS * built).toLocaleString('en')}</b> <span class="dim">seats${queued ? ' · +' + EXTENSION_SEATS.toLocaleString('en') + ' when finished' : ''}</span></p>${action}</div>`;
+    };
+    p.mount(
+      box,
+      `<h3>${esc(stadiumNameOf(me))}</h3>
+      <div class="stats-row">
+        <div class="stat"><span>Capacity</span><b>${seatsOf(stands).toLocaleString('en')}</b></div>
+        <div class="stat"><span>Extra ticket income per match</span><b>${money(perMatch)}</b></div>
+        <div class="stat"><span>Extra ticket income per season</span><b>${money(perMatch * fixtures)}</b></div>
+        <div class="stat"><span>Standard ticket</span><b>${ticketPriceOf(me)}</b></div>
+      </div>
+      ${building ? `<h3>Extension under way</h3>${bar(((BUILD_MATCHDAYS - building) / BUILD_MATCHDAYS) * 100, 'build')}<p class="dim">${building} matchday${building === 1 ? '' : 's'} left. It earns nothing until it opens.</p>` : `<p class="dim">${level >= MAX_STAFF_LEVEL ? 'Every extension is built.' : 'Choose a stand to extend. Each extension adds ' + EXTENSION_SEATS.toLocaleString('en') + ' seats and ' + money(EXTENSION_INCOME) + ' ticket income per match.'}</p>`}
+      <div class="cards">${STAND_SECTIONS.map(standCard).join('')}</div>`,
     );
   },
 };

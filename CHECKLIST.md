@@ -149,9 +149,9 @@
 - [x] Complete | Fire a staff member from the role screen (severance paid, interim head at level 1; tests/staffing.test.ts).
 
 ### 8.8 Finances and stadium
-- [ ] Ledger of every money movement.
-- [ ] Income screen and Expenditure screen with totals, categories and items.
-- [ ] Stadium builder: choose a section, then an expansion; ticket income per match and per season shown.
+- [x] Complete | Ledger of every money movement (src/game/ledger.ts; tests/ledger.test.ts; browser: ledger with running budget).
+- [x] Complete | Income screen and Expenditure screen with totals, categories and items (browser: Expenditure screen).
+- [x] Complete | Stadium builder: choose a section, then an expansion; ticket income per match and per season shown (tests/ledger.test.ts; browser: main stand extension started).
 
 ### 8.9 Polish
 - [ ] Tests for every engine change, soak and save-size tests, phone-landscape check, accessibility pass, docs and changelog.
