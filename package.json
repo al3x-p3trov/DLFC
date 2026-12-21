@@ -32,6 +32,7 @@
     "ci": "npm run check:format && npm run lint && npm run typecheck && npm test && vite build && npm run check:licenses && npm run check:repo && npm run check:docs && npm run check:github && node scripts/generate-sbom.mjs --check",
     "test:browser": "node scripts/browser-smoke.mjs",
     "test:ui-audit": "node scripts/ui-audit.mjs",
+    "store:shots": "node scripts/store-shots.mjs",
     "test:all": "npm test && npm run test:browser",
     "browsers:install": "node scripts/install-browser.mjs",
     "metrics": "node scripts/run-with-env.mjs METRICS=1 vitest run tests/tools/metrics-report.test.ts",

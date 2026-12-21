@@ -113,10 +113,11 @@ export interface PitchDisc {
 export function tacticsSvg(discs: PitchDisc[], slots: { fx: number; fz: number }[], selected: number | null, attrs: (slot: number) => string): string {
   const W = 340,
     H = 440;
+  const reach = Math.max(0.5, ...slots.map((q) => q.fx + 1)) + 0.1;
   const dots = discs
     .map((d, i) => {
       const x = W / 2 + slots[i].fz * (W / 2 - 34);
-      const y = H - 34 - ((slots[i].fx + 1) / 1.9) * (H - 84);
+      const y = H - 34 - ((slots[i].fx + 1) / reach) * (H - 84);
       const last = d.name.split(' ').slice(-1)[0].slice(0, 10);
       const sel = selected === i;
       return `<g class="disc${sel ? ' sel' : ''}${d.off ? ' off' : ''}" ${attrs(i)} aria-label="${esc(d.name)}, ${esc(d.role)}${d.off ? ', out of position' : ''}">

@@ -70,7 +70,7 @@
 - [x] Complete | Career UI phase 3: Market screens: Transfers, Sell, Contracts and Free agents as cards with filters.
 - [x] Complete | Career UI phase 4: line-up screen on a pitch before every match, an animated result (clock runs, goals appear at their minute), and the result screen after a played fixture (checked by playing a full fixture in Chrome).
 - [x] Complete | Career UI phase 5 (part): season-end summary (record, top scorers, final table) and a highlighted champion. Brackets and promotion/relegation bands wait for the cup and pyramid features to join the season.
-- [x] Complete | Career UI phase 7: polish. Empty and error states are in every screen, focus styles and reduced-motion are in place, and the new screens show no horizontal overflow at 844 by 390. Store screenshots are still open.
+- [x] Complete | Career UI phase 7: polish. Empty and error states are in every screen, focus styles and reduced-motion are in place, and the new screens show no horizontal overflow at 844 by 390. Store screenshots: `npm run store:shots` saves eight screens to docs/store/.
 - [x] Complete | Career UI phase 8: leaguePanel.ts is deleted; the Launch type moved to roster.ts (nothing else used it).
 
 ## 9. Playtest fixes (round 1)
