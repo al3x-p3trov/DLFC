@@ -3820,12 +3820,14 @@ tr.champ {
   color: var(--highlight);
 }
 .grade {
-  width: 56px;
+  min-width: 56px;
+  padding: 0 8px;
+  flex: none;
   height: 56px;
   border-radius: 14px;
   display: grid;
   place-items: center;
-  font-size: 30px;
+  font-size: 22px;
   font-weight: 900;
   color: #05091a;
   background: #94a3b8;
@@ -3844,4 +3846,65 @@ tr.champ {
 }
 .grade.gE {
   background: #f87171;
+}
+
+.pcard[role='button'] {
+  cursor: pointer;
+}
+.pcard[role='button']:focus-visible {
+  outline: 2px solid var(--highlight);
+}
+.six {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.six div {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 6px 8px;
+  display: grid;
+  gap: 2px;
+}
+.six span {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.six b {
+  font-size: 20px;
+}
+.attr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.attrs h4 {
+  margin: 0 0 4px;
+}
+.attr {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.attr b.x1 {
+  color: #f87171;
+}
+.attr b.x2 {
+  color: #cbd5e1;
+}
+.attr b.x3 {
+  color: #a3e635;
+}
+.attr b.x4 {
+  color: #4ade80;
+}
+.tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 11px;
 }

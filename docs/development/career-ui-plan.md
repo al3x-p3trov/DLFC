@@ -71,7 +71,7 @@ Status: **built** = game logic and tests exist (a text UI exists); **screen** = 
 | Scouting desk: shortlist, assignments, written reports | Market → Scouting | built, screen |
 | Shortlists, rumours, deadline day, bidding wars | Market | planned |
 | Negotiation stages, fees in instalments, add-ons, clauses, swaps | Market | planned |
-| Player attributes, FIFA overall, form and morale, six-number card | Squad, player screen | planned (roster has the data) |
+| Player attributes, FIFA overall, form and morale, six-number card | Squad, player screen | built, screen (tap any player card) |
 | Roles and instructions, saved line-ups, squad ranks, captain | Team management | planned |
 | Training schedule, individual focus, position retraining | Club → Training | planned |
 | Finances: income sources, investments, loans, forecasts, fair play | Club → Finances | planned (basic balance only) |

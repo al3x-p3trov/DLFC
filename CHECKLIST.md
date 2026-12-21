@@ -79,7 +79,7 @@
 - [x] Complete | Scouting desk: shortlist, one assignment at a time (length set by the scout's level), written reports (grade, fit against your weakest starter, price, value, confidence) and exact ratings once watched (tests/staffing.test.ts). Knowledge by country and recruitment meetings wait for the wider player pool.
 - [ ] Shortlists, rumours, deadline day and rival bids.
 - [ ] Negotiation stages, instalments, add-ons, sell-on and release clauses, swaps.
-- [ ] Player screen with attributes, FIFA-style overall, six-number card, form and morale.
+- [x] Complete | Player screen (tap any player card): six-number card and overall, 47 attributes by group, best positions, form, morale, today's rating, fitness, value, wage, contract. Other clubs' players show ranges until scouted (tests/profile.test.ts). Training and individual focus are separate items.
 - [ ] Roles and instructions, saved line-ups, squad ranks and captain.
 - [ ] Training schedule, individual focus and position retraining (90/75/50% rule).
 - [ ] Finances in depth: income sources, investments, bank loans, forecasts, fair play.

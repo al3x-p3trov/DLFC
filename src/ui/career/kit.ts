@@ -93,12 +93,26 @@ export class Page {
     return `<label class="pick"><span>${esc(label)}</span><select data-s="${k}">${options.map(([v, t]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
   }
 
+  /** Attributes that make a non-button element (a card) behave like a button that runs `fn`. */
+  open(fn: () => void): string {
+    const k = 'a' + this.n++;
+    this.acts.set(k, fn);
+    return `data-k="${k}" tabindex="0" role="button"`;
+  }
+
   /** Put the HTML in `box` and listen for its buttons and selects. */
   mount(box: HTMLElement, html: string): void {
     box.innerHTML = html;
     box.onclick = (e) => {
       const t = (e.target as Element).closest<HTMLButtonElement>('[data-k]');
       if (t && !t.disabled) this.acts.get(t.dataset.k!)?.();
+    };
+    box.onkeydown = (e) => {
+      const t = e.target as HTMLElement;
+      if ((e.key === 'Enter' || e.key === ' ') && t.dataset.k && t.tagName !== 'BUTTON') {
+        e.preventDefault();
+        this.acts.get(t.dataset.k)?.();
+      }
     };
     box.onchange = (e) => {
       const t = e.target as HTMLSelectElement;

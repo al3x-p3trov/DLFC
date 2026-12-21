@@ -30,6 +30,7 @@ import { yearsLeft } from '../../game/contracts';
 import type { Starter } from '../../sim/clubs';
 import { bar, esc, money, Page, pips, roleGroup } from './kit';
 import type { Ctx, View } from './shell';
+import { playerView } from './player';
 
 /** Everyone at the other clubs with the club name. */
 const others = (c: Ctx): { p: Starter; club: string }[] => c.s.sides.slice(1).flatMap((x) => squadOf(x).map((p) => ({ p, club: x.name })));
@@ -44,7 +45,7 @@ const ratingText = (c: Ctx, p: Starter): string => {
 function card(c: Ctx, page: Page, p: Starter, club: string, listed: boolean): string {
   const done = reportDone(c.s, p.uid);
   const rep = fullReport(c.s, p);
-  return `<div class="pcard ${roleGroup(p.role)}"><span class="role">${esc(p.role)} · grade ${rep.grade}</span><b>${esc(p.name)}</b><span class="ovr">${ratingText(c, p)}</span><small>${esc(club)} · ${esc(rep.verdict)}${done ? ' · scouted' : ''}</small><div class="row">${page.btn('Report', () => c.open(reportView(p.uid)), 'primary')}${page.btn(listed ? 'Unlist' : 'Shortlist', () => void c.edit((old) => toggleShortlist(old, p.uid)))}</div></div>`;
+  return `<div ${page.open(() => c.open(playerView(p.uid)))} class="pcard ${roleGroup(p.role)}"><span class="role">${esc(p.role)} · grade ${rep.grade}</span><b>${esc(p.name)}</b><span class="ovr">${ratingText(c, p)}</span><small>${esc(club)} · ${esc(rep.verdict)}${done ? ' · scouted' : ''}</small><div class="row">${page.btn('Report', () => c.open(reportView(p.uid)), 'primary')}${page.btn(listed ? 'Unlist' : 'Shortlist', () => void c.edit((old) => toggleShortlist(old, p.uid)))}</div></div>`;
 }
 
 /** The scouting desk. */

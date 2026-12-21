@@ -42,6 +42,7 @@ import { conditionOf, isAvailable, MENTALITIES, missingCover } from '../../game/
 import { bar, esc, money, pips, ring, roleGroup, Page } from './kit';
 import { candidates, headsOf, hire, JOB_TITLES, PEOPLE_ROLES, type PeopleRole } from '../../game/staffing';
 import type { View } from './shell';
+import { playerView } from './player';
 
 void loanFee;
 
@@ -264,15 +265,19 @@ export const squadView: View = {
     const s = c.s;
     const me = s.sides[0];
     const book = conditionAt(s);
+    const page = new Page();
     const card = (q: (typeof me.starters)[number], starter: boolean) => {
       const cond = conditionOf(book, q.uid);
       const ok = isAvailable(cond);
       const status =
         cond.injured > 0 ? `<span class="tag bad">Injured ${cond.injured}</span>` : cond.banned > 0 ? `<span class="tag bad">Banned ${cond.banned}</span>` : '';
-      return `<div class="pcard ${roleGroup(q.role)}${ok ? '' : ' out'}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span>${ring(cond.fitness, 'Fitness')}<small>${yearsLeft(q)} yr · wage ${money(wageOf(q))}${starter ? '' : ' · bench'}</small>${status}</div>`;
+      return `<div ${page.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}${ok ? '' : ' out'}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span>${ring(cond.fitness, 'Fitness')}<small>${yearsLeft(q)} yr · wage ${money(wageOf(q))}${starter ? '' : ' · bench'}</small>${status}</div>`;
     };
     const warn = missingCover(me, book);
-    box.innerHTML = `${warn.length ? `<p class="warn">No cover for ${esc(warn.join(', '))}.</p>` : ''}<h3>Starting line-up</h3><div class="cards">${me.starters.map((q) => card(q, true)).join('')}</div><h3>Bench</h3><div class="cards">${me.bench.map((q) => card(q, false)).join('') || '<p class="dim">No bench players.</p>'}</div>`;
+    page.mount(
+      box,
+      `${warn.length ? `<p class="warn">No cover for ${esc(warn.join(', '))}.</p>` : ''}<h3>Starting line-up</h3><div class="cards">${me.starters.map((q) => card(q, true)).join('')}</div><h3>Bench</h3><div class="cards">${me.bench.map((q) => card(q, false)).join('') || '<p class="dim">No bench players.</p>'}</div>`,
+    );
   },
 };
 

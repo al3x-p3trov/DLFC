@@ -19,6 +19,7 @@ import { freeAgents, MAX_YEARS, renew, renewalCost, signFree, signingBonus, year
 import { esc, money, Page, roleGroup } from './kit';
 import type { Ctx, View } from './shell';
 import { scoutingView } from './scout';
+import { playerView } from './player';
 
 /** Position filter chosen on the Transfers screen. */
 let filter = 'all';
@@ -63,7 +64,7 @@ export const transfersView: View = {
       .map(({ q, from }) => {
         const r = scoutedRating(s, q);
         const rating = r.exact ? String(r.estimate) : r.low + '–' + r.high;
-        return `<div class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${rating}</span><small>${esc(from)} · value ${money(valueOf(q))} · wage ${money(wageOf(q))}</small>
+        return `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${rating}</span><small>${esc(from)} · value ${money(valueOf(q))} · wage ${money(wageOf(q))}</small>
         <div class="row">${p.btn('Buy ' + money(askingPrice(s, q)), () => void c.deal((old) => bid(old, me.id, q.uid, askingPrice(old, q))), 'primary')}${p.btn('Loan ' + money(loanFee(q)), () => void c.deal((old) => bid(old, me.id, q.uid, 0, 'loan')))}</div></div>`;
       })
       .join('');
@@ -103,7 +104,7 @@ export const sellView: View = {
         .slice(0, 12)
         .map(
           (q) =>
-            `<div class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span><small>${yearsLeft(q)} yr · asking ${money(askingPrice(s, q))}</small>${p.btn('Sell', () => void c.deal((old) => sell(old, me.id, q.uid, buyer.id)))}</div>`,
+            `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span><small>${yearsLeft(q)} yr · asking ${money(askingPrice(s, q))}</small>${p.btn('Sell', () => void c.deal((old) => sell(old, me.id, q.uid, buyer.id)))}</div>`,
         )
         .join('')}</div>`,
     );
@@ -125,7 +126,7 @@ export const contractsView: View = {
         rows
           .map(
             (q) =>
-              `<div class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span><small>${yearsLeft(q)} ${yearsLeft(q) === 1 ? 'season' : 'seasons'} left · wage ${money(wageOf(q))}</small>${p.btn('Renew ' + money(renewalCost(q)), () => void c.deal((old) => renew(old, q.uid)), 'primary')}</div>`,
+              `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span><small>${yearsLeft(q)} ${yearsLeft(q) === 1 ? 'season' : 'seasons'} left · wage ${money(wageOf(q))}</small>${p.btn('Renew ' + money(renewalCost(q)), () => void c.deal((old) => renew(old, q.uid)), 'primary')}</div>`,
           )
           .join('') || '<p class="dim">Every contract is long. Check again as seasons pass.</p>'
       }</div>`,
@@ -145,7 +146,7 @@ export const freeAgentsView: View = {
         pool
           .map(
             (q) =>
-              `<div class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span><small>wage ${money(wageOf(q))}</small>${p.btn('Sign ' + money(signingBonus(q)), () => void c.deal((old) => signFree(old, q.uid)), 'primary')}</div>`,
+              `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span><small>wage ${money(wageOf(q))}</small>${p.btn('Sign ' + money(signingBonus(q)), () => void c.deal((old) => signFree(old, q.uid)), 'primary')}</div>`,
           )
           .join('') || '<p class="dim">No free agents right now. Players appear when contracts expire.</p>'
       }</div>`,
