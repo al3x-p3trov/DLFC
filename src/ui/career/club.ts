@@ -29,6 +29,9 @@ import {
 import { FORMATIONS } from '../../sim/config';
 import {
   balance,
+  BANK_INTEREST,
+  debtOf,
+  type BidResult,
   fixtureNet,
   loanFee,
   MAX_SQUAD_SIZE,
@@ -68,6 +71,7 @@ import { promoteFirst, promoteTeam, teamsOf } from '../../game/academyActions';
 import { yearsLeft } from '../../game/contracts';
 import { conditionOf, MENTALITIES, missingCover } from '../../game/condition';
 import { releasePlayer } from '../../game/contracts';
+import { borrow, creditLeft, fairPlay, forecast, repay } from '../../game/finance';
 import {
   deleteLineup,
   lineupsOf,
@@ -173,7 +177,43 @@ export const financesView: View = {
         ${p.tile('Income', money(totals.income) + ' this season', () => c.open(incomeView))}
         ${p.tile('Expenditure', money(totals.spent) + ' this season', () => c.open(expenditureView))}
         ${p.tile('Ledger', 'Every movement of money', () => c.open(ledgerView))}
+        ${p.tile('Bank and forecast', debtOf(s) ? 'You owe ' + money(debtOf(s)) : 'Loans, forecast, fair play', () => c.open(bankView))}
       </div>`,
+    );
+  },
+};
+
+/** Bank loan, end-of-season forecast and fair play. */
+export const bankView: View = {
+  title: 'Bank and forecast',
+  render(box, c) {
+    const p = new Page();
+    const s = c.s;
+    const debt = debtOf(s);
+    const f = forecast(s);
+    const fp = fairPlay(s);
+    const act = (r: BidResult) => (r.ok ? void c.edit(() => r.season) : c.note(r.reason));
+    const steps = [5000, 10000, 25000].filter((n) => n <= creditLeft(s));
+    p.mount(
+      box,
+      `<div class="stats-row">
+        <div class="stat"><span>Budget now</span><b>${money(f.now)}</b></div>
+        <div class="stat"><span>Forecast at season end</span><b>${money(f.end)}</b></div>
+        <div class="stat"><span>You owe the bank</span><b>${money(debt)}</b></div>
+        <div class="stat"><span>Bank will lend</span><b>${money(creditLeft(s))}</b></div>
+      </div>
+      <p class="dim">The forecast assumes a draw in each of your ${f.left} remaining fixtures. The bank adds ${Math.round(BANK_INTEREST * 100)}% interest to what you owe every summer.</p>
+      <h3>Borrow</h3><p>${steps.map((n) => p.btn('Borrow ' + money(n), () => act(borrow(s, n)))).join('') || '<span class="dim">The bank will not lend you more.</span>'}</p>
+      <h3>Repay</h3><p>${
+        debt
+          ? [5000, 10000, debt]
+              .filter((n, i, a) => n <= debt && a.indexOf(n) === i)
+              .map((n) => p.btn('Repay ' + money(n), () => act(repay(s, n))))
+              .join('')
+          : '<span class="dim">You owe nothing.</span>'
+      }</p>
+      <h3>Fair play</h3>
+      <p class="${fp.verdict === 'fine' ? '' : 'warn'}">Your wage bill is ${fp.ratio.toFixed(1)} times the league average: ${fp.verdict === 'fine' ? 'within the limit.' : fp.verdict === 'high' ? 'high. The board is watching.' : 'excessive. Expect trouble from the board.'}</p>`,
     );
   },
 };

@@ -22,7 +22,7 @@ import { squadOf } from './market';
 /** Win and draw bonuses paid per fixture, in k (see `fixtureNet`). */
 const bonusOf = (goalsFor: number, goalsAgainst: number): number => (goalsFor > goalsAgainst ? 150 : goalsFor === goalsAgainst ? 60 : 0);
 
-export const INCOME_CATEGORIES = ['Gate and sponsors', 'Result bonuses', 'Player sales', 'Loan fees received'] as const;
+export const INCOME_CATEGORIES = ['Gate and sponsors', 'Result bonuses', 'Player sales', 'Loan fees received', 'Bank loans'] as const;
 export const EXPENSE_CATEGORIES = [
   'Player signings',
   'Loan fees',
@@ -32,6 +32,7 @@ export const EXPENSE_CATEGORIES = [
   'Stadium building',
   'Staff hiring',
   'Scouting',
+  'Bank repayments',
 ] as const;
 export type LedgerCategory = (typeof INCOME_CATEGORIES)[number] | (typeof EXPENSE_CATEGORIES)[number];
 
@@ -86,6 +87,10 @@ const dealEntry = (s: Season, d: Deal, names: Map<string, string>): LedgerEntry 
       return spend('Staff hiring', 'Severance: ' + role);
     case 'scout':
       return spend('Scouting', 'Scouting: ' + who);
+    case 'borrow':
+      return { round: d.round, category: 'Bank loans', label: 'Bank loan', amount: d.fee };
+    case 'repay':
+      return spend('Bank repayments', 'Repaid the bank');
   }
 };
 

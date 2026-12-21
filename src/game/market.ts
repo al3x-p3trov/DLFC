@@ -62,7 +62,7 @@ export type Staff = Record<StaffRole, number>;
 
 /** One signed deal. `staff` deals use `uid` for the role name and `to` for the club; `from` is the same club. */
 export interface Deal {
-  kind: 'transfer' | 'loan' | 'staff' | 'renewal' | 'free' | 'hire' | 'scout' | 'advert' | 'sack';
+  kind: 'transfer' | 'loan' | 'staff' | 'renewal' | 'free' | 'hire' | 'scout' | 'advert' | 'sack' | 'borrow' | 'repay';
   uid: string;
   from: string;
   to: string;
@@ -88,7 +88,9 @@ export const EXTENSION_SEATS = 3000;
 export const EXTENSION_INCOME = 80;
 
 /** Deal kinds where the club only spends money and nobody else is paid. */
-const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack'];
+const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack', 'repay'];
+/** Deal kinds that are not transfers: money with the bank only. */
+const BANKING: Deal['kind'][] = ['borrow', 'repay'];
 
 /** Starting position of a season's money and staff, by club id. */
 /** A department head hired by name: ability 1 to 20 sets the department level. */
@@ -117,6 +119,8 @@ export interface Market {
   heads?: Partial<Record<StaffRole, Head>>;
   /** Extensions built in each stand of the managed club's stadium, kept across summers. */
   stands?: Partial<Record<StandSection, number>>;
+  /** What the managed club owed the bank when this season began, in k (see `finance.ts`). */
+  debt?: number;
   /** Players the manager is watching, as uids (see `scouting.ts`). */
   shortlist?: string[];
   /** Legacy scouting setting; new saves store it on Season. */
@@ -284,7 +288,9 @@ export function balance(s: Season, clubId: string): number {
     total += r.money?.[at] ?? fixtureNet(s.sides[idx], staffOf(s, clubId), r.score[at], r.score[1 - at]);
   }
   for (const d of m.deals) {
-    if (SPENDING.includes(d.kind)) {
+    if (d.kind === 'borrow') {
+      if (d.to === clubId) total += d.fee;
+    } else if (SPENDING.includes(d.kind)) {
       if (d.to === clubId) total -= d.fee;
     } else {
       if (d.to === clubId) total -= d.fee;
@@ -294,9 +300,27 @@ export function balance(s: Season, clubId: string): number {
   return total;
 }
 
+/** Interest added to the bank debt every summer. */
+export const BANK_INTEREST = 0.08;
+
+/** What the managed club owes the bank, in k (see `finance.ts`). */
+export function debtOf(s: Season): number {
+  const m = marketOf(s);
+  const club = s.sides[0].id;
+  let debt = m.debt ?? 0;
+  for (const d of m.deals) {
+    if (d.kind === 'borrow' && d.to === club) debt += d.fee;
+    if (d.kind === 'repay' && d.to === club) debt -= d.fee;
+  }
+  return Math.max(0, Math.round(debt));
+}
+
+/** Debt carried into next season, with interest added. */
+export const debtAfterSummer = (s: Season): number => Math.round(debtOf(s) * (1 + BANK_INTEREST));
+
 /** Deals a club has completed this season, staff upgrades excluded. */
 export const dealsDone = (s: Season, clubId: string): number =>
-  marketOf(s).deals.filter((d) => !SPENDING.includes(d.kind) && (d.to === clubId || d.from === clubId)).length;
+  marketOf(s).deals.filter((d) => !SPENDING.includes(d.kind) && !BANKING.includes(d.kind) && (d.to === clubId || d.from === clubId)).length;
 
 /**
  * Asking price in k for a transfer: value plus a repeatable 5% to 30% premium per player. Clubs
@@ -578,6 +602,7 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
       ...(STAND_SECTIONS.some((k) => stands[k]) ? { stands } : {}),
       ...(m.shortlist?.length ? { shortlist: m.shortlist } : {}),
       ...(m.training ? { training: m.training } : {}),
+      ...(debtAfterSummer(s) > 0 ? { debt: debtAfterSummer(s) } : {}),
     },
   };
 }
@@ -654,7 +679,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
   if (Array.isArray(m.pool)) for (const p of m.pool) if (typeof p?.uid === 'string') known.add(p.uid);
   for (const d of m.deals) {
     const ok =
-      ['transfer', 'loan', 'staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack'].includes(d?.kind) &&
+      ['transfer', 'loan', 'staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack', 'borrow', 'repay'].includes(d?.kind) &&
       (clubIds.has(d.from) || ((d.kind === 'transfer' || d.kind === 'loan') && typeof d.from === 'string' && d.from.length > 0 && d.from.length < 400)) &&
       clubIds.has(d.to) &&
       Number.isFinite(d.fee) &&
@@ -667,9 +692,11 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
         ? (STAFF_ROLES as readonly string[]).includes(d.uid) && d.from === d.to
         : d.kind === 'hire'
           ? parseHire(d.uid) !== undefined && d.from === d.to
-          : d.kind === 'scout'
-            ? typeof d.uid === 'string' && d.uid.length > 0 && d.uid.length < 64 && d.from === d.to
-            : known.has(d.uid) && (d.kind === 'transfer' || d.kind === 'loan' || d.from === d.to));
+          : d.kind === 'borrow' || d.kind === 'repay'
+            ? d.uid === 'bank' && d.from === d.to
+            : d.kind === 'scout'
+              ? typeof d.uid === 'string' && d.uid.length > 0 && d.uid.length < 64 && d.from === d.to
+              : known.has(d.uid) && (d.kind === 'transfer' || d.kind === 'loan' || d.from === d.to));
     if (!ok) throw Error('Invalid deal');
   }
   if (m.heads !== undefined) {
@@ -692,6 +719,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       if (!(STAND_SECTIONS as readonly string[]).includes(k) || !Number.isInteger(v) || (v as number) < 0 || (v as number) > MAX_STAND_LEVEL)
         throw Error('Invalid market');
   }
+  if (m.debt !== undefined && !(Number.isFinite(m.debt) && m.debt >= 0 && m.debt <= 1e7)) throw Error('Invalid market');
   if (m.training !== undefined) validateTraining(m.training);
   if (m.scoutMode !== undefined && !['normal', 'fast', 'complete'].includes(m.scoutMode)) throw Error('Invalid market');
   if (m.shortlist !== undefined) {
