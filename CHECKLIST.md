@@ -62,3 +62,14 @@
 - [ ] Test mobile performance on an iPhone and release permissions.
 
 - [x] Complete | Published the built game to https://al3x-p3trov.github.io/DLFC/ from the `gh-pages` branch of `al3x-p3trov/DLFC` (the private player file is not in it; each player loads it on their own device).
+
+## 6. A visual career (docs/development/career-ui-plan.md)
+
+- [ ] Career UI phase 1: design kit (tokens, Badge, Tile, Card, CoinChip) and the Career hub as a full screen with a Next match card.
+- [ ] Career UI phase 2: Squad screen with PlayerCard, RingMeter and PitchBoard; swap players, formation, takers and approach.
+- [ ] Career UI phase 3: match flow with a line-up screen before, a result screen after, and an animated Simulate.
+- [ ] Career UI phase 4: Transfers as a card grid with filters, bid sheet, scouting range bars, contracts and free agents.
+- [ ] Career UI phase 5: Staff and facilities cards (with stadium build progress) and the youth ladder view.
+- [ ] Career UI phase 6: League table with form and bands, competition brackets and a season-end summary.
+- [ ] Career UI phase 7: polish (transitions, empty and error states, accessibility, phone performance) and screenshots.
+- [ ] Career UI phase 8: retire leaguePanel.ts once the new screens cover it, moving its tests.
