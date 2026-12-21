@@ -9,6 +9,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { intakeSize } from '../src/game/youth';
 import { develop, GROWTH_PER_SEASON, GROWTH_SEASONS, intake, INTAKE_SIZE, MAX_SQUAD, prospect } from '../src/game/academy';
 import { askingPrice, balance, bid, fixtureNet, squadOf, staffOf, upgradeStaff } from '../src/game/market';
 import { changeClub, jobOffers, resign } from '../src/game/jobs';
@@ -80,10 +81,10 @@ describe('rollover and facilities', () => {
       s = record(s, { index: i, seed: f.seed, mode: 'sim', score: [0, 0], goals: [] });
     }
     const after = rollover(s);
-    for (const side of after.sides) expect(squadOf(side).filter((p) => p.uid.startsWith('y2-')).length).toBe(INTAKE_SIZE);
-    const mine = squadOf(after.sides[0]).filter((p) => p.uid.startsWith('y2-')),
-      theirs = squadOf(after.sides[1]).filter((p) => p.uid.startsWith('y2-'));
-    expect(Math.min(...mine.map((p) => p.ovr!))).toBeGreaterThan(Math.max(...theirs.map((p) => p.ovr!)) - 8);
+    // Computer clubs get their prospects straight away; the managed club's come up the youth ladder instead.
+    for (const side of after.sides.slice(1)) expect(squadOf(side).filter((p) => p.uid.startsWith('y2-')).length).toBe(INTAKE_SIZE);
+    expect(squadOf(after.sides[0]).filter((p) => p.uid.startsWith('y2-'))).toHaveLength(0);
+    expect(after.youth!.filter((y) => y.band === 0)).toHaveLength(intakeSize(4));
     expect(staffOf(after, id).academy).toBe(4);
     expect(validateSave(JSON.parse(JSON.stringify(after))).sides).toEqual(after.sides);
   });
