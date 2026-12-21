@@ -14,8 +14,13 @@
  * Both load `data/players.json` on first use, with no file to choose.
  */
 
-import { pyramidPanel } from './pyramidPanel';
-import { leaguePanel, type Launch } from './leaguePanel';
+import type { Launch } from './leaguePanel';
+import { saved } from '../game/leagueSave';
+import type { Season } from '../game/league';
+import { openCareer } from './career/shell';
+import { hubView } from './career/hub';
+import { startCareer } from './career/start';
+import { badge, esc } from './career/kit';
 import type { MatchFormat } from '../sim/config';
 import { fixture, type Member as Player, type Roster } from '../sim/clubs';
 import { loadRoster } from '../game/rosterData';
@@ -203,45 +208,70 @@ export function showSquads(format: MatchFormat, start: Launch): void {
 }
 
 /** Career: continue the saved season, or choose a club and begin a new one. */
-export function showCareer(format: MatchFormat, start: Launch): void {
+export function showCareer(format: MatchFormat, start: Launch, resume = false): void {
   openDialog('Career', 'Run a club season by season: fixtures, transfers, staff, academy and contracts.', (roster, body, modal) => {
     const clubs = groupClubs(roster.players);
     let chosenFormat: MatchFormat = format;
-    const host = document.createElement('div');
-    const picker = document.createElement('div');
-    const mount = () => {
-      const league = leaguePanel(modal, chosenFormat, start);
-      let key = '';
-      const go = document.createElement('button');
-      go.className = 'btn primary';
-      go.textContent = 'Start a new career';
-      go.onclick = () => key && void league.begin(clubs.get(key)!, clubs);
-      const formats = document.createElement('div');
-      formats.className = 'seg';
-      for (const f of ['5v5', '11v11'] as MatchFormat[]) {
-        const b = document.createElement('button');
-        b.className = 'btn' + (f === chosenFormat ? ' on' : '');
-        b.textContent = f;
-        b.onclick = () => {
-          chosenFormat = f;
-          host.replaceChildren();
-          picker.replaceChildren();
-          mount();
-        };
-        formats.append(b);
-      }
-      host.replaceChildren(league.panel);
-      picker.replaceChildren(
-        Object.assign(document.createElement('h3'), { textContent: 'New career' }),
-        formats,
-        clubPicker(clubs, (k) => {
-          key = k;
-          go.textContent = 'Start a new career with ' + k.split(' / ').slice(2).join(' / ');
-        }),
-        go,
-      );
+    const enter = (season: Season) => {
+      modal.close();
+      openCareer(season, roster.players, start, hubView, () => {});
     };
-    mount();
-    body.append(host, picker, pyramidPanel(roster.players));
+    void saved().then((existing) => {
+      if (existing && resume) return enter(existing);
+      const host = document.createElement('div');
+      const picker = document.createElement('div');
+      body.append(host, picker);
+      if (existing) {
+        const card = document.createElement('div');
+        card.className = 'continue-card';
+        card.innerHTML = `${badge(existing.sides[0].name, 56)}<div><b>${esc(existing.sides[0].name)}</b><span>Season ${existing.year} · ${existing.log.length >= 12 ? 'complete' : 'fixture ' + (existing.log.length + 1) + ' of 12'}</span></div>`;
+        const go = document.createElement('button');
+        go.className = 'btn primary';
+        go.textContent = 'Continue career';
+        go.onclick = () => enter(existing);
+        card.append(go);
+        host.append(card);
+      }
+      const mount = () => {
+        let key = '';
+        const go = document.createElement('button');
+        go.className = 'btn primary';
+        go.textContent = 'Start a new career';
+        go.onclick = async () => {
+          if (!key) return;
+          try {
+            const season = startCareer(clubs.get(key)!, clubs, chosenFormat);
+            if (existing && !confirm('Replace the saved career? Use Backup in the Manager screen first to keep it.')) return;
+            await saved(() => season);
+            enter(season);
+          } catch (e) {
+            alert(String(e instanceof Error ? e.message : e));
+          }
+        };
+        const formats = document.createElement('div');
+        formats.className = 'seg';
+        for (const f of ['5v5', '11v11'] as MatchFormat[]) {
+          const b = document.createElement('button');
+          b.className = 'btn' + (f === chosenFormat ? ' on' : '');
+          b.textContent = f;
+          b.onclick = () => {
+            chosenFormat = f;
+            picker.replaceChildren();
+            mount();
+          };
+          formats.append(b);
+        }
+        picker.replaceChildren(
+          Object.assign(document.createElement('h3'), { textContent: 'New career' }),
+          formats,
+          clubPicker(clubs, (k) => {
+            key = k;
+            go.textContent = 'Start a new career with ' + k.split(' / ').slice(2).join(' / ');
+          }),
+          go,
+        );
+      };
+      mount();
+    });
   });
 }

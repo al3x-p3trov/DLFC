@@ -1493,7 +1493,7 @@ export class Game implements UIHost {
         if (m.options.seasonGame) void savePlayed(m).catch(() => this.ui.banner('Season result could not be saved', 'Check the fixture list', 'info', 5));
         const unlocked = this.recordFinishedMatch(m);
         const cup = this.finishCupMatch(m, unlocked);
-        this.ui.showFullTime(this.clubs, [m.score[0], m.score[1]], m.winner, m.stats, this.mode, goals, m.options.difficulty, unlocked, cup);
+        this.ui.showFullTime(this.clubs, [m.score[0], m.score[1]], m.winner, m.stats, this.mode, goals, m.options.difficulty, unlocked, cup, !!m.options.seasonGame);
       }
     }
     this.trackPerformance(this.rawFrameDt);

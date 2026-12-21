@@ -89,9 +89,9 @@ Status: **built** = game logic and tests exist (a text UI exists); **screen** = 
 
 ## Phases
 
-1. **Shell and flow.** Career entry (continue or new), loading screen, hub with the Next match card, Market, Club and Competitions panels, Manager, and a "Back to career" return after a match.
-2. **Club.** Finances, Academy, Stadium, Staff, Inbox and Team management (Squad, Tactics, Set pieces) as their own screens.
-3. **Market.** Transfers, Sell, Contracts and Free agents as card screens with filters.
+1. **Shell and flow (done).** Career entry (continue or new), loading screen, hub with the Next match card, Market, Club and Competitions panels, Manager, and a "Back to career" return after a match.
+2. **Club (done).** Finances, Academy, Stadium, Staff, Inbox and Team management (Squad, Tactics, Set pieces) as their own screens.
+3. **Market (done).** Transfers, Sell, Contracts and Free agents as card screens with filters.
 4. **Match flow.** Line-up screen before, result screen after, animated Simulate.
 5. **Competitions and season end.** Table with bands, brackets, international tournament, season summary.
 6. **Depth.** Work down the "planned" rows above, one feature at a time: game logic and tests first, then its screen. Player attribute cards and finances come first.

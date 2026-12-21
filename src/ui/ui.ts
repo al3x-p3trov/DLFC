@@ -927,6 +927,8 @@ export class UI {
     unlocked: string[] = [],
     /** In a cup match: what happens next (a shootout, or back to the cup) and a line explaining it. */
     cup?: { next: 'penalties' | 'hub'; note: string },
+    /** After a career fixture: the way back to the career instead of a rematch. */
+    career = false,
   ): void {
     const total = Math.max(1e-6, stats[0].possession + stats[1].possession);
     const poss0 = Math.round((stats[0].possession / total) * 100);
@@ -962,7 +964,9 @@ export class UI {
           ? cup.next === 'penalties'
             ? '<button class="btn primary center" data-action="cupPlay">Take the penalty shootout</button>'
             : '<button class="btn primary center" data-action="cup">Continue the cup</button><button class="btn center" data-action="quit">Main menu</button>'
-          : '<button class="btn primary center" data-action="restart">Rematch</button><button class="btn center" data-action="changeTeams">Change teams</button><button class="btn center" data-action="quit">Main menu</button>'
+          : career
+            ? '<button class="btn primary center" data-action="careerResume">Back to career</button><button class="btn center" data-action="quit">Main menu</button>'
+            : '<button class="btn primary center" data-action="restart">Rematch</button><button class="btn center" data-action="changeTeams">Change teams</button><button class="btn center" data-action="quit">Main menu</button>'
       }</div>
     </div></div>`),
     );
@@ -1045,6 +1049,9 @@ export class UI {
         break;
       case 'career':
         showCareer(s.format, (teams, season) => this.host.startMatch('match', teams, season));
+        break;
+      case 'careerResume':
+        showCareer(s.format, (teams, season) => this.host.startMatch('match', teams, season), true);
         break;
       case 'play':
         this.host.startMatch('match');
