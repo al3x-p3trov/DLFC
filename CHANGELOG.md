@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Continental league phase.** The continental cup now starts with groups of four, home and away, before the knockout rounds.
 - **Relegation playoffs.** In Germany and France the club just above the drop plays the best club below the promotion places over two legs for a top-flight place.
 - **Country promotion rules.** Belgium sends one club up automatically, Turkey three, and the Netherlands one plus a playoff winner.
 - **Set-piece takers.** Name who takes your penalties, free kicks and corners; if he is not on the pitch the usual taker steps up.

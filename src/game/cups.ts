@@ -21,7 +21,8 @@
  */
 
 import { hash } from './condition';
-import { playSeason, simulateScore, type CountrySeason, type Pyramid, type PyramidClub } from './pyramid';
+import { drawGroups } from './groups';
+import { playDivision, playSeason, simulateScore, type CountrySeason, type Pyramid, type PyramidClub, type TableRow } from './pyramid';
 
 /** One tie. `score` is the aggregate over the legs; `pens` is set when a shootout decided it. */
 export interface Tie {
@@ -107,10 +108,33 @@ export function knockout(clubs: PyramidClub[], seed: number, twoLegs = false): C
   return { rounds, winner: alive[0].id, byes: byes.map((c) => c.id) };
 }
 
+/** Smallest field that gets a league phase; fewer clubs go straight to the knockout. */
+export const MIN_LEAGUE_PHASE = 8;
+
+/**
+ * The continental competition: a league phase of groups of four (home and away) when at least
+ * {@link MIN_LEAGUE_PHASE} clubs qualified, then a two-legged knockout among the top two of each group
+ * (or among all clubs when the field is small).
+ */
+export function continentalPhase(qualified: PyramidClub[], seed: number): { groups: { name: string; table: TableRow[] }[]; cup: Cup } {
+  if (qualified.length < MIN_LEAGUE_PHASE) return { groups: [], cup: knockout(qualified, seed, true) };
+  const ranked = [...qualified].sort((a, b) => b.strength - a.strength || a.id.localeCompare(b.id));
+  const byId = new Map(ranked.map((c) => [c.id, c]));
+  const groups = drawGroups(ranked).map((clubs, i) => {
+    const name = 'Group ' + String.fromCharCode(65 + i);
+    return { name, table: playDivision({ name, tier: 1, clubs }, hash(seed, 'group', i)) };
+  });
+  const through = groups.flatMap((g) => g.table.slice(0, 2)).map((r) => byId.get(r.id)!);
+  return { groups, cup: knockout(through, hash(seed, 'ko'), true) };
+}
+
 /** A country's year: its league season, its cup, and the continental places it earned. */
 export interface WorldSeason {
   countries: { season: CountrySeason; cup: Cup }[];
+  /** The knockout phase of the continental cup. */
   continental: Cup;
+  /** The league phase before it: groups of four, home and away. Empty when too few clubs qualified. */
+  leaguePhase: { name: string; table: TableRow[] }[];
   /** Name of every club by id, for display. */
   names: Record<string, string>;
 }
@@ -138,5 +162,6 @@ export function worldSeason(pyramids: Pyramid[], seed: number): { pyramids: Pyra
     countries.push({ season, cup });
     next.push(pyramid);
   }
-  return { pyramids: next, result: { countries, continental: knockout(qualified, hash(seed, 'continental'), true), names } };
+  const phase = continentalPhase(qualified, hash(seed, 'continental'));
+  return { pyramids: next, result: { countries, continental: phase.cup, leaguePhase: phase.groups, names } };
 }

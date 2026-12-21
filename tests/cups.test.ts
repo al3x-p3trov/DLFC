@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { knockout, shootout, worldSeason } from '../src/game/cups';
+import { continentalPhase, knockout, MIN_LEAGUE_PHASE, shootout, worldSeason } from '../src/game/cups';
 import { withGeneratedTiers, type Pyramid, type PyramidClub } from '../src/game/pyramid';
 
 const clubs = (n: number): PyramidClub[] => Array.from({ length: n }, (_, i) => ({ id: 'c' + i, name: 'Club ' + i, strength: 80 - i }));
@@ -108,5 +108,23 @@ describe('worldSeason', () => {
       start.map((p) => p.divisions.flatMap((d) => d.clubs.map((c) => c.id)).sort()),
     );
     expect(worldSeason(start, 4).result).toEqual(result);
+  });
+});
+
+describe('continentalPhase', () => {
+  it('goes straight to a knockout when too few clubs qualify', () => {
+    const r = continentalPhase(clubs(MIN_LEAGUE_PHASE - 1), 3);
+    expect(r.groups).toEqual([]);
+    expect(r.cup.rounds.flat()).toHaveLength(MIN_LEAGUE_PHASE - 2);
+  });
+  it.each([8, 9, 16, 22, 33])('plays groups of four then a knockout of the top two of each, for %i clubs', (n) => {
+    const field = clubs(n);
+    const r = continentalPhase(field, 5);
+    expect(r.groups).toHaveLength(Math.ceil(n / 4));
+    expect(r.groups.flatMap((g) => g.table.map((t) => t.id)).sort()).toEqual(field.map((c) => c.id).sort());
+    const through = r.groups.flatMap((g) => g.table.slice(0, 2));
+    expect(r.cup.rounds.flat()).toHaveLength(through.length - 1);
+    expect(through.map((t) => t.id)).toContain(r.cup.winner);
+    expect(continentalPhase(field, 5)).toEqual(r);
   });
 });

@@ -22,12 +22,13 @@
 
 import { strength, type Member } from '../sim/clubs';
 import { knockout, type Cup } from './cups';
+import { drawGroups, GROUP_SIZE } from './groups';
+
+export { drawGroups, GROUP_SIZE };
 import { playDivision, type PyramidClub, type TableRow } from './pyramid';
 
 /** Players in a national squad. */
 export const SQUAD_SIZE = 23;
-/** Nations in each group; the last group takes the remainder. */
-export const GROUP_SIZE = 4;
 
 /** Mean rating of the best `SQUAD_SIZE` players of each country, as a team per country. */
 export function nationalTeams(players: Member[]): PyramidClub[] {
@@ -48,20 +49,6 @@ export interface Tournament {
   qualified: string[];
   cup: Cup;
   winner: string;
-}
-
-/**
- * Deal nations into groups by snake order of strength (1 to n, then n back to 1), so groups are of similar total strength.
- */
-export function drawGroups(nations: PyramidClub[]): PyramidClub[][] {
-  const count = Math.ceil(nations.length / GROUP_SIZE);
-  const groups: PyramidClub[][] = Array.from({ length: count }, () => []);
-  nations.forEach((nation, i) => {
-    const lap = Math.floor(i / count),
-      at = i % count;
-    groups[lap % 2 === 0 ? at : count - 1 - at].push(nation);
-  });
-  return groups;
 }
 
 /**

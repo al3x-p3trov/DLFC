@@ -104,6 +104,19 @@ export function pyramidPanel(players: Member[]): HTMLElement {
           '.'
         : (lastKnown(country) ?? 'Starting divisions. Press the button to play a season.');
     out.append(head);
+    if (last?.leaguePhase.length) {
+      const phase = document.createElement('details');
+      const label = document.createElement('summary');
+      label.textContent = 'Continental league phase';
+      phase.append(label);
+      for (const g of last.leaguePhase) {
+        const line = document.createElement('p');
+        line.style.cssText = 'font-size:14px;margin:6px 0';
+        line.textContent = g.name + ': ' + g.table.map((r) => r.name + ' ' + r.pts).join(', ');
+        phase.append(line);
+      }
+      out.append(phase);
+    }
     pyramid.divisions.forEach((d) => {
       const section = document.createElement('details');
       const name = document.createElement('summary');
