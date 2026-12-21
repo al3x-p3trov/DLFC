@@ -20,8 +20,9 @@ import { applyReport, conditionOf, type ConditionBook } from './condition';
 import { schedule } from './fixtures';
 import { marketOf, parseHire, squadOf } from './market';
 import { standings, type Season } from './league';
+import { confidenceNow, goalStatus, goalsOf, verdictOf } from './board';
 
-export type MessageKind = 'result' | 'injury' | 'suspension' | 'deal' | 'staff' | 'season';
+export type MessageKind = 'result' | 'injury' | 'suspension' | 'deal' | 'staff' | 'season' | 'board';
 
 export interface Message {
   /** Fixtures played when it arrived; 0 is before the first match. */
@@ -102,6 +103,47 @@ export function inbox(s: Season): Message[] {
       kind: 'season',
       text: first.i === 0 ? 'You are champions of season ' + s.year + '!' : first.name + ' won season ' + s.year + '.',
     });
+  }
+  if (!s.unemployed) {
+    if (s.log.length === 0) {
+      const g = goalsOf(s);
+      out.push({
+        round: 0,
+        kind: 'board',
+        text: 'The board expects a top-' + g.place + ' finish and at least ' + g.wins + ' win' + (g.wins === 1 ? '' : 's') + ' this season.',
+      });
+    }
+    if (s.log.length >= 6) {
+      const half = { ...s, log: s.log.slice(0, 6) };
+      const c = confidenceNow(half);
+      const st = goalStatus(half);
+      out.push({
+        round: 6,
+        kind: 'board',
+        text:
+          'Mid-season review: board confidence is ' +
+          c +
+          '%. You are ' +
+          st.place +
+          (['st', 'nd', 'rd', 'th'][st.place - 1] ?? 'th') +
+          ' with ' +
+          st.wins +
+          ' win' +
+          (st.wins === 1 ? '' : 's') +
+          '.',
+      });
+    }
+    const v = verdictOf(s);
+    if (v) {
+      const text = {
+        delighted: 'The board is delighted with the season.',
+        satisfied: 'The board is satisfied with the season.',
+        worried: 'The board is worried about the season and expects improvement.',
+        warning: 'The board gives you a final warning: another poor season and you will be sacked.',
+        sacked: 'The board has sacked you.',
+      }[v.verdict];
+      out.push({ round: 12, kind: 'board', text: text + ' (confidence ' + v.confidence + '%)' });
+    }
   }
   // Stable sort keeps same-round order: newest round first, later events above earlier ones within it.
   return out

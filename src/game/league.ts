@@ -17,6 +17,7 @@ import { ageContracts, aiSignFree } from './contracts';
 import { regionBonus } from './regions';
 import { advanceYouth, initialYouth, type Youth } from './youth';
 import { bestXI, fixtureNet, createMarket, rolloverMarket, squadOf, staffOf, type Market } from './market';
+import { boardSummer, type Board } from './board';
 import { loadOf, trainingOf, trainingSummer } from './training';
 import { availableSide, applyReport, reportsFor, FULL_MATCH_MINUTES, type ConditionBook, type Mentality, type PlayerReport } from './condition';
 
@@ -54,6 +55,8 @@ export type Season = {
   youth?: Youth[];
   /** True after resigning, until another club's job is accepted. */
   unemployed?: boolean;
+  /** The board's record: confidence, reputation, press answers and warnings (see `board.ts`). */
+  board?: Board;
 };
 /** Squad condition after the results recorded so far. */
 export function conditionAt(s: Season): ConditionBook {
@@ -171,6 +174,7 @@ export function rollover(old: Season): Season {
   // The summer break heals knocks and fitness and clears card counts; suspensions still carry over.
   const start: ConditionBook = {};
   for (const [uid, c] of Object.entries(conditionAt(s))) if (c.banned > 0) start[uid] = { fitness: 100, injured: 0, banned: c.banned, yellows: 0 };
+  const verdict = boardSummer(old);
   const { sides: home, market } = rolloverMarket(s);
   // Summer: young players grow, then each academy delivers its prospects.
   // Players the managed club lets go become free agents until next summer.
@@ -203,6 +207,8 @@ export function rollover(old: Season): Season {
     youth,
     market: { ...market, budgets: signed.budgets, pool },
     lastFinish,
+    board: verdict.board,
+    ...(verdict.sacked ? { unemployed: true, mentality: 'balanced' as const } : {}),
     year: s.year + 1,
     seed: s.seed + 12,
     log: [],

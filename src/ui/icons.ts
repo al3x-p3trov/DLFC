@@ -80,6 +80,7 @@ const BY_TITLE: Record<string, string> = {
   Stadium: 'stadium',
   Staff: 'staff',
   Training: 'practice',
+  Board: 'club',
   Inbox: 'inbox',
   'Team management': 'team',
   Squad: 'squad',

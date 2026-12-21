@@ -31,9 +31,9 @@ const club = (name: string, k: number) =>
   );
 const start = () => createSeason(['A', 'B', 'C', 'D'].map(club), '11v11', 9);
 
-it('is empty before anything happens and reports results, cards and deals newest first', () => {
+it("only has the board's aims before anything happens, then reports results, cards and deals newest first", () => {
   let s: Season = start();
-  expect(inbox(s)).toEqual([]);
+  expect(inbox(s).map((m) => m.kind)).toEqual(['board']);
   const f = next(s);
   const culprit = f.teams[0].starters[3].uid;
   s = record(s, { index: 0, seed: f.seed, mode: 'play', score: [2, 1], goals: [], reports: [{ uid: culprit, minutes: 90, yellow: 0, red: true }] });
@@ -54,5 +54,8 @@ it('announces the champions when the season is complete', () => {
     const f = next(s);
     s = record(s, { index: i, seed: f.seed, mode: 'sim', score: [1, 0], goals: [] });
   }
-  expect(inbox(s)[0].kind).toBe('season');
+  const kinds = inbox(s).map((m) => m.kind);
+  expect(kinds).toContain('season');
+  expect(kinds).toContain('board');
+  expect(kinds.indexOf('board')).toBeLessThan(kinds.indexOf('season'));
 });

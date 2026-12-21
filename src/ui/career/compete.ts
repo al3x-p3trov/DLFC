@@ -15,6 +15,7 @@
 
 import { schedule, standings, type Season } from '../../game/league';
 import { pyramidPanel } from '../pyramidPanel';
+import { verdictOf } from '../../game/board';
 import { badge, esc, formOf, Page } from './kit';
 import type { View } from './shell';
 import { statsView } from './stats';
@@ -68,12 +69,27 @@ export const summaryView: View = {
       box,
       `<div class="next-card"><p class="eyebrow">Season ${s.year}</p><h2>${place === 0 ? 'Champions!' : ['', '2nd', '3rd', '4th'][place] + ' place'}</h2><p class="dim">${esc(champs.name)} won the league with ${champs.pts} points.</p></div>
       <div class="stats-row"><div class="stat"><span>Played</span><b>${mine.p}</b></div><div class="stat"><span>Won / drawn / lost</span><b>${mine.w} / ${mine.d} / ${mine.l}</b></div><div class="stat"><span>Goals</span><b>${mine.gf} – ${mine.ga}</b></div><div class="stat"><span>Points</span><b>${mine.pts}</b></div></div>
+      ${boardLine(s)}
       <h3>Top scorers</h3>${scorers.length ? `<ul class="rows">${scorers.map((x) => `<li><span>${esc(x.name)} <span class="dim">${esc(x.club)}</span></span><b>${x.goals}</b></li>`).join('')}</ul>` : '<p class="dim">No goals were scored.</p>'}
       <h3>Final table</h3>${tableHtml(s)}
       <p class="actions">${p.btn('Start next season', () => void c.nextSeason(), 'primary')}</p>`,
     );
   },
 };
+
+/** The board's verdict for the summary, or nothing when unemployed. */
+function boardLine(s: Season): string {
+  const v = verdictOf(s);
+  if (!v) return '';
+  const text = {
+    delighted: 'The board is delighted.',
+    satisfied: 'The board is satisfied.',
+    worried: 'The board is worried and expects improvement.',
+    warning: 'The board has given you a final warning.',
+    sacked: 'The board has sacked you. You will need a new club.',
+  }[v.verdict];
+  return `<div class="card"><h4>Board verdict</h4><p>${esc(text)} <span class="dim">Confidence ${v.confidence}%.</span></p></div>`;
+}
 
 /** The four-club table with form dots. */
 function tableHtml(s: Season): string {

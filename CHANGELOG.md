@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Board and press.** Club → Board shows the season's goals, board confidence, your reputation and warnings. A press question before each match can win the board over or cost you; a second bad season gets you sacked.
 - **Training.** Club → Training sets a light, normal or intense schedule, up to three individual programmes, and position retraining (50%, 75% then 90% of a player's rating over two summers).
 - **Stats screens.** Competitions → Stats shows every club's numbers, your players' appearances, goals and cards, league leaders, season records and a head-to-head comparison of any two players.
 - **Scouting modes and new kinds of career.** Scouting can be Normal, Faster or Already scouted (exact ratings and attributes for everyone). A career can now start with a generated club from the third to fifth division of any country, or with a club you create yourself (name, short name, country, division level).

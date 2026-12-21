@@ -77,7 +77,7 @@ Status: **built** = game logic and tests exist (a text UI exists); **screen** = 
 | Finances: income sources, investments, loans, forecasts, fair play | Club → Finances | planned (basic balance only) |
 | Stats: player and team, leaders, records, comparison | Competitions → Stats | built, screens |
 | Dressing room: groups, leaders, team talks | Team management | planned |
-| Board goals, sacking, reputation, press conferences and events | Manager | planned |
+| Board goals, sacking, reputation, press conferences and events | Club → Board, hub press card | built, screens (events open) |
 | Youth scouting, mentors, youth loans, youth leagues | Club → Academy | planned |
 | Club grounds on a grid: stands, training pitches, shop, hotel… | Club → Stadium | planned |
 | Classic mode, challenge scenarios, trophy room, fan mood | Competitions, Manager | planned |

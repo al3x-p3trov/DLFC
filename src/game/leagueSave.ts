@@ -66,6 +66,7 @@ export function validateSave(value: Season): Season {
     }
   }
   if (value.unemployed !== undefined && typeof value.unemployed !== 'boolean') throw Error('Invalid job status');
+  if (value.board !== undefined) validateBoard(value.board);
   if (value.lastFinish !== undefined && ![0, 1, 2, 3].includes(value.lastFinish)) throw Error('Invalid finish');
   if (value.mentality !== undefined && !MENTALITIES.includes(value.mentality)) throw Error('Invalid tactic');
   const start = validateBook(value.start, ids);
@@ -144,4 +145,19 @@ export async function savePlayed(game: Match) {
     if (!current || next(current).seed !== game.options.seed) throw Error('Season changed');
     return record(current, finish(current, game, 'play'));
   });
+}
+
+/** Throw unless a saved board record is well formed. */
+function validateBoard(b: NonNullable<Season['board']>): void {
+  const int = (n: unknown, lo: number, hi: number) => Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi;
+  const ok =
+    typeof b === 'object' &&
+    b !== null &&
+    int(b.confidence, 0, 100) &&
+    int(b.reputation, 0, 100) &&
+    int(b.warnings, 0, 5) &&
+    typeof b.press === 'object' &&
+    b.press !== null &&
+    Object.entries(b.press).every(([k, v]) => int(Number(k), 0, 11) && String(Number(k)) === k && int(v, 0, 2));
+  if (!ok) throw Error('Invalid board');
 }

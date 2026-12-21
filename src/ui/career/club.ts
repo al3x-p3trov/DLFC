@@ -43,6 +43,7 @@ import { bar, esc, money, pips, ring, roleGroup, Page } from './kit';
 import { candidates, headsOf, hire, JOB_TITLES, PEOPLE_ROLES, type PeopleRole } from '../../game/staffing';
 import type { View } from './shell';
 import { trainingView } from './training';
+import { boardView } from './board';
 import { playerView } from './player';
 
 void loanFee;
@@ -70,6 +71,7 @@ export const clubView: View = {
         ${p.tile('Academy', 'Youth ladder U9 to U21', () => c.open(academyView))}
         ${p.tile('Stadium', 'Capacity and building work', () => c.open(stadiumView))}
         ${p.tile('Staff', 'Departments and upgrades', () => c.open(staffView))}
+        ${p.tile('Board', 'Goals, confidence and the press', () => c.open(boardView))}
         ${p.tile('Training', 'Schedule, programmes, retraining', () => c.open(trainingView))}
         ${p.tile('Inbox', 'News about your club', () => c.open(inboxView))}
         ${p.tile('Team management', 'Squad, tactics, set pieces', () => c.open(teamView))}
@@ -231,7 +233,7 @@ export const inboxView: View = {
   title: 'Inbox',
   render(box, c) {
     const messages = inbox(c.s);
-    const icon: Record<string, string> = { result: '⚽', injury: '✚', suspension: '▮', deal: '⇄', staff: '⚙', season: '★' };
+    const icon: Record<string, string> = { result: '⚽', injury: '✚', suspension: '▮', deal: '⇄', staff: '⚙', season: '★', board: '▤' };
     box.innerHTML = messages.length
       ? `<ul class="mail">${messages
           .slice(0, 60)

@@ -18,6 +18,7 @@ import { inbox } from '../../game/inbox';
 import { badge, esc, formOf, Page } from './kit';
 import type { Ctx, View } from './shell';
 import { clubView, inboxView, squadView } from './club';
+import { pressCard } from './board';
 import { marketView } from './market';
 import { competitionsView, summaryView } from './compete';
 import { managerView } from './manager';
@@ -59,7 +60,7 @@ export const hubView: View = {
     const unread = inbox(s).length;
     page.mount(
       box,
-      `${card}${lastLine}
+      `${card}${pressCard(c, page)}${lastLine}
       <div class="tiles four">
         ${page.tile('Club', 'Finances, academy, stadium, staff, inbox, team', () => c.open(clubView))}
         ${page.tile('Market', 'Transfers, sell, contracts, free agents', () => c.open(marketView))}

@@ -19,6 +19,7 @@
  * play, trade or choose tactics until they do. Read next: {@link jobOffers}, {@link changeClub}.
  */
 
+import { freshBoard } from './board';
 import type { ClubSide } from '../sim/clubs';
 import { ovrOf } from './market';
 import type { Season } from './league';
@@ -62,5 +63,13 @@ export function changeClub(s: Season, clubId: string): Season {
   if (!jobOffers(s).some((x) => x.id === clubId)) throw Error('That club is not offering you a job.');
   const chosen = s.sides.find((x) => x.id === clubId)!;
   // A new club has its own youth ladder, so the old one stays behind.
-  return { ...s, sides: [chosen, ...s.sides.filter((x) => x.id !== clubId)], unemployed: false, mentality: 'balanced', lastFinish: 3, youth: undefined };
+  return {
+    ...s,
+    sides: [chosen, ...s.sides.filter((x) => x.id !== clubId)],
+    unemployed: false,
+    mentality: 'balanced',
+    lastFinish: 3,
+    youth: undefined,
+    board: freshBoard(s),
+  };
 }
