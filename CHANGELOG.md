@@ -13,6 +13,8 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Club grounds on a grid.** Twelve plots to build a shop, fan cafe, car park, hotel or museum; each pays per fixture after it opens and stays with the club between seasons.
+- **Academy extras.** Pair a youngster with a mentor of 27 or older (potential grows each summer), loan out players of 16 or more (they return better), see the next intake report and youth-league tables for each age group.
 - **Bank and forecast.** Borrow up to 50m from the bank (8% interest each summer), repay any time, see the forecast budget at season end and a fair-play check of your wage bill. Loans appear in the ledger.
 - **Dressing room, instructions and team talks.** Leaders, age groups, the fans' mood and each player's happiness (from game time against his rank). Give any starter an instruction (get forward, balanced, stay back) and pick a one-match team talk; both nudge pace and stamina.
 - **Trophy room.** One honour line per finished season, plus six challenge goals.

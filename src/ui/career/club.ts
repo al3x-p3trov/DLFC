@@ -31,6 +31,10 @@ import { FORMATIONS } from '../../sim/config';
 import {
   balance,
   BANK_INTEREST,
+  FACILITIES,
+  GROUND_PLOTS,
+  groundsOf,
+  type FacilityKind,
   debtOf,
   type BidResult,
   fixtureNet,
@@ -69,12 +73,13 @@ import { stadiumNameOf, ticketPriceOf } from '../../game/clubInfo';
 import { youthRating } from '../../game/regions';
 import { SCOUT_ERROR } from '../../game/scouting';
 import { activeBands, ageLabel, BANDS, GRADUATE_AGE, MIN_PROMOTE_AGE, trainingBonus, youthOvr } from '../../game/youth';
-import { promoteFirst, promoteTeam, teamsOf } from '../../game/academyActions';
+import { intakeReport, loanYouth, promoteFirst, promoteTeam, setMentor, teamsOf, youthLeague } from '../../game/academyActions';
 import { yearsLeft } from '../../game/contracts';
 import { conditionOf, MENTALITIES, missingCover } from '../../game/condition';
 import { releasePlayer } from '../../game/contracts';
 import { challengesOf, fanMood, groupsOf, happinessOf, leadersOf, moodWord, setInstruction, setTalk } from '../../game/clubLife';
 import { INSTRUCTION_NAMES, INSTRUCTIONS, TALK_NAMES, TALKS, type Instruction } from '../../game/orders';
+import { build, groundsRate } from '../../game/grounds';
 import { borrow, creditLeft, fairPlay, forecast, repay } from '../../game/finance';
 import {
   deleteLineup,
@@ -134,6 +139,7 @@ export const clubView: View = {
       `<div class="tiles three">
         ${p.tile('Finances', 'Budget, wages, income and deals', () => c.open(financesView))}
         ${p.tile('Stadium', 'Capacity and building work', () => c.open(stadiumView))}
+        ${p.tile('Grounds', 'Shop, hotel and more on a grid', () => c.open(groundsView))}
         ${p.tile('Staff', 'Departments and upgrades', () => c.open(staffView))}
         ${p.tile('Board', 'Goals, confidence and the press', () => c.open(boardView))}
         ${p.tile('Inbox', 'News about your club', () => c.open(inboxView))}
@@ -269,6 +275,43 @@ export const trophyView: View = {
   },
 };
 
+/** The club grounds on a grid: tap a free plot to build, see what each facility earns. */
+let pickedKind: FacilityKind = 'shop';
+export const groundsView: View = {
+  title: 'Grounds',
+  render(box, c) {
+    const p = new Page();
+    const s = c.s;
+    const built = new Map(groundsOf(s).map((g) => [g.plot, g.kind]));
+    const cells = Array.from({ length: GROUND_PLOTS }, (_, plot) => {
+      const kind = built.get(plot);
+      return kind
+        ? `<div class="plot built"><b>${esc(FACILITIES[kind].name)}</b><small>+${FACILITIES[kind].income}k a fixture</small></div>`
+        : c.preview
+          ? '<div class="plot"><small>Free plot</small></div>'
+          : `<div class="plot free">${p.btn('Build here', () => void c.deal((old) => build(old, plot, pickedKind)))}</div>`;
+    });
+    p.mount(
+      box,
+      `<div class="stats-row"><div class="stat"><span>Budget</span><b>${money(balance(s, s.sides[0].id))}</b></div><div class="stat"><span>Grounds income</span><b>${money(groundsRate(s))} a fixture</b></div><div class="stat"><span>Plots used</span><b>${built.size} of ${GROUND_PLOTS}</b></div></div>
+      ${p.select(
+        'Facility to build',
+        (Object.keys(FACILITIES) as FacilityKind[]).map((k): [string, string] => [
+          k,
+          FACILITIES[k].name + ' · ' + money(FACILITIES[k].cost) + ' · +' + FACILITIES[k].income + 'k a fixture',
+        ]),
+        pickedKind,
+        (v) => {
+          pickedKind = v as FacilityKind;
+          c.refresh();
+        },
+      )}
+      <div class="grounds-grid">${cells.join('')}</div>
+      <p class="dim">Facilities pay for every fixture you play after they open, and stay with the club from season to season.</p>`,
+    );
+  },
+};
+
 /** Bank loan, end-of-season forecast and fair play. */
 export const bankView: View = {
   title: 'Bank and forecast',
@@ -393,7 +436,29 @@ export const academyView: View = {
           ? `<p class="dim">Players move up automatically when they outgrow an age group and join the first team at ${GRADUATE_AGE}. You can promote anyone sooner; the U19s, the U21s and the first team need a player of at least ${MIN_PROMOTE_AGE}.</p><div class="tiles hub-grid">${boxes.join('')}</div>`
           : '<p>Your club has no academy. A better academy level opens age groups; the biggest clubs start with several.</p>'
       }
+      ${teams ? `<p class="dim">Next summer's intake: ${intakeReport(s).size} children${intakeReport(s).error ? ', potential known to within ' + intakeReport(s).error + ' points (a better scout narrows it)' : ', potential known exactly'}.</p>` : ''}
+      ${c.preview || !teams ? '' : '<p>' + p.btn('Youth leagues', () => c.open(youthLeagueView)) + '</p>'}
       ${c.preview ? '' : '<p>' + p.btn(teams < BANDS ? 'Upgrade the academy' : 'Academy staff', () => c.open(staffView)) + '</p>'}`,
+    );
+  },
+};
+
+/** Mini league tables for each age-group team. */
+const youthLeagueView: View = {
+  title: 'Youth leagues',
+  render(box, c) {
+    const p = new Page();
+    p.mount(
+      box,
+      activeBands(teamsOf(c.s))
+        .reverse()
+        .map(
+          (band) =>
+            `<h3>${ageLabel(band)}</h3><ul class="rows">${youthLeague(c.s, band)
+              .map((r, i) => `<li class="${r.mine ? 'me' : ''}"><span>${i + 1}. ${esc(r.name)}</span><b>${r.pts} pts</b></li>`)
+              .join('')}</ul>`,
+        )
+        .join('') || '<p class="dim">No age groups yet.</p>',
     );
   },
 };
@@ -410,12 +475,22 @@ const academyTeamView = (band: number): View => ({
       .filter((y) => y.band === band)
       .sort((a, b) => youthOvr(b, staff.training) - youthOvr(a, staff.training) || a.name.localeCompare(b.name));
     const top = band >= BANDS - 1;
+    const veterans = squadOf(s.sides[0])
+      .filter((q) => (q.age ?? 25) >= 27)
+      .sort((a, b) => ovrOf(b) - ovrOf(a));
     const card = (y: (typeof kids)[number]) => {
       const high = Math.min(99, y.potential + trainingBonus(staff.training));
       const pot = range ? Math.max(1, high - range) + '–' + (high + range) : String(high);
       const actions = c.preview
         ? ''
-        : `<div class="row">${top ? '' : p.btn('To ' + ageLabel(band + 1), () => void c.deal((old) => promoteTeam(old, y.uid)))}${p.btn('First team', () => void c.deal((old) => promoteFirst(old, y.uid)), 'primary')}</div>`;
+        : `<div class="row">${top ? '' : p.btn('To ' + ageLabel(band + 1), () => void c.deal((old) => promoteTeam(old, y.uid)))}${p.btn('First team', () => void c.deal((old) => promoteFirst(old, y.uid)), 'primary')}</div>
+          <div class="row">${y.loan ? '<span class="tag">On loan</span>' : p.btn('Loan out', () => void c.deal((old) => loanYouth(old, y.uid)))}</div>
+          ${p.select(
+            'Mentor for ' + y.name,
+            [['', 'No mentor'], ...veterans.map((q): [string, string] => [q.uid, q.name])],
+            y.mentor ?? '',
+            (v) => void c.deal((old) => setMentor(old, y.uid, v || undefined)),
+          )}`;
       return `<div class="pcard ${roleGroup(y.role)}"><span class="role">${esc(y.role)} · age ${y.age}</span><b>${esc(y.name)}</b><span class="ovr">${youthOvr(y, staff.training)}</span><small>Potential ${pot}</small>${actions}</div>`;
     };
     p.mount(

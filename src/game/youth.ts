@@ -56,7 +56,18 @@ export interface Youth {
   band: number;
   /** His age in years. */
   age: number;
+  /** The first-team player who mentors him: his potential grows a little each summer. */
+  mentor?: string;
+  /** True while he is out on loan: he gains game time and comes back better after the summer. */
+  loan?: boolean;
 }
+
+/** Youngsters one club can send out on loan at the same time. */
+export const MAX_YOUTH_LOANS = 3;
+/** Mentoring relationships a club can run at the same time. */
+export const MAX_MENTORS = 3;
+/** Youngest age for a youth loan. */
+export const MIN_LOAN_AGE = 16;
 
 /** "U9", "U11", ... "U21". */
 export const ageLabel = (band: number): string => 'U' + (9 + 2 * band);
@@ -168,6 +179,7 @@ export function advanceYouth(
   training: number,
   region = 0,
   teams = BANDS,
+  mentors: ReadonlyMap<string, number> = new Map(),
 ): { youth: Youth[]; graduates: Starter[]; released: Youth[] } {
   const graduates: Starter[] = [];
   const released: Youth[] = [];
@@ -175,7 +187,12 @@ export function advanceYouth(
   const lowest = bands[0] ?? BANDS;
   const staying: Youth[] = [];
   for (const y of ladder) {
-    const older = { ...y, age: y.age + 1 };
+    const m = y.mentor === undefined ? undefined : mentors.get(y.mentor);
+    const growth = (y.loan ? 2 : 0) + (m === undefined ? 0 : m >= 75 ? 2 : 1);
+    const { loan: _loan, ...rest } = y;
+    void _loan;
+    const older: Youth = { ...rest, age: y.age + 1, potential: Math.min(99, y.potential + growth), ...(m === undefined ? { mentor: undefined } : {}) };
+    if (older.mentor === undefined) delete older.mentor;
     if (older.age >= GRADUATE_AGE) {
       if (youthOvr(older, training) >= GRADUATE_MIN) graduates.push(graduate(older, training));
       else released.push(y);
@@ -255,7 +272,9 @@ export function validateYouth(value: unknown, taken: ReadonlySet<string>): Youth
       y.band >= BANDS ||
       !Number.isInteger(y.age) ||
       y.age < FIRST_AGE ||
-      y.age >= GRADUATE_AGE
+      y.age >= GRADUATE_AGE ||
+      (y.mentor !== undefined && (typeof y.mentor !== 'string' || !y.mentor || y.mentor.length > 64)) ||
+      (y.loan !== undefined && typeof y.loan !== 'boolean')
     )
       throw Error('Invalid youth');
     seen.add(y.uid);

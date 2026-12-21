@@ -60,9 +60,11 @@ export function resign(s: Season): Season {
 
 /** A market without the named heads and stands of the club that is being left. */
 const withoutClubStaff = (m: NonNullable<Season['market']>): NonNullable<Season['market']> => {
-  const { heads: _heads, stands: _stands, ...rest } = m;
+  const { heads: _heads, stands: _stands, grounds: _grounds, debt: _debt, ...rest } = m;
   void _heads;
   void _stands;
+  void _grounds;
+  void _debt;
   return rest;
 };
 

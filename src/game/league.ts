@@ -21,7 +21,7 @@ import { intake } from './academy';
 import { ageContracts, aiSignFree } from './contracts';
 import { regionBonus } from './regions';
 import { academyTeams, advanceYouth, initialYouth, reserveIntake, type Youth } from './youth';
-import { bestXI, fixtureNet, createMarket, rolloverMarket, squadOf, staffOf, limitSquad, type Market } from './market';
+import { bestXI, fixtureNet, createMarket, rolloverMarket, ovrOf, squadOf, staffOf, limitSquad, type Market } from './market';
 import { boardSummer, type Board } from './board';
 import { loadOf, trainingOf, trainingSummer } from './training';
 import { availableSide, updateCondition, reportsFor, FULL_MATCH_MINUTES, type ConditionBook, type Mentality, type PlayerReport } from './condition';
@@ -316,6 +316,7 @@ export function rollover(old: Season): Season {
         staff.training,
         regionBonus(x.id),
         academyTeams(s.sides[0], s.sides, staff.academy),
+        new Map(squadOf(s.sides[0]).map((p) => [p.uid, ovrOf(p)])),
       );
       youth = step.youth;
       x = { ...x, bench: [...x.bench, ...step.graduates] };

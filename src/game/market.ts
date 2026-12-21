@@ -62,7 +62,7 @@ export type Staff = Record<StaffRole, number>;
 
 /** One signed deal. `staff` deals use `uid` for the role name and `to` for the club; `from` is the same club. */
 export interface Deal {
-  kind: 'transfer' | 'loan' | 'staff' | 'renewal' | 'free' | 'hire' | 'scout' | 'advert' | 'sack' | 'borrow' | 'repay';
+  kind: 'transfer' | 'loan' | 'staff' | 'renewal' | 'free' | 'hire' | 'scout' | 'advert' | 'sack' | 'borrow' | 'repay' | 'ground';
   uid: string;
   from: string;
   to: string;
@@ -88,7 +88,7 @@ export const EXTENSION_SEATS = 3000;
 export const EXTENSION_INCOME = 80;
 
 /** Deal kinds where the club only spends money and nobody else is paid. */
-const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack', 'repay'];
+const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack', 'repay', 'ground'];
 /** Deal kinds that are not transfers: money with the bank only. */
 const BANKING: Deal['kind'][] = ['borrow', 'repay'];
 
@@ -119,6 +119,8 @@ export interface Market {
   heads?: Partial<Record<StaffRole, Head>>;
   /** Extensions built in each stand of the managed club's stadium, kept across summers. */
   stands?: Partial<Record<StandSection, number>>;
+  /** Facilities built on the managed club's grounds in earlier seasons. */
+  grounds?: Ground[];
   /** What the managed club owed the bank when this season began, in k (see `finance.ts`). */
   debt?: number;
   /** Players the manager is watching, as uids (see `scouting.ts`). */
@@ -287,6 +289,7 @@ export function balance(s: Season, clubId: string): number {
     // Money is stored when a fixture is played, so later signings never rewrite earlier weeks.
     total += r.money?.[at] ?? fixtureNet(s.sides[idx], staffOf(s, clubId), r.score[at], r.score[1 - at]);
   }
+  if (clubId === s.sides[0].id) total += groundsIncome(s).reduce((a, e) => a + e.amount, 0);
   for (const d of m.deals) {
     if (d.kind === 'borrow') {
       if (d.to === clubId) total += d.fee;
@@ -298,6 +301,60 @@ export function balance(s: Season, clubId: string): number {
     }
   }
   return total;
+}
+
+/** Things that can be built on the club's grounds, with cost and income per fixture in k. */
+export const FACILITIES = {
+  shop: { name: 'Club shop', cost: 8000, income: 40 },
+  cafe: { name: 'Fan cafe', cost: 4000, income: 20 },
+  carpark: { name: 'Car park', cost: 3000, income: 15 },
+  hotel: { name: 'Hotel', cost: 15000, income: 90 },
+  museum: { name: 'Museum', cost: 6000, income: 30 },
+} as const;
+export type FacilityKind = keyof typeof FACILITIES;
+/** The grounds are a grid of plots, GROUND_COLS wide. */
+export const GROUND_COLS = 4;
+export const GROUND_PLOTS = 12;
+
+/** A built facility on a plot of the grounds. */
+export interface Ground {
+  plot: number;
+  kind: FacilityKind;
+}
+
+/** Parse a ground deal's uid, `kind@plot`, or return undefined when malformed. */
+export function parseGround(uid: string): Ground | undefined {
+  const [kind, plot] = uid.split('@');
+  const n = Number(plot);
+  return kind in FACILITIES && Number.isInteger(n) && n >= 0 && n < GROUND_PLOTS ? { plot: n, kind: kind as FacilityKind } : undefined;
+}
+
+/** The facilities the managed club has: those kept from earlier seasons plus this season's builds. */
+export function groundsOf(s: Season): Ground[] {
+  const m = marketOf(s);
+  const out = new Map<number, Ground>((m.grounds ?? []).map((g) => [g.plot, g]));
+  for (const d of m.deals) {
+    const g = d.kind === 'ground' && d.to === s.sides[0].id ? parseGround(d.uid) : undefined;
+    if (g) out.set(g.plot, g);
+  }
+  return [...out.values()].sort((a, b) => a.plot - b.plot);
+}
+
+/** Income in k from the grounds for the managed club: each facility pays per fixture played since it opened (built facilities from earlier seasons pay from the start). */
+export function groundsIncome(s: Season): { round: number; amount: number; label: string }[] {
+  const m = marketOf(s);
+  const schedule = scheduleOf(s);
+  const played = s.log.map((r, i) => ({ r, i })).filter(({ r }) => schedule[r.index].includes(0));
+  const entries: { round: number; amount: number; label: string }[] = [];
+  const kept = m.grounds ?? [];
+  for (const { i } of played) {
+    const base = kept.reduce((a, g) => a + FACILITIES[g.kind].income, 0);
+    const added = m.deals
+      .filter((d) => d.kind === 'ground' && d.to === s.sides[0].id && d.round <= i)
+      .reduce((a, d) => a + FACILITIES[parseGround(d.uid)?.kind ?? 'carpark'].income, 0);
+    if (base + added > 0) entries.push({ round: i + 1, amount: base + added, label: 'Grounds income' });
+  }
+  return entries;
 }
 
 /** Interest added to the bank debt every summer. */
@@ -592,6 +649,7 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
     if (d.kind === 'sack' && d.to === s.sides[0].id) delete heads[d.uid as StaffRole];
   }
   const stands = standsOf(s, s.sides[0].id, true);
+  const grounds = groundsOf(s);
   return {
     sides: traded.sides,
     market: {
@@ -601,6 +659,7 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
       ...(Object.keys(heads).length ? { heads } : {}),
       ...(STAND_SECTIONS.some((k) => stands[k]) ? { stands } : {}),
       ...(m.shortlist?.length ? { shortlist: m.shortlist } : {}),
+      ...(grounds.length ? { grounds } : {}),
       ...(m.training ? { training: m.training } : {}),
       ...(debtAfterSummer(s) > 0 ? { debt: debtAfterSummer(s) } : {}),
     },
@@ -679,7 +738,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
   if (Array.isArray(m.pool)) for (const p of m.pool) if (typeof p?.uid === 'string') known.add(p.uid);
   for (const d of m.deals) {
     const ok =
-      ['transfer', 'loan', 'staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack', 'borrow', 'repay'].includes(d?.kind) &&
+      ['transfer', 'loan', 'staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack', 'borrow', 'repay', 'ground'].includes(d?.kind) &&
       (clubIds.has(d.from) || ((d.kind === 'transfer' || d.kind === 'loan') && typeof d.from === 'string' && d.from.length > 0 && d.from.length < 400)) &&
       clubIds.has(d.to) &&
       Number.isFinite(d.fee) &&
@@ -692,11 +751,13 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
         ? (STAFF_ROLES as readonly string[]).includes(d.uid) && d.from === d.to
         : d.kind === 'hire'
           ? parseHire(d.uid) !== undefined && d.from === d.to
-          : d.kind === 'borrow' || d.kind === 'repay'
-            ? d.uid === 'bank' && d.from === d.to
-            : d.kind === 'scout'
-              ? typeof d.uid === 'string' && d.uid.length > 0 && d.uid.length < 64 && d.from === d.to
-              : known.has(d.uid) && (d.kind === 'transfer' || d.kind === 'loan' || d.from === d.to));
+          : d.kind === 'ground'
+            ? parseGround(d.uid) !== undefined && d.from === d.to
+            : d.kind === 'borrow' || d.kind === 'repay'
+              ? d.uid === 'bank' && d.from === d.to
+              : d.kind === 'scout'
+                ? typeof d.uid === 'string' && d.uid.length > 0 && d.uid.length < 64 && d.from === d.to
+                : known.has(d.uid) && (d.kind === 'transfer' || d.kind === 'loan' || d.from === d.to));
     if (!ok) throw Error('Invalid deal');
   }
   if (m.heads !== undefined) {
@@ -719,6 +780,8 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       if (!(STAND_SECTIONS as readonly string[]).includes(k) || !Number.isInteger(v) || (v as number) < 0 || (v as number) > MAX_STAND_LEVEL)
         throw Error('Invalid market');
   }
+  if (m.grounds !== undefined && (!Array.isArray(m.grounds) || m.grounds.length > GROUND_PLOTS || m.grounds.some((g) => !parseGround(g?.kind + '@' + g?.plot))))
+    throw Error('Invalid market');
   if (m.debt !== undefined && !(Number.isFinite(m.debt) && m.debt >= 0 && m.debt <= 1e7)) throw Error('Invalid market');
   if (m.training !== undefined) validateTraining(m.training);
   if (m.scoutMode !== undefined && !['normal', 'fast', 'complete'].includes(m.scoutMode)) throw Error('Invalid market');

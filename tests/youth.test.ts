@@ -34,7 +34,7 @@ import {
   youthOvr,
   type Youth,
 } from '../src/game/youth';
-import { promoteFirst, promoteTeam } from '../src/game/academyActions';
+import { intakeReport, loanYouth, promoteFirst, promoteTeam, setMentor, youthLeague } from '../src/game/academyActions';
 import { selectSide, type Member } from '../src/sim/clubs';
 
 const club = (name: string, k: number) =>
@@ -292,5 +292,53 @@ describe('academy in a career', () => {
     const rich = { ...s, market: { ...s.market!, budgets: { ...s.market!.budgets, [s.sides[0].id]: 1e9 } } };
     const r = upgradeStaff(rich, s.sides[0].id, 'training');
     expect(r.ok).toBe(true);
+  });
+});
+
+describe('mentors, youth loans and youth leagues', () => {
+  const withKids = (): Season => {
+    const s = fresh();
+    return { ...s, youth: [child({ uid: 'k1', age: 17, band: 4, potential: 70 }), child({ uid: 'k2', age: 12, band: 2, potential: 70 }), ...youthOf(s)] };
+  };
+  const old = (s: Season) => ({
+    ...s,
+    sides: s.sides.map((x, i) => (i === 0 ? { ...x, bench: x.bench.map((p, j) => (j === 0 ? { ...p, age: 31 } : p)) } : x)),
+  });
+  it('loans out only older youngsters, a few at a time, and the loan ends in the summer with more potential', () => {
+    const s = withKids();
+    expect(loanYouth(s, 'k2').ok).toBe(false);
+    const r = loanYouth(s, 'k1');
+    if (!r.ok) throw Error(r.reason);
+    expect(loanYouth(r.season, 'k1').ok).toBe(false);
+    expect(loanYouth(s, 'nobody').ok).toBe(false);
+    expect(() => validateSave(JSON.parse(JSON.stringify(r.season)))).not.toThrow();
+    const step = advanceYouth(youthOf(r.season), 1, 'c', 2, 3, 1, 0, 7);
+    const after = step.youth.find((y) => y.uid === 'k1')!;
+    expect(after.potential).toBe(72);
+    expect(after.loan).toBeUndefined();
+  });
+  it('pairs a youngster with a mentor of 27 or older, one each, and the mentor lifts his potential', () => {
+    const s = old(withKids());
+    const mentor = s.sides[0].bench[0];
+    expect(setMentor(s, 'k1', s.sides[0].starters[0].uid).ok).toBe(false);
+    const r = setMentor(s, 'k1', mentor.uid);
+    if (!r.ok) throw Error(r.reason);
+    expect(setMentor(r.season, 'k2', mentor.uid).ok).toBe(false);
+    expect(() => validateSave(JSON.parse(JSON.stringify(r.season)))).not.toThrow();
+    const step = advanceYouth(youthOf(r.season), 1, 'c', 2, 3, 1, 0, 7, new Map([[mentor.uid, 80]]));
+    expect(step.youth.find((y) => y.uid === 'k1')!.potential).toBe(72);
+    const gone = advanceYouth(youthOf(r.season), 1, 'c', 2, 3, 1, 0, 7, new Map());
+    expect(gone.youth.find((y) => y.uid === 'k1')!.mentor).toBeUndefined();
+    const cleared = setMentor(r.season, 'k1', undefined);
+    if (!cleared.ok) throw Error(cleared.reason);
+    expect(youthOf(cleared.season).find((y) => y.uid === 'k1')!.mentor).toBeUndefined();
+  });
+  it('shows a youth-league table with the club in it and an intake report', () => {
+    const s = withKids();
+    const t = youthLeague(s, 4);
+    expect(t).toHaveLength(8);
+    expect(t.filter((r) => r.mine)).toHaveLength(1);
+    expect(intakeReport(s).size).toBeGreaterThan(0);
+    expect(youthLeague(play(s), 4).some((r) => r.pts > 0)).toBe(true);
   });
 });

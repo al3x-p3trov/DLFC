@@ -16,13 +16,13 @@
 
 import { matchdayAt, scheduleOf } from './fixtures';
 import type { Season } from './league';
-import { balance, fixtureNet, marketOf, staffOf, STAFF_LABELS, type Deal, type StaffRole } from './market';
+import { balance, FACILITIES, fixtureNet, groundsIncome, parseGround, marketOf, staffOf, STAFF_LABELS, type Deal, type StaffRole } from './market';
 import { squadOf } from './market';
 
 /** Win and draw bonuses paid per fixture, in k (see `fixtureNet`). */
 const bonusOf = (goalsFor: number, goalsAgainst: number): number => (goalsFor > goalsAgainst ? 150 : goalsFor === goalsAgainst ? 60 : 0);
 
-export const INCOME_CATEGORIES = ['Gate and sponsors', 'Result bonuses', 'Player sales', 'Loan fees received', 'Bank loans'] as const;
+export const INCOME_CATEGORIES = ['Gate and sponsors', 'Result bonuses', 'Player sales', 'Loan fees received', 'Bank loans', 'Club grounds'] as const;
 export const EXPENSE_CATEGORIES = [
   'Player signings',
   'Loan fees',
@@ -33,6 +33,7 @@ export const EXPENSE_CATEGORIES = [
   'Staff hiring',
   'Scouting',
   'Bank repayments',
+  'Grounds building',
 ] as const;
 export type LedgerCategory = (typeof INCOME_CATEGORIES)[number] | (typeof EXPENSE_CATEGORIES)[number];
 
@@ -87,6 +88,8 @@ const dealEntry = (s: Season, d: Deal, names: Map<string, string>): LedgerEntry 
       return spend('Staff hiring', 'Severance: ' + role);
     case 'scout':
       return spend('Scouting', 'Scouting: ' + who);
+    case 'ground':
+      return spend('Grounds building', 'Built: ' + FACILITIES[parseGround(d.uid)?.kind ?? 'carpark'].name);
     case 'borrow':
       return { round: d.round, category: 'Bank loans', label: 'Bank loan', amount: d.fee };
     case 'repay':
@@ -113,6 +116,7 @@ export function ledgerOf(s: Season): LedgerEntry[] {
     out.push({ round: i + 1, category: 'Gate and sponsors', label: 'Matchday ' + day, amount: net - bonus });
     if (bonus) out.push({ round: i + 1, category: 'Result bonuses', label: 'Matchday ' + day + (gf > ga ? ' win' : ' draw'), amount: bonus });
   });
+  for (const g of groundsIncome(s)) out.push({ round: g.round, category: 'Club grounds', label: g.label, amount: g.amount });
   for (const d of marketOf(s).deals) {
     const e = dealEntry(s, d, names);
     if (e) out.push(e);

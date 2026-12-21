@@ -96,8 +96,8 @@
 - [x] Complete | Stats (Competitions → Stats): team table (record, clean sheets, cards, unbeaten run, form), your players' season lines, league leaders (scorers, minutes, appearances, discipline), season records and a two-player comparison, all recomputed from the results log (tests/stats.test.ts). Assists, ratings per match and all-time records across seasons are still open (they need the match log to store them).
 - [x] Complete | Dressing room: groups, leaders, happiness and team talks (tests/club-life.test.ts, browser-checked).
 - [x] Complete | Board and press (Club → Board): season goals from club strength (finish place, wins), confidence from results, reputation that buys patience, a first bad season is a warning and a second is the sack at season end, press questions before each match (careful, measured or bold answers pay off after the next result) and board messages in the inbox (tests/board.test.ts). Sacking happens only at the end of a season; random events, board-funded budgets and cup objectives are still open.
-- [ ] Youth scouting, mentors, youth loans and youth leagues.
-- [ ] Club grounds on a grid: stands, training pitches, shop, hotel and more.
+- [x] Complete | Youth mentors, youth loans, intake report and youth-league tables (tests/youth.test.ts, browser-checked). The league tables are indicative only; they do not play real matches.
+- [x] Complete | Club grounds on a 4 by 3 grid: shop, cafe, car park, hotel and museum with per-fixture income (tests/grounds.test.ts, browser-checked). Training pitches are not built.
 - [x] Complete | Trophy room, challenge goals and fan mood (tests/club-life.test.ts, browser-checked).
 - [ ] Classic mode and scenario starts (not built).
 - [x] Complete | Rest-of-the-world player pool for scouting: any of the 20,378 roster players can be scouted and signed (tests/world.test.ts).
