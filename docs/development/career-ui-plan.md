@@ -45,7 +45,7 @@ Status: **built** = game logic and tests exist (a text UI exists); **screen** = 
 | Transfers, loans, budgets | Transfers → Search, Sell | built |
 | Contracts, renewals, free agents, wages | Transfers → Contracts, Free agents | built |
 | Staff departments, facilities, stadium build | My club → Staff, Stadium | built (departments only) |
-| Academy U9–U21, regional youth rating, training facilities | Player development → Academy | built |
+| Academy age-group boxes U9–U21, promotion from 14, regional youth rating, training facilities | Player development → Academy | built |
 | Scouted rating ranges | Transfers → Search | built (ranges only) |
 | Inbox | My club → Inbox | built (derived feed) |
 | Manager jobs, resign, unemployment | My profile | built |

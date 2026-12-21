@@ -17,10 +17,10 @@ import { stadiumNameOf, ticketPriceOf } from './clubInfo';
 import { initializeAbility, withClubTier } from './playerAbility';
 import { agePlayer, ageSide, progressInactiveWeek, progressMatchday } from './playerProgression';
 import { advanceCareerPyramid, type CareerPyramid } from './careerPyramid';
-import { intake, INTAKE_SIZE } from './academy';
+import { intake } from './academy';
 import { ageContracts, aiSignFree } from './contracts';
 import { regionBonus } from './regions';
-import { advanceYouth, initialYouth, type Youth } from './youth';
+import { academyTeams, advanceYouth, initialYouth, reserveIntake, type Youth } from './youth';
 import { bestXI, fixtureNet, createMarket, rolloverMarket, squadOf, staffOf, limitSquad, type Market } from './market';
 import { boardSummer, type Board } from './board';
 import { loadOf, trainingOf, trainingSummer } from './training';
@@ -283,11 +283,20 @@ export function rollover(old: Season): Season {
     const aged = ageContracts(side, i === 0 && !s.unemployed);
     if (i === 0) pool.push(...aged.left.map(agePlayer).filter((p): p is Starter => p !== undefined));
     let x = ageSide(aged.side);
-    let prospects = INTAKE_SIZE;
+    let prospects = reserveIntake(academyTeams(x, home, market.staff[x.id].academy));
     if (i === 0 && !s.unemployed) {
       // The managed club's players come up through the youth ladder instead of a direct intake.
       const staff = market.staff[x.id];
-      const step = advanceYouth(youthOf(s), s.seed, x.id, s.year + 1, staff.academy, staff.training, regionBonus(x.id));
+      const step = advanceYouth(
+        youthOf(s),
+        s.seed,
+        x.id,
+        s.year + 1,
+        staff.academy,
+        staff.training,
+        regionBonus(x.id),
+        academyTeams(s.sides[0], s.sides, staff.academy),
+      );
       youth = step.youth;
       x = { ...x, bench: [...x.bench, ...step.graduates] };
       prospects = 0;
@@ -310,7 +319,7 @@ export function rollover(old: Season): Season {
         const staff = market.staff[side.id];
         const roles = side.starters.map((p) => p.role);
         const aged = ageSide(ageContracts(side, false).side);
-        const next = intake(aged, s.seed, s.year + 1, staff.academy, roles);
+        const next = intake(aged, s.seed, s.year + 1, staff.academy, roles, reserveIntake(academyTeams(side, played.clubs, staff.academy)));
         rivalReleases.push(...next.released);
         return next.side;
       }),
@@ -394,5 +403,6 @@ export function setTaker(s: Season, kind: TakerKind, uid: string | undefined): {
 
 /** The managed club's youth ladder: the saved one, or the starting ladder before the first summer. */
 export function youthOf(s: Season): Youth[] {
-  return s.youth ?? initialYouth(s.seed, s.sides[0].id, s.year, staffOf(s, s.sides[0].id).academy, regionBonus(s.sides[0].id));
+  const academy = staffOf(s, s.sides[0].id).academy;
+  return s.youth ?? initialYouth(s.seed, s.sides[0].id, s.year, academy, regionBonus(s.sides[0].id), academyTeams(s.sides[0], s.sides, academy));
 }

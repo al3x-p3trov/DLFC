@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Academy age groups.** The academy is a set of boxes, one per age-group team (U9 to U21); tap a box to see its players. Players move up automatically when they outgrow a group and join the first team at 21, or you promote them sooner; the U19s, the U21s and the first team need a player of at least 14. Not every club has an academy: the biggest clubs run five or more age groups and dozens of players, mid-table clubs three, small clubs none, and each academy level opens one more age group. Computer clubs add reserves in proportion.
 - **Worldwide transfers.** Search covers every club in the player database, your league, your country's other divisions and free agents. Buying and loans work across countries, rivals can outbid you (more often on deadline day), deals are only possible while a registration window is open, scouts can be sent to players abroad, and a loan abroad ends with the player leaving at the end of the season. No player can appear at two clubs.
 
 ### Removed

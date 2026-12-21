@@ -85,9 +85,9 @@ describe('rollover and facilities', () => {
     }
     const after = rollover(s);
     // Computer clubs get their prospects straight away; the managed club's come up the youth ladder instead.
-    for (const side of after.sides.slice(1)) expect(squadOf(side).filter((p) => p.uid.startsWith('y2-')).length).toBe(INTAKE_SIZE);
+    for (const side of after.sides.slice(1)) expect(squadOf(side).filter((p) => p.uid.startsWith('y2-')).length).toBeGreaterThanOrEqual(1);
     expect(squadOf(after.sides[0]).filter((p) => p.uid.startsWith('y2-'))).toHaveLength(0);
-    expect(after.youth!.filter((y) => y.band === 0)).toHaveLength(intakeSize(4));
+    expect(after.youth!.filter((y) => y.band === 0 && y.age === 7)).toHaveLength(intakeSize(4));
     expect(staffOf(after, id).academy).toBe(4);
     expect(validateSave(JSON.parse(JSON.stringify(after))).sides).toEqual(after.sides);
   });

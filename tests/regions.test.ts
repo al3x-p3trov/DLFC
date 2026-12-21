@@ -88,7 +88,11 @@ describe('regional youth ratings', () => {
     expect(regionBonus('club-["Spain","a","b"]')).toBe(4);
     expect(regionBonus('club-["Bulgaria","a","b"]')).toBe(-2);
     expect(regionBonus('plain')).toBe(0);
-    const mean = (r: number) => initialYouth(1, 'c', 3, 2, r).reduce((a, y) => a + y.potential, 0) / 21;
+    const mean = (r: number) =>
+      (() => {
+        const l = initialYouth(1, 'c', 3, 2, r);
+        return l.reduce((a, y) => a + y.potential, 0) / l.length;
+      })();
     expect(mean(4)).toBeGreaterThan(mean(0));
     expect(mean(0)).toBeGreaterThan(mean(-2));
   });

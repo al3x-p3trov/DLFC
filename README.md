@@ -16,7 +16,7 @@ The menu has four entries:
   - fitness, injuries and suspensions;
   - transfers, loans and a budget, plus staff: physio, coach, academy, stadium, scout, assistant manager and training facilities;
   - contracts, renewals, free agents and contract-based wages;
-  - an academy youth ladder from U9 to U21, shaped by a regional youth rating;
+  - an academy of age-group teams from U9 to U21 (bigger clubs run more of them), shaped by a regional youth rating;
   - formations, set-piece takers and a match approach (defensive, balanced, attacking);
   - manager jobs and an inbox of messages;
 - **Settings**: game, graphics, audio, controls and saved data, plus **How to play**.

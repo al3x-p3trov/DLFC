@@ -39,7 +39,8 @@ import { matchdayAt } from '../../game/fixtures';
 import { stadiumNameOf, ticketPriceOf } from '../../game/clubInfo';
 import { youthRating } from '../../game/regions';
 import { SCOUT_ERROR } from '../../game/scouting';
-import { ageLabel, BANDS, trainingBonus, youthOvr } from '../../game/youth';
+import { activeBands, ageLabel, BANDS, GRADUATE_AGE, MIN_PROMOTE_AGE, trainingBonus, youthOvr } from '../../game/youth';
+import { promoteFirst, promoteTeam, teamsOf } from '../../game/academyActions';
 import { yearsLeft } from '../../game/contracts';
 import { conditionOf, MENTALITIES, missingCover } from '../../game/condition';
 import { bar, esc, money, pips, ring, roleGroup, Page } from './kit';
@@ -90,7 +91,7 @@ export const developmentView: View = {
       box,
       `<div class="tiles two">
         ${p.tile('Training', 'Schedule, programmes, retraining', () => c.open(trainingView))}
-        ${p.tile('Academy', 'Youth ladder U9 to U21', () => c.open(academyView))}
+        ${p.tile('Academy', 'Age-group teams, U9 to U21', () => c.open(academyView))}
       </div>`,
     );
   },
@@ -136,7 +137,7 @@ export const financesView: View = {
   },
 };
 
-/** The youth ladder, seven columns of prospects with potential ranges set by scouting. */
+/** The academy: one box per age-group team the club runs. Tap a box to open that team. */
 export const academyView: View = {
   title: 'Academy',
   render(box, c) {
@@ -144,29 +145,54 @@ export const academyView: View = {
     const s = c.s;
     const me = s.sides[0];
     const staff = staffOf(s, me.id);
-    const range = SCOUT_ERROR[Math.max(0, Math.min(5, staff.scout))];
+    const teams = teamsOf(s);
     const ladder = youthOf(s);
-    const cols = Array.from({ length: BANDS }, (_, i) => BANDS - 1 - i).map((band) => {
-      const kids = ladder.filter((y) => y.band === band);
-      return `<div class="lane"><h4>${ageLabel(band)}</h4>${
-        kids
-          .map((y) => {
-            const top = Math.min(99, y.potential + trainingBonus(staff.training));
-            const pot = range ? Math.max(1, top - range) + '–' + (top + range) : String(top);
-            return `<div class="pcard ${roleGroup(y.role)}"><span class="role">${esc(y.role)}</span><b>${esc(y.name)}</b><span class="ovr">${youthOvr(y, staff.training)}</span><small>Potential ${pot}</small></div>`;
-          })
-          .join('') || '<p class="dim">Nobody</p>'
-      }</div>`;
-    });
+    const boxes = activeBands(teams)
+      .reverse()
+      .map((band) => {
+        const kids = ladder.filter((y) => y.band === band);
+        const mean = kids.length ? Math.round(kids.reduce((a, y) => a + youthOvr(y, staff.training), 0) / kids.length) : 0;
+        return p.tile(ageLabel(band), kids.length + ' players' + (kids.length ? ' · average ' + mean : ''), () => c.open(academyTeamView(band)));
+      });
     p.mount(
       box,
-      `<div class="stats-row"><div class="stat"><span>Regional youth rating</span><b>${youthRating(me.id)} of 5</b></div><div class="stat"><span>Academy level</span><b>${staff.academy} of ${MAX_STAFF_LEVEL}</b></div><div class="stat"><span>Training level</span><b>${staff.training} of ${MAX_STAFF_LEVEL}</b></div></div>
-      <p class="dim">Players move up a band each summer and join the first team at 21. A better scout narrows the potential range.</p>
-      <div class="ladder">${cols.join('')}</div>
-      ${c.preview ? '' : '<p>' + p.btn('Upgrade the academy', () => c.open(staffView)) + '</p>'}`,
+      `<div class="stats-row"><div class="stat"><span>Regional youth rating</span><b>${youthRating(me.id)} of 5</b></div><div class="stat"><span>Academy level</span><b>${staff.academy} of ${MAX_STAFF_LEVEL}</b></div><div class="stat"><span>Age groups</span><b>${teams} of ${BANDS}</b></div><div class="stat"><span>Players</span><b>${ladder.length}</b></div></div>
+      ${
+        teams
+          ? `<p class="dim">Players move up automatically when they outgrow an age group and join the first team at ${GRADUATE_AGE}. You can promote anyone sooner; the U19s, the U21s and the first team need a player of at least ${MIN_PROMOTE_AGE}.</p><div class="tiles hub-grid">${boxes.join('')}</div>`
+          : '<p>Your club has no academy. A better academy level opens age groups; the biggest clubs start with several.</p>'
+      }
+      ${c.preview ? '' : '<p>' + p.btn(teams < BANDS ? 'Upgrade the academy' : 'Academy staff', () => c.open(staffView)) + '</p>'}`,
     );
   },
 };
+
+/** One age-group team: its players, with promotions. */
+const academyTeamView = (band: number): View => ({
+  title: ageLabel(band),
+  render(box, c) {
+    const p = new Page();
+    const s = c.s;
+    const staff = staffOf(s, s.sides[0].id);
+    const range = SCOUT_ERROR[Math.max(0, Math.min(5, staff.scout))];
+    const kids = youthOf(s)
+      .filter((y) => y.band === band)
+      .sort((a, b) => youthOvr(b, staff.training) - youthOvr(a, staff.training) || a.name.localeCompare(b.name));
+    const top = band >= BANDS - 1;
+    const card = (y: (typeof kids)[number]) => {
+      const high = Math.min(99, y.potential + trainingBonus(staff.training));
+      const pot = range ? Math.max(1, high - range) + '–' + (high + range) : String(high);
+      const actions = c.preview
+        ? ''
+        : `<div class="row">${top ? '' : p.btn('To ' + ageLabel(band + 1), () => void c.deal((old) => promoteTeam(old, y.uid)))}${p.btn('First team', () => void c.deal((old) => promoteFirst(old, y.uid)), 'primary')}</div>`;
+      return `<div class="pcard ${roleGroup(y.role)}"><span class="role">${esc(y.role)} · age ${y.age}</span><b>${esc(y.name)}</b><span class="ovr">${youthOvr(y, staff.training)}</span><small>Potential ${pot}</small>${actions}</div>`;
+    };
+    p.mount(
+      box,
+      `<p class="dim">${kids.length} players in the ${ageLabel(band)}.</p><div class="cards">${kids.map(card).join('') || '<p class="dim">Nobody here.</p>'}</div>`,
+    );
+  },
+});
 
 /** The stadium: level, build progress and the upgrade. */
 export const stadiumView: View = {

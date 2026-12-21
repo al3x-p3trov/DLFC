@@ -139,9 +139,9 @@
 - [x] Complete | Two individual sessions a week for any player; replaces the three permanent programmes (tests/training.test.ts; browser: two sessions booked, buttons disabled at zero).
 
 ### 8.6 Academy
-- [ ] Academy screen of age-group boxes; tap a box for that team's players.
-- [ ] Automatic promotion by age and manual promotion; promotion to U19, U21 or the first team needs age 14 or more.
-- [ ] Large academies (dozens of players) for big clubs; mid clubs run a few groups; small clubs may have none.
+- [x] Complete | Academy screen of age-group boxes; tap a box for that team's players (tests/youth.test.ts; browser: U21, U19 and U17 boxes, U17 team opened).
+- [x] Complete | Automatic promotion by age and manual promotion; promotion to U19, U21 or the first team needs age 14 or more (tests/youth.test.ts; browser: promoted a U17 player to the U19s).
+- [x] Complete | Large academies (dozens of players) for big clubs; mid clubs run a few groups; small clubs may have none; each academy level opens a team (tests/youth.test.ts).
 
 ### 8.7 Staff
 - [ ] Role screen per role: appointed staff, open slots, place an advertisement.
