@@ -52,3 +52,5 @@
 - [x] Complete | Forty-season career test (play, signings, upgrades, job moves, rollovers, save validation) found and fixed a role-cover bug in transfers and loan returns.
 - [x] Complete | Reserve sides (every player outside the first-team slot) are never promoted into the top flight.
 - [ ] Test mobile performance on an iPhone and release permissions; add national-team management.
+
+- [x] Complete | Published the built game to https://al3x-p3trov.github.io/DLFC/ from the `gh-pages` branch of `al3x-p3trov/DLFC` (the private player file is not in it; each player loads it on their own device).
