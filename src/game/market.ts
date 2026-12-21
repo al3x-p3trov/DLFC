@@ -55,7 +55,7 @@ export type Staff = Record<StaffRole, number>;
 
 /** One signed deal. `staff` deals use `uid` for the role name and `to` for the club; `from` is the same club. */
 export interface Deal {
-  kind: 'transfer' | 'loan' | 'staff';
+  kind: 'transfer' | 'loan' | 'staff' | 'renewal';
   uid: string;
   from: string;
   to: string;
@@ -156,7 +156,7 @@ export function balance(s: Season, clubId: string): number {
     total += r.money?.[at] ?? fixtureNet(s.sides[idx], staffOf(s, clubId), r.score[at], r.score[1 - at]);
   }
   for (const d of m.deals) {
-    if (d.kind === 'staff') {
+    if (d.kind === 'staff' || d.kind === 'renewal') {
       if (d.to === clubId) total -= d.fee;
     } else {
       if (d.to === clubId) total -= d.fee;
@@ -168,7 +168,7 @@ export function balance(s: Season, clubId: string): number {
 
 /** Deals a club has completed this season, staff upgrades excluded. */
 export const dealsDone = (s: Season, clubId: string): number =>
-  marketOf(s).deals.filter((d) => d.kind !== 'staff' && (d.to === clubId || d.from === clubId)).length;
+  marketOf(s).deals.filter((d) => d.kind !== 'staff' && d.kind !== 'renewal' && (d.to === clubId || d.from === clubId)).length;
 
 /** Asking price in k for a transfer: value plus a repeatable 5% to 30% premium per player. */
 export function askingPrice(s: Season, p: Starter): number {
@@ -371,14 +371,16 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
   }
   for (const d of m.deals) {
     const ok =
-      ['transfer', 'loan', 'staff'].includes(d?.kind) &&
+      ['transfer', 'loan', 'staff', 'renewal'].includes(d?.kind) &&
       clubIds.has(d.from) &&
       clubIds.has(d.to) &&
       Number.isFinite(d.fee) &&
       d.fee >= 0 &&
       Number.isInteger(d.round) &&
       d.round >= 0 &&
-      (d.kind === 'staff' ? (STAFF_ROLES as readonly string[]).includes(d.uid) && d.from === d.to : uids.has(d.uid));
+      (d.kind === 'staff'
+        ? (STAFF_ROLES as readonly string[]).includes(d.uid) && d.from === d.to
+        : uids.has(d.uid) && (d.kind !== 'renewal' || d.from === d.to));
     if (!ok) throw Error('Invalid deal');
   }
   return m;

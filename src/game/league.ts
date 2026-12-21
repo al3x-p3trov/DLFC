@@ -13,6 +13,7 @@ import { SIM_DT, type MatchFormat } from '../sim/config';
 import type { ClubSide, Fixture } from '../sim/clubs';
 import { schedule } from './fixtures';
 import { develop, intake } from './academy';
+import { ageContracts } from './contracts';
 import { fixtureNet, createMarket, rolloverMarket, staffOf, type Market } from './market';
 import { availableSide, applyReport, reportsFor, FULL_MATCH_MINUTES, type ConditionBook, type Mentality, type PlayerReport } from './condition';
 
@@ -164,7 +165,9 @@ export function rollover(s: Season): Season {
   for (const [uid, c] of Object.entries(conditionAt(s))) if (c.banned > 0) start[uid] = { fitness: 100, injured: 0, banned: c.banned, yellows: 0 };
   const { sides: home, market } = rolloverMarket(s);
   // Summer: young players grow, then each academy delivers its prospects.
-  const sides = home.map((x) => {
+  const sides = home.map((side, i) => {
+    // Contracts run down first: the managed club can lose players, the computer clubs renew.
+    const x = ageContracts(side, i === 0 && !s.unemployed).side;
     // The formation's roles come from the club's lineup before the summer, which a loan return may have shortened.
     const roles = s.sides.find((o) => o.id === x.id)!.starters.map((p) => p.role);
     return intake(develop(x, roles, market.staff[x.id].assistant), s.seed, s.year + 1, market.staff[x.id].academy, roles);

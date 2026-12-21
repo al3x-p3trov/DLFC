@@ -39,7 +39,8 @@
 - [x] Complete | Scouting network: rival ratings are shown as a range that narrows with the department level and is exact at the top, with tests (tests/scouting.test.ts).
 - [x] Complete | AI-to-AI summer transfers: each computer club buys at most one clear upgrade, money is conserved and your squad is never touched (tests/market.test.ts).
 - [x] Complete | Assistant manager department: extra summer growth for young players at levels 3 and 5 (tests/academy.test.ts).
-- [ ] Add contracts (expiry, renewals, free agents).
+- [x] Complete | Player contracts: seasons left, paid renewals, expiry each summer (managed club loses players, computer clubs renew), with tests (tests/contracts.test.ts).
+- [ ] Add a free-agent pool for players whose contracts expire, and wages that depend on the contract.
 - [x] Complete | Inbox derived from results, injuries, bans, deals and staff, with tests (tests/inbox.test.ts).
 - [x] Complete | Youth academy intake and growth at rollover, and academy and stadium upgrades, with tests (tests/academy.test.ts).
 - [x] Complete | Resign, unemployment and job offers between seasons, with tests (tests/jobs.test.ts).

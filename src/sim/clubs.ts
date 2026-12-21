@@ -66,8 +66,9 @@ export class RosterStore {
 }
 
 /** `ovr` is the club-game strength, 20 to 99, from the player's best attributes; saves from before the market lack it. */
+/** `years` is the seasons left on the contract; absent in saves from before contracts. */
 /** `growth` is the number of summers a young player has left to improve; absent for established players. */
-export type Starter = { uid: string; name: string; role: Role; speed: number; drain: number; ovr?: number; growth?: number };
+export type Starter = { uid: string; name: string; role: Role; speed: number; drain: number; ovr?: number; growth?: number; years?: number };
 /** Strength from the mean of the player's fifteen best attributes (1 to 20 each), scaled to 20 to 99. */
 export function strength(p: Member): number {
   const best = [...p[6]].sort((a, b) => b - a).slice(0, 15);

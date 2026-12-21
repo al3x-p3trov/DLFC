@@ -45,6 +45,7 @@ export function validateSave(value: Season): Season {
         ids.has(p.uid) ||
         !['GK', 'DEF', 'MID', 'FWD'].includes(p.role) ||
         (p.growth !== undefined && !(Number.isInteger(p.growth) && p.growth >= 0 && p.growth <= 3)) ||
+        (p.years !== undefined && !(Number.isInteger(p.years) && p.years >= 0 && p.years <= 5)) ||
         (p.ovr !== undefined && !(Number.isInteger(p.ovr) && p.ovr >= 1 && p.ovr <= 99)) ||
         ![p.speed, p.drain].every((n) => Number.isFinite(n) && n >= 0.8 && n <= 1.2)
       )

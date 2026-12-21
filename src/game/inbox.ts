@@ -42,6 +42,8 @@ export function inbox(s: Season): Message[] {
     for (const d of dealsAt(round)) {
       if (d.kind === 'staff') {
         if (d.to === club.id) out.push({ round, kind: 'staff', text: 'Your ' + d.uid + ' department has been upgraded for ' + d.fee + 'k.' });
+      } else if (d.kind === 'renewal') {
+        if (d.to === club.id) out.push({ round, kind: 'deal', text: 'Renewed ' + (names.get(d.uid) ?? 'a player') + ' for ' + d.fee + 'k.' });
       } else if (d.to === club.id || d.from === club.id) {
         const other = s.sides.find((x) => x.id === (d.to === club.id ? d.from : d.to))?.name ?? 'another club';
         const verb = d.kind === 'loan' ? (d.to === club.id ? 'Loaned in ' : 'Loaned out ') : d.to === club.id ? 'Signed ' : 'Sold ';

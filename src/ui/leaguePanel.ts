@@ -30,6 +30,7 @@ import {
 } from '../game/market';
 import { inbox } from '../game/inbox';
 import { scoutedRating } from '../game/scouting';
+import { MAX_YEARS, renew, renewalCost, yearsLeft } from '../game/contracts';
 import { canMove, changeClub, clubStrength, jobOffers, resign } from '../game/jobs';
 import { conditionOf, isAvailable, MENTALITIES, missingCover } from '../game/condition';
 import { saved, validateSave } from '../game/leagueSave';
@@ -318,6 +319,17 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
         'Buy ' + askingPrice(s, p) + 'k',
         () => transact((old) => bid(old, club.id, p.uid, askingPrice(old, p))),
         ['Loan ' + loanFee(p) + 'k', () => transact((old) => bid(old, club.id, p.uid, 0, 'loan'))],
+      );
+    heading('Contracts');
+    const expiring = [...squadOf(club)]
+      .filter((p) => yearsLeft(p) < MAX_YEARS)
+      .sort((a, b) => yearsLeft(a) - yearsLeft(b) || valueOf(b) - valueOf(a))
+      .slice(0, 5);
+    for (const p of expiring)
+      line(
+        p.name + ' (' + p.role + ', ' + (p.ovr ?? 50) + ') / ' + yearsLeft(p) + (yearsLeft(p) === 1 ? ' season left' : ' seasons left'),
+        'Renew ' + renewalCost(p) + 'k',
+        () => transact((old) => renew(old, p.uid)),
       );
     heading('Sell');
     const buyer = s.sides[1];

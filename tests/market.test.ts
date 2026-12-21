@@ -32,7 +32,7 @@ import {
 import { applyReport } from '../src/game/condition';
 import { createSeason, next, record, rollover, simulate, type Season } from '../src/game/league';
 import { validateSave } from '../src/game/leagueSave';
-import { selectSide, type Member } from '../src/sim/clubs';
+import { selectSide, type Member, type Starter } from '../src/sim/clubs';
 
 /** A club of `size` players with a mix of positions; `skill` sets every attribute so clubs differ in strength. */
 function club(name: string, k: number, skill: number, size = 18) {
@@ -309,6 +309,9 @@ describe('computer-run transfers', () => {
   });
   it('happen at rollover, never move the managed club and show up in the next saved season', () => {
     let t = rich(fresh(23));
+    // Long contracts, so only the computer clubs' trading can change the managed squad.
+    const long = (p: Starter): Starter => ({ ...p, years: 5 });
+    t = { ...t, sides: t.sides.map((x, i) => (i === 0 ? { ...x, starters: x.starters.map(long), bench: x.bench.map(long) } : x)) };
     for (let i = 0; i < 12; i++) {
       const f = next(t);
       t = record(t, { index: i, seed: f.seed, mode: 'sim', score: [0, 0], goals: [] });
