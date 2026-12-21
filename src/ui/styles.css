@@ -4627,3 +4627,71 @@ svg.scene .plot-svg.free:focus-visible rect {
 .pc-ovr b.rng {
   font-size: 15px;
 }
+
+/* Tactics pitch */
+svg.tactics-svg {
+  max-width: 360px;
+}
+svg.tactics-svg .disc {
+  cursor: pointer;
+}
+svg.tactics-svg .disc:hover circle {
+  stroke: #facc15;
+}
+.bench-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 0;
+}
+.bench-strip .chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.2));
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* Hub tile badges */
+.tile {
+  position: relative;
+}
+.pip-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+}
+.pip-badge.red {
+  background: #dc2626;
+}
+.pip-badge.green {
+  background: #16a34a;
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0;
+}
+.pip-badge.grey {
+  background: #64748b;
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0;
+}

@@ -93,7 +93,7 @@ import {
   type SquadRank,
 } from '../../game/lineups';
 import { bar, clubColour, esc, money, pips, ring, roleGroup, Page } from './kit';
-import { facilityIcon, groundsSvg, stadiumSvg, trophyShelfSvg } from './scene';
+import { facilityIcon, groundsSvg, stadiumSvg, tacticsSvg, trophyShelfSvg } from './scene';
 import {
   ADVERT_COST,
   advertise,
@@ -722,6 +722,7 @@ export const squadView: View = {
 let sortKey = 'overall';
 
 /** Formation, match approach and the eleven in each slot of the shape. */
+let pickedSlot: number | null = null;
 export const tacticsView: View = {
   title: 'Tactics',
   render(box, c) {
@@ -729,6 +730,7 @@ export const tacticsView: View = {
     const s = c.s;
     const me = s.sides[0];
     const mind = s.mentality ?? 'balanced';
+    if (pickedSlot !== null && pickedSlot >= me.starters.length) pickedSlot = null;
     const slots = FORMATIONS[s.format][me.formation ?? 1].slots;
     const issues = new Map(lineupIssues(s).map((x) => [x.slot, x]));
     const squad = [...me.starters, ...me.bench].sort((a, b) => ovrOf(b) - ovrOf(a));
@@ -773,7 +775,39 @@ export const tacticsView: View = {
         },
       )}</div><p class="dim">Changing the formation changes the shape only. Your players stay where you put them, and a <b class="warn">!</b> marks anyone out of position.</p>
       <h3>Starting eleven${issues.size ? ` <span class="warn">${issues.size} out of position</span>` : ''}</h3>
-      <ul class="rows slots">${rows}</ul>
+      ${tacticsSvg(
+        me.starters.map((q, i) => ({ name: q.name, ovr: ovrOf(q), role: q.role, off: issues.has(i) })),
+        slots,
+        pickedSlot,
+        (i) =>
+          p.open(() => {
+            if (pickedSlot === null || pickedSlot === i) pickedSlot = pickedSlot === i ? null : i;
+            else {
+              const r = setSlot(s, pickedSlot, me.starters[i].uid);
+              pickedSlot = null;
+              if (!r.ok) c.note(r.reason);
+              else void c.edit(() => r.season);
+              return;
+            }
+            c.refresh();
+          }),
+      )}
+      <p class="dim">${pickedSlot === null ? 'Tap a player, then another player or a reserve to swap.' : 'Now tap a player or a reserve to swap with ' + esc(me.starters[pickedSlot].name) + '.'}</p>
+      <div class="bench-strip">${me.bench
+        .slice()
+        .sort((a, b) => ovrOf(b) - ovrOf(a))
+        .map(
+          (q) =>
+            `<button class="chip" ${p.open(() => {
+              if (pickedSlot === null) return c.note('Tap a player on the pitch first.');
+              const r = setSlot(s, pickedSlot, q.uid);
+              pickedSlot = null;
+              if (!r.ok) c.note(r.reason);
+              else void c.edit(() => r.season);
+            })}><b>${ovrOf(q)}</b> <span class="role-label role-${roleGroup(q.role)}">${esc(q.role)}</span> ${esc(q.name)}</button>`,
+        )
+        .join('')}</div>
+      <details><summary>Positions and instructions as a list</summary><ul class="rows slots">${rows}</ul></details>
       <p>${p.btn('Pick the best eleven', () => {
         const r = pickBestXI(s);
         if (!r.ok) c.note(r.reason);

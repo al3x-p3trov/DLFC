@@ -13,7 +13,10 @@
  * screen (team, development, statistics, transfers, club and manager).
  */
 
-import { next, standings } from '../../game/league';
+import { conditionAt, next, standings } from '../../game/league';
+import { conditionOf } from '../../game/condition';
+import { windowStatus } from '../../game/world';
+import { squadOf } from '../../game/market';
 import { matchdayAt, scheduleOf } from '../../game/fixtures';
 import { careerDivision } from '../../game/careerPyramid';
 import { currentWeek, transferWindow } from '../../game/calendar';
@@ -36,6 +39,11 @@ export const hubView: View = {
     const s = c.s;
     const schedule = scheduleOf(s);
     const complete = s.log.length >= schedule.length;
+    const book = conditionAt(s);
+    const unavailable = squadOf(s.sides[0]).filter((q) => {
+      const k = conditionOf(book, q.uid);
+      return k.injured > 0 || k.banned > 0;
+    }).length;
     let card: string;
     if (s.unemployed) {
       card = `<div class="next-card"><p class="eyebrow">Unemployed</p><h2>You have no club</h2><p class="dim">Clubs offer jobs before a season starts. Open My profile → Manager jobs to see them.</p><p>${page.btn('Find a job', () => c.open(managerView), 'primary')}</p></div>`;
@@ -63,10 +71,10 @@ export const hubView: View = {
       box,
       `${card}${pressCard(c, page)}${lastLine}
       <div class="tiles hub-grid">
-        ${page.tile('Team management', 'Squad, tactics and line-up', () => c.open(teamView))}
+        ${page.tile('Team management', 'Squad, tactics and line-up', () => c.open(teamView), unavailable ? `<span class="pip-badge red" title="${unavailable} injured or suspended">${unavailable}</span>` : '')}
         ${page.tile('Player development', 'Training and academy', () => c.open(developmentView))}
         ${page.tile('Statistics', 'League, fixtures and player records', () => c.open(statsView))}
-        ${page.tile('Transfers', 'Search, contracts and scouting', () => c.open(marketView))}
+        ${page.tile('Transfers', 'Search, contracts and scouting', () => c.open(marketView), `<span class="pip-badge ${windowStatus(s).open ? 'green' : 'grey'}" title="${esc(windowStatus(s).label)}"></span>`)}
         ${page.tile('My club', 'Finances, stadium, staff and inbox', () => c.open(clubView))}
         ${page.tile('My profile', 'Jobs, reputation and backup', () => c.open(managerView))}
       </div>

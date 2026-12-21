@@ -100,6 +100,45 @@ const FACILITY_ART: Record<FacilityKind, (x: number, y: number) => string> = {
     `<rect x="${x + 5}" y="${y + 12}" width="50" height="36" fill="#2f8f46" stroke="#fff" stroke-width="1.5"/><line x1="${x + 30}" x2="${x + 30}" y1="${y + 12}" y2="${y + 48}" stroke="#fff" stroke-width="1.5"/><circle cx="${x + 30}" cy="${y + 30}" r="7" fill="none" stroke="#fff" stroke-width="1.5"/>`,
 };
 
+/** One disc on the tactics pitch. */
+export interface PitchDisc {
+  name: string;
+  ovr: number;
+  role: string;
+  /** Slot role, shown when the player is out of position. */
+  off: boolean;
+}
+
+/** The starting eleven on a vertical pitch: tap a disc to select it, then tap another disc or a reserve to swap. */
+export function tacticsSvg(discs: PitchDisc[], slots: { fx: number; fz: number }[], selected: number | null, attrs: (slot: number) => string): string {
+  const W = 340,
+    H = 440;
+  const dots = discs
+    .map((d, i) => {
+      const x = W / 2 + slots[i].fz * (W / 2 - 34);
+      const y = H - 34 - ((slots[i].fx + 1) / 1.9) * (H - 84);
+      const last = d.name.split(' ').slice(-1)[0].slice(0, 10);
+      const sel = selected === i;
+      return `<g class="disc${sel ? ' sel' : ''}${d.off ? ' off' : ''}" ${attrs(i)} aria-label="${esc(d.name)}, ${esc(d.role)}${d.off ? ', out of position' : ''}">
+        <circle cx="${x}" cy="${y}" r="21" fill="${d.off ? '#b91c1c' : '#1d4ed8'}" stroke="${sel ? '#facc15' : '#fff'}" stroke-width="${sel ? 4 : 2}"/>
+        <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">${d.ovr}</text>
+        <text x="${x}" y="${y + 38}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" stroke="#0b1b10" stroke-width="3" paint-order="stroke">${esc(last)}</text>
+        ${d.off ? `<text x="${x + 17}" y="${y - 13}" text-anchor="middle" font-size="16" font-weight="900" fill="#facc15">!</text>` : ''}
+      </g>`;
+    })
+    .join('');
+  return `<svg class="scene tactics-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="Starting eleven">
+    <defs><pattern id="tturf" width="340" height="44" patternUnits="userSpaceOnUse"><rect width="340" height="22" fill="#2f8f46"/><rect y="22" width="340" height="22" fill="#37a050"/></pattern></defs>
+    <rect width="${W}" height="${H}" rx="14" fill="url(#tturf)"/>
+    <rect x="12" y="12" width="${W - 24}" height="${H - 24}" fill="none" stroke="#fff" stroke-width="2"/>
+    <line x1="12" x2="${W - 12}" y1="${H / 2}" y2="${H / 2}" stroke="#fff" stroke-width="2"/>
+    <circle cx="${W / 2}" cy="${H / 2}" r="36" fill="none" stroke="#fff" stroke-width="2"/>
+    <rect x="${W / 2 - 80}" y="${H - 12 - 70}" width="160" height="70" fill="none" stroke="#fff" stroke-width="2"/>
+    <rect x="${W / 2 - 80}" y="12" width="160" height="70" fill="none" stroke="#fff" stroke-width="2"/>
+    ${dots}
+  </svg>`;
+}
+
 /** A small picture of one facility, for the build palette. */
 export function facilityIcon(kind: FacilityKind, size = 44): string {
   return `<svg viewBox="0 0 60 60" width="${size}" height="${size}" aria-hidden="true">${FACILITY_ART[kind](0, 0)}</svg>`;

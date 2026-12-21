@@ -193,3 +193,6 @@
 - [x] Complete | Tiles show title and icon only (text moved to the tooltip); stadium, grounds and trophy room are pictures; squad and transfer search are player cards with a coloured rating badge (browser).
 - [x] Complete | Touch sizes: 40 px minimum for buttons, selects and table rows on touch screens (CSS only; re-run npm run test:ui-audit on a phone size to confirm).
 - [x] Complete | Console 404 on load: data/logos.json now ships (empty). site-config.json stays absent by design (tests/site-config.test.ts), so one expected 404 remains.
+- [x] Complete | Tactics on a pitch: tap a player, then another player or a reserve to swap; red discs with ! for players out of position (browser: swapped a reserve in).
+- [x] Complete | Hub tile badges: injured or suspended count on Team management, window open dot on Transfers.
+- [ ] Still open: generated player faces, better club crests, sounds for menu clicks, screen transitions.
