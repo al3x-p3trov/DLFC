@@ -20,6 +20,7 @@ import type { Season } from '../game/league';
 import { openCareer } from './career/shell';
 import { hubView } from './career/hub';
 import { startCareer } from './career/start';
+import { cleanShort, createdLeague, generatedLeague, type Tier } from '../game/generate';
 import { badge, esc } from './career/kit';
 import { loadLogos } from './logos';
 import type { MatchFormat } from '../sim/config';
@@ -214,6 +215,13 @@ export function showCareer(format: MatchFormat, start: Launch, resume = false): 
   openDialog('Career', 'Run a club season by season: fixtures, transfers, staff, academy and contracts.', (roster, body, modal) => {
     const clubs = groupClubs(roster.players);
     let chosenFormat: MatchFormat = format;
+    let source: 'real' | 'generated' | 'create' = 'real';
+    let genSeed = Math.floor(Math.random() * 1e9);
+    const countries = [...new Set([...clubs.keys()].map((k) => k.split(' / ')[0]))].sort();
+    let country = countries[0] ?? 'Country';
+    let tier: Tier = 4;
+    let createName = '';
+    let createShort = '';
     const enter = (season: Season) => {
       modal.close();
       openCareer(season, roster.players, start, hubView, () => {}, resume);
@@ -240,9 +248,18 @@ export function showCareer(format: MatchFormat, start: Launch, resume = false): 
         go.className = 'btn primary';
         go.textContent = 'Start a new career';
         go.onclick = async () => {
-          if (!key) return;
+          if (!key && source !== 'create') return;
           try {
-            const season = startCareer(clubs.get(key)!, clubs, chosenFormat);
+            let season: Season;
+            if (source === 'real') season = startCareer(clubs.get(key)!, clubs, chosenFormat);
+            else if (source === 'generated') {
+              const league = generatedLeague(country, tier, genSeed, 6);
+              season = startCareer(league.get(key)!, league, chosenFormat);
+            } else {
+              const made = createdLeague({ name: createName, short: createShort, country, tier }, genSeed);
+              season = startCareer(made.clubs.get(made.key)!, made.clubs, chosenFormat);
+              season.sides[0].short = cleanShort(createShort, createName);
+            }
             if (existing && !confirm('Replace the saved career? Use Backup in the Manager screen first to keep it.')) return;
             await saved(() => season);
             enter(season);
@@ -263,15 +280,78 @@ export function showCareer(format: MatchFormat, start: Launch, resume = false): 
           };
           formats.append(b);
         }
-        picker.replaceChildren(
-          Object.assign(document.createElement('h3'), { textContent: 'New career' }),
-          formats,
-          clubPicker(clubs, (k) => {
+        const sources = document.createElement('div');
+        sources.className = 'seg';
+        for (const [id, text] of [
+          ['real', 'Real clubs'],
+          ['generated', 'Generated clubs'],
+          ['create', 'Create a club'],
+        ] as const) {
+          const b = document.createElement('button');
+          b.className = 'btn' + (id === source ? ' on' : '');
+          b.textContent = text;
+          b.onclick = () => {
+            source = id;
+            picker.replaceChildren();
+            mount();
+          };
+          sources.append(b);
+        }
+        const tierSelect = select(['3', '4', '5'], String(tier));
+        tierSelect.onchange = () => {
+          tier = Number(tierSelect.value) as Tier;
+          picker.replaceChildren();
+          mount();
+        };
+        const countrySelect = select(countries, country);
+        countrySelect.onchange = () => {
+          country = countrySelect.value;
+          picker.replaceChildren();
+          mount();
+        };
+        const tierField = labelled('Division level (3 is strongest, 5 is weakest)', tierSelect);
+        const countryField = labelled('Country', countrySelect);
+        let chooser: HTMLElement;
+        if (source === 'real') {
+          chooser = clubPicker(clubs, (k) => {
             key = k;
             go.textContent = 'Start a new career with ' + k.split(' / ').slice(2).join(' / ');
-          }),
-          go,
-        );
+          });
+        } else if (source === 'generated') {
+          const league = generatedLeague(country, tier, genSeed, 6);
+          const names = [...league.keys()];
+          const clubSelect = select(names.map((k) => k.split(' / ')[2]));
+          clubSelect.onchange = () => {
+            key = names[clubSelect.selectedIndex];
+            go.textContent = 'Start a new career with ' + clubSelect.value;
+          };
+          key = names[0];
+          go.textContent = 'Start a new career with ' + clubSelect.value;
+          const reroll = document.createElement('button');
+          reroll.className = 'btn';
+          reroll.textContent = 'New set of clubs';
+          reroll.onclick = () => {
+            genSeed = Math.floor(Math.random() * 1e9);
+            picker.replaceChildren();
+            mount();
+          };
+          chooser = Object.assign(document.createElement('div'), { className: 'dlg-row' });
+          chooser.append(countryField, tierField, labelled('Club', clubSelect), reroll);
+        } else {
+          const nameInput = Object.assign(document.createElement('input'), {
+            className: 'dlg-select',
+            maxLength: 30,
+            value: createName,
+            placeholder: 'Club name',
+          });
+          const shortInput = Object.assign(document.createElement('input'), { className: 'dlg-select', maxLength: 3, value: createShort, placeholder: 'ABC' });
+          nameInput.oninput = () => (createName = nameInput.value);
+          shortInput.oninput = () => (createShort = shortInput.value);
+          chooser = Object.assign(document.createElement('div'), { className: 'dlg-row' });
+          chooser.append(labelled('Club name', nameInput), labelled('Short name (3 letters)', shortInput), countryField, tierField);
+          go.textContent = 'Create the club and start';
+        }
+        picker.replaceChildren(Object.assign(document.createElement('h3'), { textContent: 'New career' }), formats, sources, chooser, go);
       };
       mount();
     });

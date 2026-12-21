@@ -20,6 +20,7 @@ import { conditionOf } from '../../game/condition';
 import { ATTRIBUTE_GROUPS, SIX, bestPositions, cardOf, fogged, moodOf } from '../../game/profile';
 import { reportDone, SCOUT_ERROR, toggleShortlist } from '../../game/scouting';
 import { staffOf } from '../../game/market';
+import { generatedPlayer } from '../../game/generate';
 import { rosterNow } from '../../game/rosterData';
 import { bar, esc, money, Page, ring, roleGroup } from './kit';
 import type { View } from './shell';
@@ -41,7 +42,7 @@ export const playerView = (uid: string): View => ({
     }
     const page = new Page();
     const roster = rosterNow();
-    const member = roster?.players.find((m) => m[0] === uid) ?? c.players.find((m) => m[0] === uid);
+    const member = roster?.players.find((m) => m[0] === uid) ?? c.players.find((m) => m[0] === uid) ?? generatedPlayer(uid, s.sides[sideIndex].name);
     const own = sideIndex === 0;
     const scouted = own || reportDone(s, uid);
     const fog = scouted ? 0 : Math.ceil(SCOUT_ERROR[Math.max(0, Math.min(5, staffOf(s, s.sides[0].id).scout))] / 4);

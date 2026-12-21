@@ -96,6 +96,8 @@ export interface Market {
   heads?: Partial<Record<StaffRole, Head>>;
   /** Players the manager is watching, as uids (see `scouting.ts`). */
   shortlist?: string[];
+  /** How scouting works: normal (default), fast (one fixture per watch) or complete (every player already scouted). */
+  scoutMode?: 'normal' | 'fast' | 'complete';
   /** Free agents: players whose contracts ended at the managed club last summer. They can be re-signed until the next summer. */
   pool?: Starter[];
 }
@@ -380,6 +382,7 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
       deals: [],
       ...(Object.keys(heads).length ? { heads } : {}),
       ...(m.shortlist?.length ? { shortlist: m.shortlist } : {}),
+      ...(m.scoutMode && m.scoutMode !== 'normal' ? { scoutMode: m.scoutMode } : {}),
     },
   };
 }
@@ -480,6 +483,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       )
         throw Error('Invalid market');
   }
+  if (m.scoutMode !== undefined && !['normal', 'fast', 'complete'].includes(m.scoutMode)) throw Error('Invalid market');
   if (m.shortlist !== undefined) {
     if (!Array.isArray(m.shortlist) || m.shortlist.length > 20 || m.shortlist.some((u) => typeof u !== 'string' || !u || u.length > 64))
       throw Error('Invalid market');

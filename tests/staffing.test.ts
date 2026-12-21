@@ -27,6 +27,7 @@ import {
   scoutedRating,
   toggleShortlist,
 } from '../src/game/scouting';
+import { scoutMode, setScoutMode } from '../src/game/scouting';
 import { validateSave } from '../src/game/leagueSave';
 import { selectSide, type Member } from '../src/sim/clubs';
 import { squadOf } from '../src/game/market';
@@ -192,5 +193,46 @@ describe('no season cap', () => {
     const final = validateSave(JSON.parse(JSON.stringify(s)));
     expect(final.year).toBe(201);
     expect(JSON.stringify(final).length).toBeLessThan(sizeAt50 * 1.5);
+  });
+});
+
+describe('scouting modes', () => {
+  const target = (s: Season) => squadOf(s.sides[1])[3];
+
+  it('defaults to normal and can be switched without cost', () => {
+    const s = fresh();
+    expect(scoutMode(s)).toBe('normal');
+    const f = setScoutMode(s, 'fast');
+    expect(scoutMode(f)).toBe('fast');
+    expect(balance(f, f.sides[0].id)).toBe(balance(s, s.sides[0].id));
+    expect(scoutMode(setScoutMode(f, 'normal'))).toBe('normal');
+  });
+
+  it('fast mode finishes a watch after a single fixture', () => {
+    let s = setScoutMode(fresh(), 'fast');
+    const p = target(s);
+    const r = assign(s, p.uid);
+    if (!r.ok) throw Error(r.reason);
+    s = r.season;
+    expect(activeAssignment(s)?.left).toBe(1);
+    s = play(s, 1);
+    expect(reportDone(s, p.uid)).toBe(true);
+  });
+
+  it('complete mode makes every player exact, including attributes, and needs no assignments', () => {
+    const s = setScoutMode(fresh(), 'complete');
+    const p = target(s);
+    expect(reportDone(s, p.uid)).toBe(true);
+    expect(scoutedRating(s, p).exact).toBe(true);
+    expect(activeAssignment(s)).toBeUndefined();
+    expect(assign(s, p.uid).ok).toBe(false);
+  });
+
+  it('keeps the mode through the summer and in a valid save; rejects a bad mode', () => {
+    const s = setScoutMode(fresh(), 'complete');
+    expect(scoutMode(rollover(play(s, 12)))).toBe('complete');
+    expect(validateSave(JSON.parse(JSON.stringify(s))).market?.scoutMode).toBe('complete');
+    const bad = { ...s, market: { ...marketOf(s), scoutMode: 'psychic' } };
+    expect(() => validateSave(JSON.parse(JSON.stringify(bad)))).toThrow();
   });
 });

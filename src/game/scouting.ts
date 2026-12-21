@@ -53,13 +53,31 @@ export const ASSIGNMENT_COST = 100;
 export const MAX_SHORTLIST = 20;
 
 /** Fixtures a scout needs to watch one player: three at the lowest levels, one at the top. */
-export const assignmentLength = (level: number): number => Math.max(1, 4 - Math.floor((Math.max(0, Math.min(5, level)) + 1) / 2));
+export const assignmentLength = (level: number, mode: ScoutMode = 'normal'): number =>
+  mode === 'fast' ? 1 : Math.max(1, 4 - Math.floor((Math.max(0, Math.min(5, level)) + 1) / 2));
+
+/** How scouting works: `normal` as the level dictates, `fast` (one fixture per watch) or `complete` (every player already scouted, no assignments needed). */
+export type ScoutMode = 'normal' | 'fast' | 'complete';
+
+/** The chosen scouting mode (normal when never changed). */
+export const scoutMode = (s: Season): ScoutMode => s.market?.scoutMode ?? 'normal';
+
+/** Change the scouting mode. It can be changed at any time and does not cost anything. */
+export function setScoutMode(s: Season, mode: ScoutMode): Season {
+  const m = marketOf(s);
+  const { scoutMode: _old, ...rest } = m;
+  void _old;
+  return { ...s, market: mode === 'normal' ? rest : { ...rest, scoutMode: mode } };
+}
+
+const lengthOf = (s: Season): number => assignmentLength(staffOf(s, s.sides[0].id).scout, scoutMode(s));
 
 const assignments = (s: Season): Deal[] => marketOf(s).deals.filter((d) => d.kind === 'scout');
 
 /** The assignment in progress: who is being watched and how many fixtures are left, or undefined. */
 export function activeAssignment(s: Season): { uid: string; left: number } | undefined {
-  const len = assignmentLength(staffOf(s, s.sides[0].id).scout);
+  if (scoutMode(s) === 'complete') return undefined;
+  const len = lengthOf(s);
   for (const d of assignments(s)) {
     const left = d.round + len - s.log.length;
     if (left > 0) return { uid: d.uid, left };
@@ -69,7 +87,8 @@ export function activeAssignment(s: Season): { uid: string; left: number } | und
 
 /** True once a scout has finished watching this player this season: his rating is then exact. */
 export function reportDone(s: Season, uid: string): boolean {
-  const len = assignmentLength(staffOf(s, s.sides[0].id).scout);
+  if (scoutMode(s) === 'complete') return true;
+  const len = lengthOf(s);
   return assignments(s).some((d) => d.uid === uid && d.round + len <= s.log.length);
 }
 
@@ -85,6 +104,7 @@ export function toggleShortlist(s: Season, uid: string): Season {
 /** Send the scout to watch one player of another club. One assignment at a time. */
 export function assign(s: Season, uid: string): BidResult {
   if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
+  if (scoutMode(s) === 'complete') return { ok: false, reason: 'Every player is already fully scouted.' };
   const id = s.sides[0].id;
   const target = s.sides
     .slice(1)

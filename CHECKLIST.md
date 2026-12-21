@@ -76,6 +76,7 @@
 ## 7. Original features still to build (each: game logic and tests, then its screen)
 
 - [x] Complete | Named heads for physio, fitness coach, assistant manager and chief scout: four repeatable candidates each season, signing fees, ability sets the department level, heads persist across summers (tests/staffing.test.ts). Firing, wages per person and the other staff roles (analysts, goalkeeping coach, doctor) are still open.
+- [x] Complete | Scouting modes: Normal, Faster (one fixture per watch) or Already scouted (every rating and attribute exact, no assignments), switchable any time on the scouting desk (tests/staffing.test.ts).
 - [x] Complete | Scouting desk: shortlist, one assignment at a time (length set by the scout's level), written reports (grade, fit against your weakest starter, price, value, confidence) and exact ratings once watched (tests/staffing.test.ts). Knowledge by country and recruitment meetings wait for the wider player pool.
 - [ ] Shortlists, rumours, deadline day and rival bids.
 - [ ] Negotiation stages, instalments, add-ons, sell-on and release clauses, swaps.
@@ -90,7 +91,7 @@
 - [ ] Club grounds on a grid: stands, training pitches, shop, hotel and more.
 - [ ] Classic mode, challenge scenarios, trophy room and fan mood.
 - [ ] Rest-of-the-world player pool for scouting.
-- [ ] Create a club: design your own club (name, short name, colours, badge from a set of shapes, home stadium name), pick a league and start in its bottom tier with a generated squad.
-- [ ] Generated-club careers: start a career with any generated club (levels 3 and 4 of each country) instead of only the real first and second tiers, with a generated squad and name.
+- [x] Complete | Create a club: name, short name, country and division level (3 to 5), generated squad and three generated rivals (tests/generate.test.ts). Custom badge shapes/colours and a stadium name are still open (the badge colour comes from the name).
+- [x] Complete | Generated-club careers: pick a country and division level 3, 4 or 5, choose one of six generated clubs (or roll a new set) and start; players rebuild from their uid so saves stay small. Promotion between divisions is not built.
 - [ ] Real club logos for the first division: optional logo files per club (the loader and `docs/governance/club-logos.md` are done; the files are the owner's to supply and clear the rights for).
 - [x] Complete | No limit on seasons: a 200-season career with hires and scouting stays valid and its save stops growing (tests/staffing.test.ts).

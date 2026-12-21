@@ -19,6 +19,9 @@ import {
   activeAssignment,
   assign,
   assignmentLength,
+  scoutMode,
+  setScoutMode,
+  type ScoutMode,
   fullReport,
   reportDone,
   scoutedRating,
@@ -62,15 +65,17 @@ export const scoutingView: View = {
     const list = s.market?.shortlist ?? [];
     const byUid = new Map(others(c).map((x) => [x.p.uid, x]));
     const listed = list.map((u) => byUid.get(u)).filter((x): x is { p: Starter; club: string } => !!x);
-    const range = SCOUT_ERROR[Math.max(0, Math.min(5, level))];
+    const mode = scoutMode(s);
+    const range = mode === 'complete' ? 0 : SCOUT_ERROR[Math.max(0, Math.min(5, level))];
     const best = others(c)
       .filter(({ p }) => !list.includes(p.uid))
       .sort((a, b) => valueOf(b.p) - valueOf(a.p))
       .slice(0, 8);
     page.mount(
       box,
-      `<div class="stats-row"><div class="stat"><span>Chief scout</span><b>${esc(head?.name ?? 'Interim head')}</b></div><div class="stat"><span>Network</span><b>${pips(level, 5)}</b></div><div class="stat"><span>Rating guesses are off by</span><b>${range ? '±' + range : 'nothing'}</b></div><div class="stat"><span>A watch takes</span><b>${assignmentLength(level)} fixtures</b></div></div>
-      ${active ? `<div class="card"><h4>Watching ${esc(names.get(active.uid) ?? 'a player')}</h4>${bar(((assignmentLength(level) - active.left) / assignmentLength(level)) * 100, 'build')}<p class="dim">${active.left} fixture${active.left === 1 ? '' : 's'} left. The rating becomes exact when the report arrives.</p></div>` : '<p class="dim">The scout is free. Open a player\'s report and send them to watch him for ' + money(ASSIGNMENT_COST) + '.</p>'}
+      `<div class="stats-row"><div class="stat"><span>Chief scout</span><b>${esc(head?.name ?? 'Interim head')}</b></div><div class="stat"><span>Network</span><b>${pips(level, 5)}</b></div><div class="stat"><span>Rating guesses are off by</span><b>${range ? '±' + range : 'nothing'}</b></div><div class="stat"><span>A watch takes</span><b>${mode === 'complete' ? 'No watching needed' : assignmentLength(level, mode) + ' fixture' + (assignmentLength(level, mode) === 1 ? '' : 's')}</b></div></div>
+      ${active ? `<div class="card"><h4>Watching ${esc(names.get(active.uid) ?? 'a player')}</h4>${bar(((assignmentLength(level, mode) - active.left) / assignmentLength(level, mode)) * 100, 'build')}<p class="dim">${active.left} fixture${active.left === 1 ? '' : 's'} left. The rating becomes exact when the report arrives.</p></div>` : mode === 'complete' ? '' : '<p class="dim">The scout is free. Open a player\'s report and send them to watch him for ' + money(ASSIGNMENT_COST) + '.</p>'}
+      <div class="seg" role="group" aria-label="Scouting mode">${(['normal', 'fast', 'complete'] as ScoutMode[]).map((m) => page.btn({ normal: 'Normal', fast: 'Faster', complete: 'Already scouted' }[m], () => void c.edit((old) => setScoutMode(old, m)), m === mode ? 'primary' : '')).join('')}</div><p class="dim">${mode === 'normal' ? "Reports take as long as your scout's level allows." : mode === 'fast' ? "A watch takes a single fixture whatever the scout's level." : 'Every player already has an exact rating: no assignments needed.'}</p>
       <h3>Shortlist (${listed.length})</h3><div class="cards">${listed.map(({ p, club }) => card(c, page, p, club, true)).join('') || '<p class="dim">Nobody yet. Add players from the list below or from Transfers.</p>'}</div>
       <h3>Worth watching</h3><div class="cards">${best.map(({ p, club }) => card(c, page, p, club, false)).join('')}</div>
       <p>${page.btn('Hire a better chief scout', () => c.open(hireScout))}</p>`,

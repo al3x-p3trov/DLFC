@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Scouting modes and new kinds of career.** Scouting can be Normal, Faster or Already scouted (exact ratings and attributes for everyone). A career can now start with a generated club from the third to fifth division of any country, or with a club you create yourself (name, short name, country, division level).
 - **Player screen.** Tap any player card in the career to see the six-number card, overall, all attributes by group, best positions, form, morale and today's rating, with scouting ranges for players you have not yet watched.
 - **Named staff and a scouting desk.** The physio, fitness coach, assistant manager and chief scout are now people you hire from four candidates each season; their ability sets the department level. Scouting has a shortlist, one assignment at a time, written player reports and exact ratings once a player has been watched. Optional club logo support (`data/logos.json`), with a rights note.
 - **Menu polish and match flow.** The main menu is four icon cards; Play, Settings and the career tiles carry line icons and fit a phone in landscape. A career match now opens on a line-up screen (both teams on a pitch), the result replays with a running clock, a played fixture returns to its result, and a finished season has a summary with top scorers.
