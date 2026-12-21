@@ -50,6 +50,11 @@ export function inbox(s: Season): Message[] {
         const h = parseHire(d.uid);
         if (d.to === club.id && h)
           out.push({ round, kind: 'staff', text: 'Hired ' + h.head.name + ' as ' + h.role + ' head (ability ' + h.head.ability + ') for ' + d.fee + 'k.' });
+      } else if (d.kind === 'advert') {
+        if (d.to === club.id) out.push({ round, kind: 'staff', text: 'You advertised the ' + d.uid + ' job. Applicants will arrive over the next matchdays.' });
+      } else if (d.kind === 'sack') {
+        if (d.to === club.id)
+          out.push({ round, kind: 'staff', text: 'You sacked your ' + d.uid + ' head and paid ' + d.fee + 'k. An interim head has taken over.' });
       } else if (d.kind === 'scout') {
         if (d.to === club.id) {
           const length = watchLength(s, d);

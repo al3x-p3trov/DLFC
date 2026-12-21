@@ -15,7 +15,20 @@
 import { describe, expect, it } from 'vitest';
 import { createSeason, next, record, rollover, type Season } from '../src/game/league';
 import { balance, marketOf, parseHire, staffOf } from '../src/game/market';
-import { candidates, headsOf, hire, PEOPLE_ROLES } from '../src/game/staffing';
+import {
+  advertise,
+  applicants,
+  applicantsDue,
+  candidates,
+  headsOf,
+  hire,
+  MAX_APPLICANTS,
+  PEOPLE_ROLES,
+  sack,
+  severance,
+  ADVERT_COST,
+  type PeopleRole,
+} from '../src/game/staffing';
 import {
   activeAssignment,
   assign,
@@ -62,6 +75,13 @@ const play = (s: Season, n: number): Season => {
   return s;
 };
 
+/** Advertise a job and let every applicant arrive. */
+const advertised = (s: Season, role: PeopleRole): Season => {
+  const r = advertise(s, s.sides[0].id, role);
+  if (!r.ok) throw Error(r.reason);
+  return play(r.season, 12);
+};
+
 describe('named staff', () => {
   it('offers four repeatable candidates per people department', () => {
     const s = fresh();
@@ -78,19 +98,19 @@ describe('named staff', () => {
   });
 
   it('hires a better head: level rises, fee is paid and the name is recorded', () => {
-    const s = fresh();
+    const s = advertised(fresh(), 'physio');
     const id = s.sides[0].id;
     const best = candidates(s, 'physio').sort((a, b) => b.level - a.level)[0];
     expect(best.level).toBeGreaterThan(staffOf(s, id).physio);
     const r = hire(s, id, best.id);
     if (!r.ok) throw Error(r.reason);
     expect(staffOf(r.season, id).physio).toBe(best.level);
-    expect(balance(r.season, id)).toBe(balance(s, id) - best.fee);
+    expect(marketOf(r.season).deals.at(-1)).toMatchObject({ kind: 'hire', fee: best.fee });
     expect(headsOf(r.season).physio?.name).toBe(best.name);
   });
 
   it('refuses a worse head, a second hire of the same person, a stranger and a broke club', () => {
-    const s = fresh();
+    const s = advertised(fresh(), 'coach');
     const id = s.sides[0].id;
     const best = candidates(s, 'coach').sort((a, b) => b.level - a.level)[0];
     const r = hire(s, id, best.id);
@@ -104,12 +124,12 @@ describe('named staff', () => {
   });
 
   it('keeps the head and level through the summer and still validates', () => {
-    const s = fresh();
+    const s = advertised(fresh(), 'scout');
     const id = s.sides[0].id;
     const best = candidates(s, 'scout').sort((a, b) => b.level - a.level)[0];
     const r = hire(s, id, best.id);
     if (!r.ok) throw Error(r.reason);
-    const next1 = rollover(play(r.season, 12));
+    const next1 = rollover(r.season);
     expect(staffOf(next1, id).scout).toBe(best.level);
     expect(headsOf(next1).scout?.name).toBe(best.name);
     expect(() => validateSave(JSON.parse(JSON.stringify(next1)))).not.toThrow();
@@ -120,6 +140,80 @@ describe('named staff', () => {
     const m = marketOf(s);
     const bad = { ...s, market: { ...m, deals: [{ kind: 'hire', uid: 'physio|99|<b>', from: s.sides[0].id, to: s.sides[0].id, fee: 10, round: 0 }] } };
     expect(() => validateSave(JSON.parse(JSON.stringify(bad)))).toThrow();
+  });
+});
+
+describe('advertising and sacking', () => {
+  it('has no applicants until the job is advertised, then they arrive one a matchday', () => {
+    const s = fresh();
+    const id = s.sides[0].id;
+    expect(applicants(s, 'physio')).toEqual([]);
+    expect(hire(s, id, candidates(s, 'physio')[3].id)).toMatchObject({ ok: false });
+    const ad = advertise(s, id, 'physio');
+    if (!ad.ok) throw Error(ad.reason);
+    expect(balance(ad.season, id)).toBe(balance(s, id) - ADVERT_COST);
+    expect(applicants(ad.season, 'physio')).toHaveLength(1);
+    expect(applicantsDue(ad.season, 'physio')).toBe(MAX_APPLICANTS - 1);
+    let later = ad.season;
+    const seen: number[] = [];
+    for (let i = 0; i < 24 && applicants(later, 'physio').length < MAX_APPLICANTS; i++) {
+      later = play(later, 1);
+      seen.push(applicants(later, 'physio').length);
+    }
+    expect(applicants(later, 'physio')).toHaveLength(MAX_APPLICANTS);
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(applicantsDue(later, 'physio')).toBe(0);
+    expect(advertise(ad.season, id, 'physio').ok).toBe(false);
+    expect(applicants(ad.season, 'coach')).toEqual([]);
+  });
+  it('cannot hire an applicant who has not arrived yet', () => {
+    const s = fresh();
+    const ad = advertise(s, s.sides[0].id, 'coach');
+    if (!ad.ok) throw Error(ad.reason);
+    const last = candidates(ad.season, 'coach')[3];
+    expect(hire(ad.season, s.sides[0].id, last.id).ok).toBe(false);
+  });
+  it('sacks a head for severance, drops to an interim level 1, keeps it through the summer and validates', () => {
+    const s0 = advertised(fresh(), 'physio');
+    const id = s0.sides[0].id;
+    const best = candidates(s0, 'physio').sort((a, b) => b.level - a.level)[0];
+    const h = hire(s0, id, best.id);
+    if (!h.ok) throw Error(h.reason);
+    expect(staffOf(h.season, id).physio).toBeGreaterThan(1);
+    const fee = severance(h.season, 'physio');
+    expect(fee).toBeGreaterThan(0);
+    const r = sack(h.season, id, 'physio');
+    if (!r.ok) throw Error(r.reason);
+    expect(staffOf(r.season, id).physio).toBe(1);
+    expect(headsOf(r.season).physio).toBeUndefined();
+    expect(marketOf(r.season).deals.at(-1)).toMatchObject({ kind: 'sack', fee });
+    expect(inbox(r.season).some((m) => /sacked your physio/.test(m.text))).toBe(true);
+    expect(sack(r.season, id, 'physio').ok).toBe(false);
+    const next1 = rollover(r.season);
+    expect(staffOf(next1, id).physio).toBe(1);
+    expect(headsOf(next1).physio).toBeUndefined();
+    expect(() => validateSave(JSON.parse(JSON.stringify(next1)))).not.toThrow();
+    // A better head can be hired again after the advert.
+    const again = advertised(next1, 'physio');
+    const pick = candidates(again, 'physio').sort((a, b) => b.level - a.level)[0];
+    expect(hire(again, id, pick.id).ok).toBe(pick.level > 1);
+  });
+  it('refuses to sack when broke, when unemployed or for a facility, and rejects bad deals in a save', () => {
+    const s = fresh();
+    const id = s.sides[0].id;
+    const poor = { ...s, market: { ...marketOf(s), budgets: { ...marketOf(s).budgets, [id]: 0 } } };
+    expect(sack(poor, id, 'coach')).toMatchObject({ ok: false });
+    expect(sack({ ...s, unemployed: true } as Season, id, 'coach').ok).toBe(false);
+    expect(sack(s, id, 'academy' as PeopleRole).ok).toBe(false);
+    expect(advertise(poor, id, 'coach').ok).toBe(false);
+    const m = marketOf(s);
+    for (const bad of [
+      { kind: 'sack', uid: 'nobody' },
+      { kind: 'advert', uid: '<b>' },
+    ]) {
+      const broken = { ...s, market: { ...m, deals: [{ ...bad, from: id, to: id, fee: 5, round: 0 }] } };
+      expect(() => validateSave(JSON.parse(JSON.stringify(broken)))).toThrow();
+    }
   });
 });
 
@@ -138,7 +232,10 @@ describe('scouting', () => {
   });
 
   it('announces the agreed watch length and keeps it after a scout hire', () => {
-    const s = fresh();
+    const s0 = fresh();
+    const ad = advertise(s0, s0.sides[0].id, 'scout');
+    if (!ad.ok) throw Error(ad.reason);
+    const s = play(ad.season, 6);
     const p = target(s);
     const r = assign(s, p.uid);
     if (!r.ok) throw Error(r.reason);
@@ -212,12 +309,20 @@ describe('no season cap', () => {
     let s = fresh();
     let sizeAt50 = 0;
     for (let year = 1; year <= 200; year++) {
-      const best = candidates(s, PEOPLE_ROLES[year % 4]).sort((a, b) => b.level - a.level)[0];
-      const h = hire(s, s.sides[0].id, best.id);
-      if (h.ok) s = h.season;
+      const role = PEOPLE_ROLES[year % 4];
+      const ad = advertise(s, s.sides[0].id, role);
+      if (ad.ok) s = ad.season;
       const w = assign(s, squadOf(s.sides[1])[3].uid);
       if (w.ok) s = w.season;
-      s = rollover(play(s, 12));
+      s = play(s, 12);
+      const best = candidates(s, role).sort((a, b) => b.level - a.level)[0];
+      const h = hire(s, s.sides[0].id, best.id);
+      if (h.ok) s = h.season;
+      if (year % 7 === 0) {
+        const fired = sack(s, s.sides[0].id, role);
+        if (fired.ok) s = fired.season;
+      }
+      s = rollover(s);
       expect(s.year).toBe(year + 1);
       if (year === 50) sizeAt50 = JSON.stringify(s).length;
     }

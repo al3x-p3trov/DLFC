@@ -44,7 +44,21 @@ import { promoteFirst, promoteTeam, teamsOf } from '../../game/academyActions';
 import { yearsLeft } from '../../game/contracts';
 import { conditionOf, MENTALITIES, missingCover } from '../../game/condition';
 import { bar, esc, money, pips, ring, roleGroup, Page } from './kit';
-import { candidates, headsOf, hire, JOB_TITLES, PEOPLE_ROLES, type PeopleRole } from '../../game/staffing';
+import {
+  ADVERT_COST,
+  advertise,
+  advertOf,
+  applicants,
+  applicantsDue,
+  headsOf,
+  hire,
+  JOB_TITLES,
+  MAX_APPLICANTS,
+  PEOPLE_ROLES,
+  sack,
+  severance,
+  type PeopleRole,
+} from '../../game/staffing';
 import type { View } from './shell';
 import { trainingView } from './training';
 import { lineupView } from './lineup';
@@ -111,6 +125,8 @@ export const financesView: View = {
     const label = (d: { kind: string; uid: string; from: string; to: string }) => {
       if (d.kind === 'staff') return 'Upgrade: ' + (STAFF_LABELS[d.uid as StaffRole] ?? d.uid);
       if (d.kind === 'hire') return 'Hired ' + (d.uid.split('|')[2] ?? 'staff');
+      if (d.kind === 'advert') return 'Advert: ' + (STAFF_LABELS[d.uid as StaffRole] ?? d.uid);
+      if (d.kind === 'sack') return 'Severance: ' + (STAFF_LABELS[d.uid as StaffRole] ?? d.uid);
       if (d.kind === 'scout') return 'Scouting: ' + (names.get(d.uid) ?? 'a player');
       return { transfer: 'Transfer', loan: 'Loan', renewal: 'Renewal', free: 'Free signing' }[d.kind] + ': ' + (names.get(d.uid) ?? d.uid);
     };
@@ -241,33 +257,46 @@ export const staffView: View = {
         const people = (PEOPLE_ROLES as readonly string[]).includes(role);
         const head = headsOf(s)[role];
         if (people)
-          return `<div class="card dept"><h4>${esc(JOB_TITLES[role as PeopleRole])}</h4><p><b>${esc(head?.name ?? 'Interim head')}</b> <span class="dim">${head ? 'ability ' + head.ability : 'club appointee'}</span></p>${pips(level, MAX_STAFF_LEVEL)}<p class="dim">${esc(EFFECTS[role])}</p>${level >= MAX_STAFF_LEVEL ? p.btn('Top level', () => {}, '', true) : p.btn('Find a better one', () => c.open(hireView(role as PeopleRole)), 'primary')}</div>`;
+          return `<div class="card dept"><h4>${esc(JOB_TITLES[role as PeopleRole])}</h4><p><b>${esc(head?.name ?? 'Interim head')}</b> <span class="dim">${head ? 'ability ' + head.ability : 'club appointee'}</span></p>${pips(level, MAX_STAFF_LEVEL)}<p class="dim">${esc(EFFECTS[role])}</p>${p.btn('Open the job', () => c.open(hireView(role as PeopleRole)), 'primary')}</div>`;
         return `<div class="card dept"><h4>${esc(STAFF_LABELS[role])}</h4>${pips(level, MAX_STAFF_LEVEL)}<p class="dim">${esc(EFFECTS[role])}</p>${action}</div>`;
       }).join('')}</div>`,
     );
   },
 };
 
-/** Candidates for one people department: name, ability, the level they would give and the fee. */
+/** One people department: the current head, the advertisement, the applicants so far and sacking. */
 export const hireView = (role: PeopleRole): View => ({
-  title: 'Hire: ' + JOB_TITLES[role],
+  title: JOB_TITLES[role],
   render(box, c) {
     const p = new Page();
     const s = c.s;
     const me = s.sides[0];
     const level = staffOf(s, me.id)[role];
     const head = headsOf(s)[role];
+    const advertised = advertOf(s, role);
+    const due = applicantsDue(s, role);
+    const list = applicants(s, role);
+    const people = list
+      .map((x) => {
+        const better = x.level > level;
+        return `<div class="pcard mid"><span class="role">APPLICANT</span><b>${esc(x.name)}</b><span class="ovr">${x.ability}</span><small>Gives level ${x.level} ${better ? '(+' + (x.level - level) + ')' : '(no gain)'}</small>${pips(x.level, MAX_STAFF_LEVEL)}${p.btn('Hire ' + money(x.fee), () => void c.deal((old) => hire(old, me.id, x.id)), better ? 'primary' : '', !better || c.preview)}</div>`;
+      })
+      .join('');
+    const open = !head;
     p.mount(
       box,
-      `<p class="dim">Now: <b>${esc(head?.name ?? 'Interim head')}</b>, level ${level}. Budget ${money(balance(s, me.id))}. A new head only helps if the level is higher.</p><div class="cards">${candidates(
-        s,
-        role,
-      )
-        .map((x) => {
-          const better = x.level > level;
-          return `<div class="pcard mid"><span class="role">${esc(JOB_TITLES[role].toUpperCase())}</span><b>${esc(x.name)}</b><span class="ovr">${x.ability}</span><small>Gives level ${x.level} ${better ? '(+' + (x.level - level) + ')' : '(no gain)'}</small>${pips(x.level, MAX_STAFF_LEVEL)}${p.btn('Hire ' + money(x.fee), () => void c.deal((old) => hire(old, me.id, x.id)), better ? 'primary' : '', !better)}</div>`;
-        })
-        .join('')}</div>`,
+      `<p class="dim">Budget ${money(balance(s, me.id))}. A new head only helps if the level is higher than now (level ${level}).</p>
+      <div class="card dept"><h4>${esc(JOB_TITLES[role])}</h4>
+        <p><b>${esc(head?.name ?? (open ? 'Interim head' : ''))}</b> <span class="dim">${head ? 'ability ' + head.ability : 'club appointee'}</span></p>${pips(level, MAX_STAFF_LEVEL)}
+        <p class="dim">${esc(EFFECTS[role])}</p>
+        ${c.preview ? '' : `<div class="row">${p.btn(advertised ? 'Advertised' : 'Advertise the job ' + money(ADVERT_COST), () => void c.deal((old) => advertise(old, me.id, role)), 'primary', !!advertised)}${p.btn('Sack ' + money(severance(s, role)), () => void c.deal((old) => sack(old, me.id, role)), '', level <= 1 && !head)}</div>`}
+      </div>
+      <h3>Applicants</h3>
+      ${
+        advertised
+          ? `<p class="dim">${list.length} of ${MAX_APPLICANTS} have applied${due ? '. The rest arrive over the next ' + due + (due === 1 ? ' matchday.' : ' matchdays.') : '.'}</p><div class="cards">${people}</div>`
+          : '<p class="dim">Nobody has applied. Advertise the job and people will answer over the next few matchdays.</p>'
+      }`,
     );
   },
 });

@@ -17,6 +17,7 @@
  */
 
 import { hash } from './condition';
+import { elapsedMatchdays } from './fixtures';
 import type { Season } from './league';
 import { balance, levelOfAbility, marketOf, parseHire, staffOf, upgradeCost, type BidResult, type Deal, type Head, type StaffRole } from './market';
 
@@ -72,13 +73,68 @@ export function headsOf(s: Season): Partial<Record<StaffRole, Head>> {
   const m = marketOf(s);
   const heads = { ...m.heads };
   for (const d of m.deals) {
-    const h = d.kind === 'hire' && d.to === s.sides[0].id ? parseHire(d.uid) : undefined;
+    if (d.to !== s.sides[0].id) continue;
+    const h = d.kind === 'hire' ? parseHire(d.uid) : undefined;
     if (h) heads[h.role] = h.head;
+    if (d.kind === 'sack') delete heads[d.uid as StaffRole];
   }
   return heads;
 }
 
-/** The four candidates for a department this season: a repeatable spread around the current head. */
+/** Cost in k of an advertisement for a vacancy. */
+export const ADVERT_COST = 30;
+/** Applicants who answer one advertisement, and how fast: the first at once, then one more each matchday. */
+export const MAX_APPLICANTS = 4;
+
+/** The advertisement for a department placed this season, if any. */
+export const advertOf = (s: Season, role: PeopleRole): Deal | undefined => marketOf(s).deals.find((d) => d.kind === 'advert' && d.uid === role);
+
+/** Matchdays until the last applicant arrives, or 0 when all have (or nothing is advertised). */
+export function applicantsDue(s: Season, role: PeopleRole): number {
+  const ad = advertOf(s, role);
+  return ad ? Math.max(0, MAX_APPLICANTS - 1 - elapsedMatchdays(s, ad.round)) : 0;
+}
+
+/** Severance in k for sacking the head of a department. */
+export const severance = (s: Season, role: PeopleRole): number =>
+  Math.round(((headsOf(s)[role]?.ability ?? staffOf(s, s.sides[0].id)[role] * 4 - 2) * 5) / 5) * 5;
+
+/** Place an advertisement for a department head; applicants then arrive over the next matchdays. */
+export function advertise(s: Season, clubId: string, role: PeopleRole): BidResult {
+  if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
+  if (!(PEOPLE_ROLES as readonly string[]).includes(role)) return { ok: false, reason: 'No such department.' };
+  if (advertOf(s, role)) return { ok: false, reason: 'You have already advertised this job.' };
+  if (balance(s, clubId) < ADVERT_COST) return { ok: false, reason: 'Not enough money. An advert costs ' + ADVERT_COST + 'k.' };
+  const market = marketOf(s);
+  const deal: Deal = { kind: 'advert', uid: role, from: clubId, to: clubId, fee: ADVERT_COST, round: s.log.length };
+  return {
+    ok: true,
+    season: { ...s, market: { ...market, deals: [...market.deals, deal] } },
+    message: 'Advertised the ' + JOB_TITLES[role].toLowerCase() + ' job.',
+  };
+}
+
+/** Sack the head of a department: severance is paid and an interim head (level 1) takes over until you hire. */
+export function sack(s: Season, clubId: string, role: PeopleRole): BidResult {
+  if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
+  if (!(PEOPLE_ROLES as readonly string[]).includes(role)) return { ok: false, reason: 'No such department.' };
+  if (staffOf(s, clubId)[role] <= 1 && !headsOf(s)[role]) return { ok: false, reason: 'There is only an interim head in this job.' };
+  const fee = severance(s, role);
+  if (balance(s, clubId) < fee) return { ok: false, reason: 'Not enough money. Severance is ' + fee + 'k.' };
+  const market = marketOf(s);
+  const name = headsOf(s)[role]?.name ?? 'the head';
+  const deal: Deal = { kind: 'sack', uid: role, from: clubId, to: clubId, fee, round: s.log.length };
+  return { ok: true, season: { ...s, market: { ...market, deals: [...market.deals, deal] } }, message: 'Sacked ' + name + ' for ' + fee + 'k.' };
+}
+
+/** Applicants who have answered your advertisement so far (none before you advertise). */
+export function applicants(s: Season, role: PeopleRole): Candidate[] {
+  const ad = advertOf(s, role);
+  if (!ad) return [];
+  return candidates(s, role).slice(0, Math.min(MAX_APPLICANTS, 1 + elapsedMatchdays(s, ad.round)));
+}
+
+/** The four possible candidates for a department this season: a repeatable spread around the current head. */
 export function candidates(s: Season, role: PeopleRole): Candidate[] {
   const level = staffOf(s, s.sides[0].id)[role];
   const base = headsOf(s)[role]?.ability ?? level * 4 - 2;
@@ -95,8 +151,8 @@ export function hire(s: Season, clubId: string, id: string): BidResult {
   if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
   const parsed = parseHire(id);
   const person =
-    parsed && (PEOPLE_ROLES as readonly string[]).includes(parsed.role) ? candidates(s, parsed.role as PeopleRole).find((c) => c.id === id) : undefined;
-  if (!person) return { ok: false, reason: 'That person is not available.' };
+    parsed && (PEOPLE_ROLES as readonly string[]).includes(parsed.role) ? applicants(s, parsed.role as PeopleRole).find((c) => c.id === id) : undefined;
+  if (!person) return { ok: false, reason: 'That person has not applied. Advertise the job first.' };
   if (marketOf(s).deals.some((d) => d.kind === 'hire' && d.uid === id)) return { ok: false, reason: 'Already hired.' };
   if (person.level <= staffOf(s, clubId)[person.role])
     return { ok: false, reason: 'No improvement on your current ' + JOB_TITLES[person.role].toLowerCase() + '.' };

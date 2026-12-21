@@ -144,9 +144,9 @@
 - [x] Complete | Large academies (dozens of players) for big clubs; mid clubs run a few groups; small clubs may have none; each academy level opens a team (tests/youth.test.ts).
 
 ### 8.7 Staff
-- [ ] Role screen per role: appointed staff, open slots, place an advertisement.
-- [ ] Applicants arrive over the next days; hire one.
-- [ ] Fire a staff member from the role screen.
+- [x] Complete | Role screen per role: appointed staff, open slots, place an advertisement (tests/staffing.test.ts; browser: Head physio screen, advert placed).
+- [x] Complete | Applicants arrive over the next days; hire one (one at once, one more each matchday, four in all; tests/staffing.test.ts).
+- [x] Complete | Fire a staff member from the role screen (severance paid, interim head at level 1; tests/staffing.test.ts).
 
 ### 8.8 Finances and stadium
 - [ ] Ledger of every money movement.

@@ -62,7 +62,7 @@ export type Staff = Record<StaffRole, number>;
 
 /** One signed deal. `staff` deals use `uid` for the role name and `to` for the club; `from` is the same club. */
 export interface Deal {
-  kind: 'transfer' | 'loan' | 'staff' | 'renewal' | 'free' | 'hire' | 'scout';
+  kind: 'transfer' | 'loan' | 'staff' | 'renewal' | 'free' | 'hire' | 'scout' | 'advert' | 'sack';
   uid: string;
   from: string;
   to: string;
@@ -75,7 +75,7 @@ export interface Deal {
 }
 
 /** Deal kinds where the club only spends money and nobody else is paid. */
-const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free', 'hire', 'scout'];
+const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack'];
 
 /** Starting position of a season's money and staff, by club id. */
 /** A department head hired by name: ability 1 to 20 sets the department level. */
@@ -202,6 +202,10 @@ export function staffOf(s: Season, clubId: string, settled = false): Staff {
   const m = marketOf(s);
   const staff = { ...START_STAFF, ...m.staff[clubId] };
   for (const d of m.deals) {
+    if (d.kind === 'sack' && d.to === clubId) {
+      if ((STAFF_ROLES as readonly string[]).includes(d.uid)) staff[d.uid as StaffRole] = 1;
+      continue;
+    }
     if (d.kind === 'hire' && d.to === clubId) {
       const h = parseHire(d.uid);
       if (h) staff[h.role] = Math.max(staff[h.role], levelOfAbility(h.head.ability));
@@ -459,6 +463,7 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
   for (const d of m.deals) {
     const h = d.kind === 'hire' ? parseHire(d.uid) : undefined;
     if (h && d.to === s.sides[0].id) heads[h.role] = h.head;
+    if (d.kind === 'sack' && d.to === s.sides[0].id) delete heads[d.uid as StaffRole];
   }
   return {
     sides: traded.sides,
@@ -545,7 +550,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
   if (Array.isArray(m.pool)) for (const p of m.pool) if (typeof p?.uid === 'string') known.add(p.uid);
   for (const d of m.deals) {
     const ok =
-      ['transfer', 'loan', 'staff', 'renewal', 'free', 'hire', 'scout'].includes(d?.kind) &&
+      ['transfer', 'loan', 'staff', 'renewal', 'free', 'hire', 'scout', 'advert', 'sack'].includes(d?.kind) &&
       (clubIds.has(d.from) || ((d.kind === 'transfer' || d.kind === 'loan') && typeof d.from === 'string' && d.from.length > 0 && d.from.length < 400)) &&
       clubIds.has(d.to) &&
       Number.isFinite(d.fee) &&
@@ -553,7 +558,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       Number.isInteger(d.round) &&
       d.round >= 0 &&
       (d.watchLength === undefined || (d.kind === 'scout' && Number.isInteger(d.watchLength) && d.watchLength >= 1 && d.watchLength <= 4)) &&
-      (d.kind === 'staff'
+      (d.kind === 'staff' || d.kind === 'advert' || d.kind === 'sack'
         ? (STAFF_ROLES as readonly string[]).includes(d.uid) && d.from === d.to
         : d.kind === 'hire'
           ? parseHire(d.uid) !== undefined && d.from === d.to
