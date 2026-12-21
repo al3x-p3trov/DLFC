@@ -13,7 +13,18 @@
 import { describe, expect, it } from 'vitest';
 import { createSeason, setFormation, type Season } from '../src/game/league';
 import { validateSave } from '../src/game/leagueSave';
-import { captainOf, deleteLineup, loadLineup, lineupsOf, MAX_LINEUPS, saveLineup, setCaptain } from '../src/game/lineups';
+import {
+  rankMismatches,
+  rankOfPlayer,
+  setRank,
+  captainOf,
+  deleteLineup,
+  loadLineup,
+  lineupsOf,
+  MAX_LINEUPS,
+  saveLineup,
+  setCaptain,
+} from '../src/game/lineups';
 import { squadOf } from '../src/game/market';
 import { selectSide, type Member } from '../src/sim/clubs';
 
@@ -114,5 +125,22 @@ describe('captain', () => {
     expect(() => validateSave(JSON.parse(JSON.stringify(named)))).not.toThrow();
     expect(captainOf(ok(setCaptain(named, undefined)).season)).toBeUndefined();
     expect(setCaptain(s, 'nobody').ok).toBe(false);
+  });
+});
+
+describe('squad ranks', () => {
+  it('suggests ranks by rating, lets the manager override them, and validates saves', () => {
+    const s = fresh();
+    const squad = squadOf(s.sides[0]).sort((a, b) => a.uid.localeCompare(b.uid));
+    const ranks = new Set(squad.map((p) => rankOfPlayer(s, p.uid)));
+    expect(ranks.has('key')).toBe(true);
+    const who = squad[0];
+    const set = ok(setRank(s, who.uid, 'prospect')).season;
+    expect(rankOfPlayer(set, who.uid)).toBe('prospect');
+    expect(() => validateSave(JSON.parse(JSON.stringify(set)))).not.toThrow();
+    expect(setRank(s, 'nobody', 'key').ok).toBe(false);
+    expect(setRank(s, who.uid, 'star' as never).ok).toBe(false);
+    expect(() => validateSave(JSON.parse(JSON.stringify({ ...s, ranks: { x: 'star' } })))).toThrow();
+    expect(rankMismatches(s)).toEqual([]);
   });
 });

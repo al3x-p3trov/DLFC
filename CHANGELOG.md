@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Squad ranks.** Mark each player Key player, First team, Rotation or Prospect on the squad screen (suggested from his rating); a key player left out of the last match is flagged.
 - **Saved line-ups and a captain.** Keep up to five line-ups (formation and eleven) and load them later; players who have left are replaced by the best of their role. Name a captain from the tactics screen; he is shown on the pre-match screen.
 
 ### Changed

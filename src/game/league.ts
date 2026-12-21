@@ -76,6 +76,8 @@ export type Season = {
   lineups?: { name: string; formation: number; starters: string[] }[];
   /** The captain's uid, if the manager named one. */
   captain?: string;
+  /** Squad ranks the manager set, by uid (see `lineups.ts`). */
+  ranks?: Record<string, 'key' | 'first' | 'rotation' | 'prospect'>;
 };
 /** Squad condition after the results recorded so far. */
 export function conditionAt(s: Season): ConditionBook {

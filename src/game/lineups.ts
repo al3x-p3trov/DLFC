@@ -96,6 +96,41 @@ export function loadLineup(s: Season, at: number): Result {
   };
 }
 
+/** How important the manager says a player is. */
+export const SQUAD_RANKS = ['key', 'first', 'rotation', 'prospect'] as const;
+export type SquadRank = (typeof SQUAD_RANKS)[number];
+
+/** Display names of the squad ranks. */
+export const RANK_NAMES: Record<SquadRank, string> = { key: 'Key player', first: 'First team', rotation: 'Rotation', prospect: 'Prospect' };
+
+/** The rank the manager gave a player, or the one his rating suggests (best 3 key, next 8 first team, next 15 rotation, the rest prospect). */
+export function rankOfPlayer(s: Season, uid: string): SquadRank {
+  const set = s.ranks?.[uid];
+  if (set) return set;
+  const ordered = [...squadOf(s.sides[0])].sort((a, b) => ovrOf(b) - ovrOf(a) || a.uid.localeCompare(b.uid));
+  const at = ordered.findIndex((p) => p.uid === uid);
+  return at < 3 ? 'key' : at < 11 ? 'first' : at < 26 ? 'rotation' : 'prospect';
+}
+
+/** Give a player a squad rank; choosing the one he already has by rating clears the setting. */
+export function setRank(s: Season, uid: string, rank: SquadRank): Result {
+  if (!SQUAD_RANKS.includes(rank)) return { ok: false, reason: 'Unknown rank.' };
+  if (!squadOf(s.sides[0]).some((p) => p.uid === uid)) return { ok: false, reason: 'He is not in your squad.' };
+  return { ok: true, season: { ...s, ranks: { ...s.ranks, [uid]: rank } } };
+}
+
+/** Key players who were left out of the last match this club played: worth a look. */
+export function rankMismatches(s: Season): { uid: string; note: string }[] {
+  const reports = s.log[s.log.length - 1]?.reports ?? [];
+  const mine = new Set(squadOf(s.sides[0]).map((p) => p.uid));
+  const mineReports = reports.filter((r) => mine.has(r.uid));
+  if (!mineReports.length) return [];
+  const played = new Set(mineReports.filter((r) => r.minutes > 0).map((r) => r.uid));
+  return squadOf(s.sides[0])
+    .filter((p) => rankOfPlayer(s, p.uid) === 'key' && !played.has(p.uid))
+    .map((p) => ({ uid: p.uid, note: p.name + ' is a key player but did not play last time.' }));
+}
+
 /** Name the captain from the squad, or clear him with `undefined`. */
 export function setCaptain(s: Season, uid: string | undefined): Result {
   if (uid !== undefined && !squadOf(s.sides[0]).some((p) => p.uid === uid)) return { ok: false, reason: 'He is not in your squad.' };
@@ -106,6 +141,15 @@ export function setCaptain(s: Season, uid: string | undefined): Result {
 
 /** The captain, if he is still at the club. */
 export const captainOf = (s: Season): Starter | undefined => squadOf(s.sides[0]).find((p) => p.uid === s.captain);
+
+/** Throw unless saved ranks are well formed. */
+export function validateRanks(value: unknown): void {
+  if (value === undefined) return;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid ranks');
+  for (const [uid, rank] of Object.entries(value as Record<string, unknown>)) {
+    if (uid.length === 0 || uid.length > 64 || !SQUAD_RANKS.includes(rank as SquadRank)) throw Error('Invalid ranks');
+  }
+}
 
 /** Throw unless saved line-ups are well formed. */
 export function validateLineups(value: unknown, format: Season['format']): void {
