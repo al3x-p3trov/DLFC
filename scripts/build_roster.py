@@ -1,10 +1,10 @@
-"""Build the private Dream FC roster outside the game and its web root."""
+"""Build the DLFC player roster (public/data/players.json) from the combined source CSV, which is kept outside the repository."""
 import csv
 import json
 from pathlib import Path
 
 base = Path.home() / "Downloads/INFO/Combined"
-out = base / "DreamFC-V2/players.json"
+out = base / "DreamFC-V2/players.json"  # then copy to public/data/players.json
 from collections import Counter, defaultdict
 import unicodedata
 

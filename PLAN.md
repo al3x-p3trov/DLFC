@@ -8,7 +8,7 @@ Run npm.cmd run build and then python -m http.server 8771 --bind 127.0.0.1 --dir
 
 ## 2. Establish the player database
 
-Run python scripts/build_roster.py after replacing the combined CSV. Open Squads and select Downloads/INFO/Combined/DreamFC-V2/players.json. The preview lasts until reload. Keep personal data outside Git and dist. Use fictional squads for a shareable build. Verify rights before any distribution.
+Run python scripts/build_roster.py after replacing the combined CSV, then copy the result to public/data/players.json. The game loads it automatically (Squads, Career). The repository owner chose to bundle the real-name database; the rights note is in docs/governance/player-database.md.
 
 Retain FM player IDs, 47 technical, physical, mental and goalkeeper attributes and one highest-rated position for the preview. Next preserve all position ratings, stable team IDs, loans and reserve affiliations. Audit short squads before selection. Review FC candidate matches by identity before using overall and six category ratings. Keep unconfirmed links separate.
 

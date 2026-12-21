@@ -1,17 +1,17 @@
 {
-  "name": "open-clutch-xi",
+  "name": "dlfc",
   "private": true,
   "version": "0.1.1",
-  "description": "Open Clutch XI: a free, open-source 3D football game for the browser, played against the computer. Built with Three.js and TypeScript.",
+  "description": "DLFC: a free, open-source 3D football game for the browser with real squads, a club career and cups. Built on Open Clutch XI with Three.js and TypeScript.",
   "license": "EPL-2.0",
   "author": "Christopher Guindon",
-  "homepage": "https://github.com/chrisguindon/open-clutch-xi#readme",
+  "homepage": "https://al3x-p3trov.github.io/DLFC/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/chrisguindon/open-clutch-xi"
+    "url": "https://github.com/al3x-p3trov/DLFC"
   },
   "bugs": {
-    "url": "https://github.com/chrisguindon/open-clutch-xi/issues"
+    "url": "https://github.com/al3x-p3trov/DLFC/issues"
   },
   "type": "module",
   "scripts": {

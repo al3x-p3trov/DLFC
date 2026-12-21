@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **New menu, DLFC branding and a bundled player database.** The main menu is now Play, Career, Settings and About. Play holds Kick Off, the XI Nations Cup, Penalty shootout, Practice, Tutorial, Squads, Teams & options and Records; Settings holds Settings and How to play; About is short, with credits and links to Open Clutch XI and DLFC. Career has its own screen with country, league and club pickers. The game is renamed DLFC and ships `data/players.json`, which loads automatically with no file to choose.
 - **Contract wages and computer free agents.** A longer contract costs a higher weekly wage (renewing raises it). Computer clubs now sign the best free agents you leave unsigned, paying a signing bonus.
 - **11v11 radar.** Full-size pitches get a larger radar with penalty and goal areas (also on phones in landscape), and the 11v11 camera is about 5% closer.
 - **Handling changes.** The 11v11 camera sits closer to the action. A human dribbler's touches are shorter so the ball stays at the feet, and a human defender is much more likely to trap an intercepted pass. Touch controls gain a Sprint / Skill button: hold to sprint, tap to do a skill move when attacking (the Switch button on defence was already there).

@@ -1,148 +1,65 @@
-# Open Clutch XI
+# DLFC
 
-**A free, open-source 3D football game for the browser, built with TypeScript, Three.js and a lot of AI assistance. Play it, read it, find what's wrong with it, and help make it better.**
+**A free, open-source 3D football game for the browser, with real squads and a club career. Play it at <https://al3x-p3trov.github.io/DLFC/>.**
 
-![The Open Clutch XI main menu, with the stadium and players behind it](public/social-card.jpg)
+DLFC is built on top of [**Open Clutch XI**](https://github.com/chrisguindon/open-clutch-xi) by [Christopher Guindon](https://www.chrisguindon.com/about/): the football simulation, physics, AI, rendering and most of the engine come from that project. Thank you to Christopher for the amazing work and for sharing it openly. Powered by Open Clutch XI.
 
-Source code: https://github.com/chrisguindon/open-clutch-xi · Licence: [EPL-2.0](LICENSE) · Status: in development, working towards a first release (0.1.0)
+Source: <https://github.com/al3x-p3trov/DLFC> · Original: <https://github.com/chrisguindon/open-clutch-xi> · Licence: [EPL-2.0](LICENSE)
 
-## What is Open Clutch XI?
+## What is in the game
 
-A football game you play against the computer, in any modern browser, with no download, no account and no tracking:
-- pick one of 54 national teams, as a women's, men's or mixed squad;
-- play 3v3, 5v5 or 11v11;
-- try the **XI Nations Cup**, a fictional tournament with groups, knockouts and a trophy;
-- or take a penalty shootout, practise, or follow the tutorial.
+The menu has four entries:
 
-It works with a keyboard, keyboard and mouse, a controller or a touch screen.
+- **Play**: Kick Off (5v5 or 11v11, against the computer), the **XI Nations Cup** (groups, knockouts, a trophy), **Penalty shootout**, **Practice**, **Tutorial**, **Squads** (browse every club and player), Teams & options, and Records.
+- **Career**: pick any club from the bundled database and run it season by season:
+  - a four-club season with a fixed fixture list, results and tables;
+  - fitness, injuries and suspensions;
+  - transfers, loans and a budget, plus staff: physio, coach, academy, stadium, scout, assistant manager and training facilities;
+  - contracts, renewals, free agents and contract-based wages;
+  - an academy youth ladder from U9 to U21, shaped by a regional youth rating;
+  - formations, set-piece takers and a match approach (defensive, balanced, attacking);
+  - manager jobs and an inbox of messages;
+  - national league pyramids with promotion and relegation (and playoffs), domestic cups, a continental league phase, and international tournaments with national-team management.
+- **Settings**: game, graphics, audio, controls and saved data, plus **How to play**.
+- **About**: credits and links to both repositories.
 
-It is also a codebase you can learn from. It's a complete game, small enough to read: a deterministic football simulation, physics with spin and bounce, utility-based AI, skeletal animation, a rules engine based on the Laws of the Game, and plenty of tests.
+It works with a keyboard, a controller or a touch screen (with a Sprint / Skill button: hold to sprint, tap for a skill move).
 
-## Why this project exists
+## The player database
 
-Open Clutch XI started as a weekend experiment to show my nephews what you can build with AI-assisted software development. They love football games, so we set out to make our own. The name came from one of them: *open* for open source, *clutch* for the big moments, *XI* for the starting eleven.
+The game ships with a database of about 20,000 players in about 400 clubs across the top European leagues and Bulgaria (`public/data/players.json`). It loads the first time you open Squads, Career or the national leagues, and the offline cache keeps it for later. It is built by [`scripts/build_roster.py`](scripts/build_roster.py); the format is described in [the player database](docs/governance/player-database.md).
 
-It grew into a real game, and a practical way to explore football, 3D graphics, TypeScript and open-source collaboration. It's a personal project by [Christopher Guindon](https://www.chrisguindon.com/about/). It's not a commercial product, and not an Eclipse Foundation project.
-
-## Built with AI assistance: what that means here
-
-**Most of the code in this repository was written with AI coding assistants**, guided, reviewed, tested and committed by a person. We say so openly because it matters for how you read the code.
-
-AI-assisted development can be very productive. It still needs a human to review the code, test it, debug it, make architectural judgements, and check security and licences. Expect to find:
-- bugs and incomplete features;
-- odd design decisions, or code an experienced developer would write differently;
-- assumptions that turn out to be wrong;
-- animations that don't look quite natural yet;
-- places that badly need refactoring.
-
-Not every problem is the AI's fault (people make mistakes too), and not everything here is wrong. But nothing in this repository is correct *because* an AI wrote it. Treat the code as you would any code from a new colleague: read it, question it, test it.
-
-**That's an invitation.** Spotting what's wrong in a working codebase, explaining why, and fixing it carefully is one of the most valuable skills in software development, and this project is a friendly place to practise it. The [known issues](docs/development/known-issues.md) and [playtesting guide](docs/development/playtesting.md) list what we already know about. How the project uses AI responsibly is described in [AI-assisted workflow](docs/development/ai-assisted-workflow.md) and [ADR 0008](docs/architecture/decisions/0008-ai-assisted-contributions.md).
-
-## Features
-
-- **Football:** ball physics with spin (shots curl and dip), dribbling with real touches rather than a ball glued to the foot, passes, through balls, crosses, headers, shots, chips, tackles, skill moves and stamina.
-- **Rules:** Standard rules for 11v11 (offside, fouls, cards, advantage, walls, every restart), and faster Arcade rules for 3v3 and 5v5. See the [rules matrix](docs/gameplay/FOOTBALL_RULES.md) for where the game simplifies the Laws.
-- **AI:** team roles, utility scoring for every decision (shown live with **F3**), and four difficulty levels that change how the computer thinks, never how fast it runs.
-- **XI Nations Cup:** Short (16 teams) or Classic (32), saved between matches. See [XI Nations Cup](docs/gameplay/tournament.md).
-- **Presentation:** rigged and animated players, day, dusk and night lighting, a crowd of thousands, referees, replays and match statistics.
-- **Records:** statistics, recent matches and achievements, kept only in your browser, with export and import.
-- **Accessibility:** remappable keyboard, mouse and controller buttons, touch controls, decisions shown in words, reduced motion, and graphics that adapt to your device.
-
-The full list is in [features in detail](docs/gameplay/features.md). Controls are in [controls](docs/gameplay/controls.md); in short, **WASD** moves, **Shift** sprints, **Space** passes, **J** shoots, and **Esc** pauses.
+> **Rights note.** The database holds real player and club names with ratings. Real names, ratings and club names can be protected by rights that this repository does not grant. See [the player database](docs/governance/player-database.md) before you reuse, fork or redistribute it. Real crests, kits and likenesses are not included.
 
 ## Play locally
 
-You need [Node.js](https://nodejs.org) 22 or later (24 recommended) and a browser with WebGL2.
+You need [Node.js](https://nodejs.org) 22 or later and a browser with WebGL2.
 
 ```bash
-git clone https://github.com/chrisguindon/open-clutch-xi.git
-cd open-clutch-xi
+git clone https://github.com/al3x-p3trov/DLFC.git
+cd DLFC
 npm ci
 npm run dev        # then open http://localhost:5173
 ```
 
-Other useful commands:
-
 ```bash
 npm test           # unit, simulation and scenario tests
 npm run build      # a static production build in dist/ that any web server can host
-npm run lint:setup # once, before your first `npm run lint` or `npm run ci`
-npm run ci         # everything the automated checks run on a pull request
 ```
 
-The game is a static web app with no backend, and you don't need any account to build, test or run it. To host it yourself, see [hosting](docs/development/hosting.md).
-
-## Learn from the code
-
-You don't need to understand the whole codebase to learn from it or contribute to it. Good places to start:
-- [**The learning guides**](docs/learning/README.md): a code tour that follows one shot from key press to saved achievement, then guides to the game loop, physics, AI, rules, rendering, saving data, and releases and hosting.
-- **The exercises** ([exercises](docs/learning/exercises.md)): beginner to advanced, each with the files to read and how to test your change.
-- [**Learning open source with Open Clutch XI**](docs/learning/open-source.md): how to find a bug, write a useful issue, make a branch and open your first pull request, using this game as the example.
-- Press **F3** in a match to see the AI's latest decision and why it made it, then find that code in `src/sim/ai/teamBrain.ts`.
-
-## Contributing
-
-You're welcome here if you:
-- love football and can tell when a pass, a run or a celebration looks wrong;
-- enjoy games and want to see how one works inside;
-- want to learn TypeScript, Three.js, Git or GitHub;
-- are curious about AI-assisted development, or want to practise reviewing AI-written code;
-- want to open your first issue or pull request;
-- want to make games more accessible.
-
-Things football fans can help with:
-- more natural player movement and celebrations;
-- better passing, shooting and goalkeeping;
-- smarter AI;
-- rules the game gets wrong;
-- the XI Nations Cup;
-- anything that makes it feel more like football.
-
-Professional-level realism isn't the goal. Experiments are welcome.
-
-You can write your contribution by hand or with AI tools. Both are equally welcome. Either way, you should understand it, test it and be able to explain it. [CONTRIBUTING.md](CONTRIBUTING.md) explains everything step by step. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
-
-### Report a bug
-
-1. Check the [existing issues](https://github.com/chrisguindon/open-clutch-xi/issues) to see whether someone has already reported it.
-2. If not, open a new issue with the **Bug report** form. Say what happened, what you expected, and how to make it happen again. Add your browser, your device and a screenshot if you can.
-
-You don't need to know the cause. A clear description is a real contribution. Security problems are different: please report them privately (see [SECURITY.md](SECURITY.md)).
-
-### Submit a pull request
-
-1. Pick an issue (`good first issue` is a friendly start) or a small improvement, and say in the issue that you're working on it.
-2. Fork the repository and create a branch, for example `fix/keeper-dive-direction`.
-3. Make one focused change, and add or update a test where you can.
-4. Run `npm run ci`.
-5. Open a pull request with a title like `fix(ai): stop clearances towards our own goal`, and explain what you changed and how you tested it.
-6. Discuss the review feedback and update your branch. Every pull request is reviewed by a person.
+The game is a static web app with no backend and no account. It is published to GitHub Pages from the `gh-pages` branch.
 
 ## Credits
 
-Third-party content:
-- 3D characters and animations by **Quaternius** (CC0);
-- turf textures from **ambientCG** (CC0);
-- recorded sounds from **Freesound** contributors (CC0);
-- flags from **flag-icons** (MIT);
-- the **Inter** typeface (SIL OFL);
-- the **three.js** library (MIT).
+- **Open Clutch XI** by Christopher Guindon, the original game this is built on: <https://github.com/chrisguindon/open-clutch-xi>
+- 3D characters and animations by **Quaternius** (CC0); turf textures from **ambientCG** (CC0); sounds from **Freesound** contributors (CC0); flags from **flag-icons** (MIT); the **Inter** typeface (SIL OFL); the **three.js** library (MIT). Sources and licences: [third-party assets](docs/governance/third-party-assets.md) and [NOTICE.md](NOTICE.md).
 
-Each is listed with its source in [third-party assets](docs/governance/third-party-assets.md). [NOTICE.md](NOTICE.md) holds every licence text. Teams, kits, player names and sponsors are generic or fictional: no official crests, kits or likenesses. This is a personal project, not affiliated with or endorsed by the Eclipse Foundation.
+DLFC is a personal project, not affiliated with or endorsed by the Eclipse Foundation, Christopher Guindon's own hosted game, or any club, league or player.
 
-## Author
+## Contributing and documentation
 
-**Christopher Guindon**
-
-- <https://twitter.com/chrisguindon>
-- <https://fosstodon.org/@chrisguindon>
-- <https://github.com/chrisguindon>
-- <https://www.linkedin.com/in/chrisguindon/>
-- <https://accounts.eclipse.org/users/cguindon>
+[CONTRIBUTING.md](CONTRIBUTING.md) explains branches, commits and pull requests. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Documentation starts at the [documentation index](docs/README.md); the [changelog](CHANGELOG.md) and [checklist](CHECKLIST.md) track what is built and what is left.
 
 ## Copyright and license
 
-Copyright 2026 Christopher Guindon. Code released under the [Eclipse Public License Version 2.0 (EPL-2.0)](LICENSE).
-
-More: [documentation index](docs/README.md) · [architecture](docs/architecture/README.md) · [governance](GOVERNANCE.md) · [security](SECURITY.md) · [changelog](CHANGELOG.md).
+Copyright 2026 Christopher Guindon (Open Clutch XI) and DLFC contributors. Code released under the [Eclipse Public License Version 2.0 (EPL-2.0)](LICENSE).

@@ -19,6 +19,7 @@
 - [x] Complete | Use selected players in match, HUD and results. Verify national mode is unaffected.
 - [x] Complete | Confirm full 11v11 fixtures and substitutions.
 - [x] Complete | Apply bounded FM pace and stamina changes. Display FC ratings only for unique matches with matching name and date of birth.
+- [x] Complete | Restructured the menu into Play / Career / Settings / About, renamed the game DLFC and bundled the player database so Squads and Career load it automatically.
 - [ ] Playtest keeper hands, assisted passes, aerial duels, clearances and movement.
 - [ ] Test touch and landscape layout on iPhone 16.
 

@@ -8,58 +8,135 @@
  * SPDX-License-Identifier: EPL-2.0
  */
 
+/**
+ * The two screens that use the bundled player database: the squad browser (Play → Squads: look at
+ * any club, or start a friendly between two) and the career screen (pick a club, run its seasons).
+ * Both load `data/players.json` on first use, with no file to choose.
+ */
+
 import { pyramidPanel } from './pyramidPanel';
 import { leaguePanel, type Launch } from './leaguePanel';
 import type { MatchFormat } from '../sim/config';
-import { fixture, RosterStore, type Member as Player } from '../sim/clubs';
-const store = new RosterStore();
-export function showRoster(format: MatchFormat, start: Launch) {
+import { fixture, type Member as Player, type Roster } from '../sim/clubs';
+import { loadRoster } from '../game/rosterData';
+
+type Clubs = Map<string, Player[]>;
+
+/** Group players by "country / league / club", the key the club pickers use. */
+export function groupClubs(players: Player[]): Clubs {
+  const clubs: Clubs = new Map();
+  for (const p of players) {
+    const key = p.slice(2, 5).join(' / ');
+    if (!clubs.has(key)) clubs.set(key, []);
+    clubs.get(key)!.push(p);
+  }
+  return clubs;
+}
+
+/** Open a styled dialog with a title, a status line and a body; the roster loads into it. */
+function openDialog(title: string, intro: string, onRoster: (roster: Roster, body: HTMLElement, modal: HTMLDialogElement) => void): HTMLDialogElement {
   const modal = document.createElement('dialog');
-  modal.style.cssText =
-    'margin:auto;width:min(620px,94vw);max-height:85dvh;background:#102234;color:white;border:1px solid #477582;border-radius:16px;padding:20px;overflow:auto;pointer-events:auto;font:16px system-ui';
-  modal.innerHTML = `<form method="dialog"><button class="btn" style="float:right">Close</button></form>
- <h2>Club squads</h2><p style="margin:12px 0">Choose players.json from Downloads / INFO / Combined / DreamFC-V2. Choose your club and opponent. Starting a season saves four squads locally in this browser.</p>
- <input type="file" accept=".json" style="max-width:100%"><p role="status"></p><section></section>`;
+  modal.className = 'dlg';
+  modal.innerHTML = `<form method="dialog" class="dlg-head"><h2></h2><button class="btn small" aria-label="Close">Close</button></form>
+    <p class="dlg-intro"></p><p role="status" class="dlg-status">Loading the player database…</p><div class="dlg-body"></div>`;
+  modal.querySelector('h2')!.textContent = title;
+  modal.querySelector('.dlg-intro')!.textContent = intro;
   document.body.append(modal);
   modal.onclose = () => modal.remove();
   modal.showModal();
-  const file = modal.querySelector('input')!;
-  const status = modal.querySelector('p[role]')!;
-  const section = modal.querySelector('section')!;
-  const league = leaguePanel(modal, format, start);
-  modal.querySelector('h2')!.after(league.panel);
-  function render() {
-    const roster = store.current;
-    if (!roster) return;
+  const status = modal.querySelector<HTMLElement>('.dlg-status')!;
+  const body = modal.querySelector<HTMLElement>('.dlg-body')!;
+  loadRoster().then(
+    (roster) => {
+      status.textContent = '';
+      onRoster(roster, body, modal);
+    },
+    (e) => {
+      status.textContent = String(e instanceof Error ? e.message : e) + ' Check your connection and reopen this screen.';
+    },
+  );
+  return modal;
+}
+
+const labelled = (text: string, control: HTMLElement): HTMLLabelElement => {
+  const l = document.createElement('label');
+  l.className = 'dlg-field';
+  const span = document.createElement('span');
+  span.textContent = text;
+  l.append(span, control);
+  return l;
+};
+
+function select(options: string[], value?: string): HTMLSelectElement {
+  const s = document.createElement('select');
+  s.className = 'dlg-select';
+  for (const o of options) s.add(new Option(o, o));
+  if (value && options.includes(value)) s.value = value;
+  return s;
+}
+
+/** Country → league → club pickers over the roster's clubs; `onChange` fires with the chosen club key. */
+function clubPicker(clubs: Clubs, onChange: (key: string) => void, label = 'Club'): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'dlg-row';
+  const byCountry = new Map<string, Map<string, string[]>>();
+  for (const key of [...clubs.keys()].sort()) {
+    const [country, league] = key.split(' / ');
+    if (!byCountry.has(country)) byCountry.set(country, new Map());
+    const leagues = byCountry.get(country)!;
+    if (!leagues.has(league)) leagues.set(league, []);
+    leagues.get(league)!.push(key);
+  }
+  const country = select([...byCountry.keys()]);
+  let league = select([]);
+  let club = select([]);
+  const leagueField = labelled('League', league);
+  const clubField = labelled(label, club);
+  const fillLeagues = () => {
+    const leagues = [...byCountry.get(country.value)!.keys()];
+    const next = select(leagues);
+    league.replaceWith(next);
+    league = next;
+    league.onchange = fillClubs;
+    fillClubs();
+  };
+  const fillClubs = () => {
+    const keys = byCountry.get(country.value)!.get(league.value)!;
+    const next = select(keys.map((k) => k.split(' / ').slice(2).join(' / ')));
+    next.querySelectorAll('option').forEach((o, i) => (o.value = keys[i]));
+    club.replaceWith(next);
+    club = next;
+    club.onchange = () => onChange(club.value);
+    onChange(club.value);
+  };
+  country.onchange = fillLeagues;
+  box.append(labelled('Country', country), leagueField, clubField);
+  // The fields were built with empty selects; swap in real ones now that handlers exist.
+  league = leagueField.querySelector('select')!;
+  club = clubField.querySelector('select')!;
+  fillLeagues();
+  return box;
+}
+
+/** Play → Squads: browse every club and its players, or start a friendly between two clubs. */
+export function showSquads(format: MatchFormat, start: Launch): void {
+  openDialog('Squads', 'Every club in the database, with each player\u2019s attributes. Pick two clubs for a friendly.', (roster, body, modal) => {
     const { players, attributes } = roster;
-    const clubs = new Map<string, Player[]>();
-    for (const p of players) {
-      const key = p.slice(2, 5).join(' / ');
-      if (!clubs.has(key)) clubs.set(key, []);
-      clubs.get(key)!.push(p);
-    }
-    status.textContent = players.length.toLocaleString() + ' players in ' + clubs.size + ' squads';
-    const pick = document.createElement('select');
-    pick.style.cssText = 'width:100%;margin:12px 0;padding:10px;font:inherit;color:#102234;background:white';
-    for (const key of [...clubs.keys()].sort()) pick.add(new Option(key, key));
-    const list = document.createElement('div');
-    const away = pick.cloneNode(true) as HTMLSelectElement;
-    away.selectedIndex = 1;
+    const clubs = groupClubs(players);
+    let home = '',
+      away = '';
+    const note = document.createElement('p');
+    note.className = 'dlg-note';
     const play = document.createElement('button');
     play.className = 'btn primary';
-    play.textContent = 'Play ' + format;
-    const note = document.createElement('p');
-    const home = document.createElement('label');
-    home.textContent = 'Your club';
-    home.append(pick);
-    const opponent = document.createElement('label');
-    opponent.textContent = 'Opponent';
-    opponent.append(away);
+    play.textContent = 'Play ' + format + ' friendly';
+    const list = document.createElement('div');
+    list.className = 'dlg-list';
     const update = () => {
       play.disabled = true;
       play.onclick = null;
       try {
-        const pair = fixture(clubs.get(pick.value) ?? [], clubs.get(away.value) ?? [], format);
+        const pair = fixture(clubs.get(home) ?? [], clubs.get(away) ?? [], format);
         note.textContent = pair.map((s) => s.name + ' (' + s.starters.length + ')').join(' v ');
         play.disabled = false;
         play.onclick = () => {
@@ -67,32 +144,24 @@ export function showRoster(format: MatchFormat, start: Launch) {
           start(pair);
         };
       } catch (error) {
-        note.textContent = String(error);
+        note.textContent = String(error instanceof Error ? error.message : error);
       }
     };
-    away.onchange = update;
-    const season = document.createElement('button');
-    season.className = 'btn';
-    season.textContent = 'Start four-club season';
-    season.onclick = () => void league.begin(clubs.get(pick.value)!, clubs);
-    section.replaceChildren(home, season, opponent, play, note, pyramidPanel(players), list);
-    pick.onchange = () => {
-      update();
+    const showPlayers = () => {
       list.replaceChildren();
-      for (const p of clubs.get(pick.value) ?? []) {
+      for (const p of clubs.get(home) ?? []) {
         const item = document.createElement('details');
         const name = document.createElement('summary');
-        name.style.cssText = 'padding:9px 0;border-top:1px solid #355165;cursor:pointer';
         name.textContent = p[5] + '   ' + p[1];
         const fc = roster.fc?.[p[0]];
         if (fc) name.textContent += '  /  ' + fc[0] + ' OVR';
         const stats = document.createElement('div');
+        stats.className = 'dlg-stats';
         if (fc) {
           const row = document.createElement('p');
           row.textContent = ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'].map((k, i) => k + ' ' + fc[i + 1]).join(' / ');
           stats.append(row);
         }
-        stats.style.cssText = 'columns:190px;font-size:14px;line-height:1.6;color:#9be5da';
         attributes.forEach((a, i) => {
           const line = document.createElement('div');
           line.textContent = a + ' ' + p[6][i];
@@ -108,18 +177,71 @@ export function showRoster(format: MatchFormat, start: Launch) {
         list.append(item);
       }
     };
-    pick.dispatchEvent(new Event('change'));
-  }
-  file.onchange = async () => {
-    const selected = file.files?.[0];
-    if (!selected) return;
-    try {
-      if (selected.size > 30000000) throw Error();
-      store.load(await selected.text());
-      render();
-    } catch {
-      status.textContent = 'Invalid roster. Choose a Dream FC V2 players.json file.';
-    }
-  };
-  render();
+    const status = modal.querySelector('.dlg-status')!;
+    status.textContent = players.length.toLocaleString() + ' players in ' + clubs.size + ' squads';
+    body.append(
+      Object.assign(document.createElement('h3'), { textContent: 'Your club' }),
+      clubPicker(clubs, (k) => {
+        home = k;
+        showPlayers();
+        update();
+      }),
+      Object.assign(document.createElement('h3'), { textContent: 'Opponent' }),
+      clubPicker(
+        clubs,
+        (k) => {
+          away = k;
+          update();
+        },
+        'Opponent',
+      ),
+      play,
+      note,
+      list,
+    );
+  });
+}
+
+/** Career: continue the saved season, or choose a club and begin a new one. */
+export function showCareer(format: MatchFormat, start: Launch): void {
+  openDialog('Career', 'Run a club season by season: fixtures, transfers, staff, academy and contracts.', (roster, body, modal) => {
+    const clubs = groupClubs(roster.players);
+    let chosenFormat: MatchFormat = format;
+    const host = document.createElement('div');
+    const picker = document.createElement('div');
+    const mount = () => {
+      const league = leaguePanel(modal, chosenFormat, start);
+      let key = '';
+      const go = document.createElement('button');
+      go.className = 'btn primary';
+      go.textContent = 'Start a new career';
+      go.onclick = () => key && void league.begin(clubs.get(key)!, clubs);
+      const formats = document.createElement('div');
+      formats.className = 'seg';
+      for (const f of ['5v5', '11v11'] as MatchFormat[]) {
+        const b = document.createElement('button');
+        b.className = 'btn' + (f === chosenFormat ? ' on' : '');
+        b.textContent = f;
+        b.onclick = () => {
+          chosenFormat = f;
+          host.replaceChildren();
+          picker.replaceChildren();
+          mount();
+        };
+        formats.append(b);
+      }
+      host.replaceChildren(league.panel);
+      picker.replaceChildren(
+        Object.assign(document.createElement('h3'), { textContent: 'New career' }),
+        formats,
+        clubPicker(clubs, (k) => {
+          key = k;
+          go.textContent = 'Start a new career with ' + k.split(' / ').slice(2).join(' / ');
+        }),
+        go,
+      );
+    };
+    mount();
+    body.append(host, picker, pyramidPanel(roster.players));
+  });
 }

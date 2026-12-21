@@ -23,26 +23,32 @@
  */
 export const BRAND = {
   /** The canonical display name. */
-  name: 'Dream FC V2',
+  name: 'DLFC',
   /**
    * The logo's two lines, for layouts that need a shorter arrangement: the name is split, never changed.
    * The second line is the emphasised "XI" (football's starting eleven).
    */
-  logoLines: ['Dream', 'FC V2'] as const,
+  logoLines: ['DL', 'FC'] as const,
   /** Short line under the logo. */
   tagline: 'Powered by Open Clutch XI',
   /** One-sentence description for metadata and link previews. */
-  description: 'A free, open-source 3D football game for the browser. Pick a national team and play — no download, no account.',
+  description: 'DLFC: a free, open-source 3D football game for the browser with real squads, a club career, cups and an international tournament. Built on Open Clutch XI.',
   maintainer: 'Christopher Guindon',
   maintainerUrl: 'https://www.chrisguindon.com/about/',
   contact: 'info@chrisguindon.com',
   /** Prefix for files the game lets players download (exports, diagnostics). Lowercase, no spaces. */
-  filePrefix: 'dream-fc-v2',
+  filePrefix: 'dlfc',
   /**
    * Name of the game's fictional international tournament. Never the name of a real competition.
    * See docs/gameplay/tournament.md.
    */
   tournamentName: 'XI Nations Cup',
   /** Text on the stadium's advertising boards. */
-  boardText: 'DREAM FC V2',
+  boardText: 'DLFC',
+} as const;
+
+/** The two repositories the About screen links to: the original game this one is built on, and this game. */
+export const REPOS = {
+  original: { name: 'Open Clutch XI', url: 'https://github.com/chrisguindon/open-clutch-xi', author: 'Christopher Guindon' },
+  dlfc: { name: 'DLFC', url: 'https://github.com/al3x-p3trov/DLFC', author: 'al3x-p3trov' },
 } as const;

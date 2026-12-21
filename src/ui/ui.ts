@@ -8,8 +8,8 @@
  * SPDX-License-Identifier: EPL-2.0
  */
 
-import { showRoster } from './roster';
-import { BRAND } from '../brand';
+import { showCareer, showSquads } from './roster';
+import { BRAND, REPOS } from '../brand';
 import { SQUAD_LABELS, SquadMix } from '../render/characters/squad';
 import { ACHIEVEMENTS } from '../game/achievements';
 import type { PlayerProgress } from '../game/progress';
@@ -108,7 +108,22 @@ export interface MinimapData {
 }
 
 type Screen =
-  'loading' | 'menu' | 'setup' | 'settings' | 'howto' | 'about' | 'chooser' | 'pause' | 'fulltime' | 'tutorialOffer' | 'records' | 'cup' | 'error' | 'none';
+  | 'loading'
+  | 'menu'
+  | 'play'
+  | 'settingsHub'
+  | 'setup'
+  | 'settings'
+  | 'howto'
+  | 'about'
+  | 'chooser'
+  | 'pause'
+  | 'fulltime'
+  | 'tutorialOffer'
+  | 'records'
+  | 'cup'
+  | 'error'
+  | 'none';
 
 const el = <T extends HTMLElement = HTMLElement>(html: string): T => {
   const t = document.createElement('template');
@@ -274,8 +289,6 @@ export class UI {
       return;
     }
     const pad = this.host.gamepadName();
-    const home = teamOf(s.homeTeam),
-      away = teamOf(s.awayTeam);
     const offer = s.offerNewControls
       ? `<div class="notice">New, simpler keyboard controls: <b>Space</b> pass · <b>J</b> shoot · <b>K</b> through · <b>L</b> lob.
       <button class="btn small" data-action="newControls">Use new controls</button><button class="btn small ghost" data-action="keepControls">Keep mine</button></div>`
@@ -285,36 +298,76 @@ export class UI {
       el(`<div class="screen menu">
       ${logoHtml(true)}
       ${offer}
+      <nav class="menu-nav main-nav">
+        <button class="btn primary big" data-action="playHub">Play<small>Kick off, cups, practice, squads</small></button>
+        <button class="btn big" data-action="career">Career<small>Build a club, season by season</small></button>
+        <div class="menu-row">
+          <button class="btn" data-action="settingsHub">Settings</button>
+          <button class="btn" data-action="about">About</button>
+        </div>
+      </nav>
+      <div class="footer"><span class="pill">${pad ? 'Controller: ' + escapeHtml(pad.slice(0, 40)) : 'Keyboard · controller · touch'}</span><span class="spacer"></span>
+        <span class="byline">Powered by <a href="${REPOS.original.url}" target="_blank" rel="noopener noreferrer">Open Clutch XI</a> by <a href="${BRAND.maintainerUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(BRAND.maintainer)}</a></span></div>
+    </div>`),
+    );
+    this.hide();
+    this.setScreen('menu');
+  }
+
+  /** Play: everything you can start without a career. */
+  showPlay(): void {
+    const s = this.host.settings;
+    const home = teamOf(s.homeTeam),
+      away = teamOf(s.awayTeam);
+    const t = this.host.cup.active;
+    const nextFix = t ? nextPlayerFixture(t) : null;
+    const opp = t && nextFix ? nationByCode(nextFix.home === t.team ? nextFix.away : nextFix.home)?.name : null;
+    const cupSub = !t
+      ? 'Groups, knockouts, a trophy'
+      : nextFix
+        ? `Continue · ${fixtureLabel(nextFix)} v ${opp ?? ''}`
+        : champion(t)
+          ? 'See how it ended'
+          : 'Continue';
+    const tile = (action: string, title: string, sub: string) =>
+      `<button class="tile" data-action="${action}"><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></button>`;
+    this.mount(
+      'play',
+      el(`<div class="screen dim hub"><div class="panel hub-panel">
+      <div class="hub-head"><h2>Play</h2><button class="btn small" data-action="back">Back</button></div>
       <div class="match-card">
         <button class="team-pick" data-action="setup" data-side="home" title="Choose your team">${flagImg(home)}<span class="tname">${escapeHtml(home.name)}</span><span class="tside">You</span></button>
         <div class="vs">VS</div>
         <button class="team-pick" data-action="setup" data-side="away" title="Choose the opponent">${flagImg(away)}<span class="tname">${escapeHtml(away.name)}</span><span class="tside">Computer</span></button>
       </div>
-      <nav class="menu-nav">
-        <button class="btn primary big" data-action="play">Kick Off<small>${s.format} · ${cap(s.difficulty)} · ${s.minutes} min</small></button>
-        ${this.cupMenuButton()}
-        <div class="menu-row">
-          <button class="btn" data-action="setup">Teams &amp; options</button>
-          <button class="btn" data-action="penalties">Penalty shootout</button>
-        </div>
-        <div class="menu-row">
-          <button class="btn" data-action="practice">Practice</button>
-          <button class="btn" data-action="tutorial">Tutorial</button>
-          <button class="btn" data-action="records">Records</button>
-        </div>
-        <div class="menu-row">
-          <button class="btn" data-action="roster">Squads</button>
-          <button class="btn" data-action="howto">How to play</button>
-          <button class="btn" data-action="settings">Settings</button>
-          <button class="btn" data-action="about">About</button>
-        </div>
-      </nav>
-      <div class="footer"><span class="pill">${pad ? 'Controller: ' + escapeHtml(pad.slice(0, 40)) : 'Keyboard · controller · touch'}</span><span class="spacer"></span>
-        <span class="byline">Open Clutch XI by <a href="${BRAND.maintainerUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(BRAND.maintainer)}</a>${sourceLink(' · ')}</span></div>
-    </div>`),
+      <button class="btn primary big" data-action="play">Kick Off<small>${s.format} · ${cap(s.difficulty)} · ${s.minutes} min</small></button>
+      <div class="tiles">
+        ${tile('cup', BRAND.tournamentName, cupSub)}
+        ${tile('penalties', 'Penalty shootout', 'Take turns from the spot')}
+        ${tile('practice', 'Practice', 'Free play, no clock')}
+        ${tile('tutorial', 'Tutorial', 'Learn the controls in a minute')}
+        ${tile('roster', 'Squads', 'Browse every club and player')}
+        ${tile('setup', 'Teams & options', 'Format, difficulty, length')}
+        ${tile('records', 'Records', 'Your stats and achievements')}
+      </div>
+    </div></div>`),
     );
-    this.hide();
-    this.setScreen('menu');
+    this.setScreen('play');
+  }
+
+  /** Settings hub: the settings themselves and the how-to-play guide. */
+  showSettingsHub(): void {
+    this.mount(
+      'settingsHub',
+      el(`<div class="screen dim hub"><div class="panel hub-panel narrow">
+      <div class="hub-head"><h2>Settings</h2><button class="btn small" data-action="back">Back</button></div>
+      <div class="tiles one">
+        <button class="tile" data-action="settings"><b>Settings</b><small>Game, graphics, audio, controls, saved data</small></button>
+        <button class="tile" data-action="howto"><b>How to play</b><small>Controls and rules</small></button>
+      </div>
+    </div></div>`),
+    );
+    this.setScreen('settingsHub');
   }
 
   private teamSide: 'home' | 'away' = 'home';
@@ -425,48 +478,24 @@ export class UI {
   /** About / credits: the project story, attribution, licences. */
   private showAbout(): void {
     const base = import.meta.env?.BASE_URL ?? './';
-    // A creator portrait appears only when the hosting site provides one (site-config.json); the game
-    // itself shows the creator's initials.
-    const portrait = this.host.siteConfig.creatorPortrait;
-    const initials = BRAND.maintainer
-      .split(/\s+/)
-      .map((w) => w[0])
-      .join('')
-      .slice(0, 3);
-    const picture = portrait
-      ? `<img src="${escapeHtml(base + portrait.src)}" alt="${escapeHtml(portrait.alt)}">`
-      : `<div class="portrait-fallback" role="img" aria-label="${escapeHtml(BRAND.maintainer)}">${escapeHtml(initials)}</div>`;
+    const link = (url: string, text: string) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`;
     this.mount(
       'about',
-      el(`<div class="screen dim about"><div class="panel about-panel">
-      <h2>About ${escapeHtml(BRAND.name)}</h2>
-      <div class="about-grid">
-        <div class="portrait">${picture}</div>
-        <div>
-          <p>${escapeHtml(BRAND.name)} started as a weekend experiment in AI-assisted software development: my nephews were visiting, they love football games, so we set out to build our own — in the browser, free for anyone to play. The name grew from one of my nephews\u2019 ideas: <em>open</em> for open source, <em>clutch</em> for the big moments, and <em>XI</em> for football\u2019s starting eleven.</p>
-          <p>Most of its code was written with AI assistance and reviewed by a person, so you may well find bugs or odd choices: they're an invitation to explore, report and improve.</p>
-          <p class="byline-big">Created by <a href="${escapeHtml(BRAND.maintainerUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(BRAND.maintainer)}</a>${sourceLink(' · ')}</p>
-        </div>
-      </div>
+      el(`<div class="screen dim about"><div class="panel about-panel compact">
+      <div class="hub-head"><h2>About ${escapeHtml(BRAND.name)}</h2><button class="btn small" data-action="back">Back</button></div>
+      <p>${escapeHtml(BRAND.name)} is a free, open-source 3D football game for the browser: quick matches, cups, and a club career with real squads.</p>
+      <p>It is built on <b>${escapeHtml(REPOS.original.name)}</b> by ${link(BRAND.maintainerUrl, REPOS.original.author)}, the original game and engine this one grows from. Huge thanks to ${escapeHtml(REPOS.original.author)} for the amazing work and for sharing it openly.</p>
+      <ul class="repo-links">
+        <li>${link(REPOS.original.url, REPOS.original.name + ' (the original)')}</li>
+        <li>${link(REPOS.dlfc.url, REPOS.dlfc.name + ' (this game)')}</li>
+      </ul>
       <details class="credits"><summary>Credits &amp; licences</summary>
-        <p>3D characters &amp; animations: Quaternius (CC0). Turf textures: ambientCG (CC0). Crowd and match sounds: Freesound contributors (CC0). Flags: flag-icons (MIT). Font: Inter (SIL OFL). Engine: three.js (MIT). Teams, kits, names and sponsors are generic or fictional — no official crests, kits or player likenesses.</p>
-        <p>${escapeHtml(BRAND.name)} is open source under the <a href="https://www.eclipse.org/legal/epl-2.0/" target="_blank" rel="noopener noreferrer">Eclipse Public License 2.0</a> — a personal project, not affiliated with the Eclipse Foundation. <a href="${base}NOTICE.txt" target="_blank" rel="noopener">Licences and notices</a>. ${typeof __REPO_URL__ === 'string' && __REPO_URL__ ? `<a href="${__REPO_URL__}" target="_blank" rel="noopener noreferrer">Source code on GitHub</a> — contributions welcome.` : ''}${portrait?.note ? ` ${escapeHtml(portrait.note)}` : ''}</p>
-        <p class="version">Version ${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}</p>
+        <p>3D characters &amp; animations: Quaternius (CC0). Turf textures: ambientCG (CC0). Sounds: Freesound contributors (CC0). Flags: flag-icons (MIT). Font: Inter (SIL OFL). Engine: three.js (MIT).</p>
+        <p>Open source under the ${link('https://www.eclipse.org/legal/epl-2.0/', 'Eclipse Public License 2.0')}. ${link(base + 'NOTICE.txt', 'Licences and notices')}.</p>
       </details>
-      <div class="row end" style="margin-top:16px"><button class="btn primary" data-action="back">Back</button></div>
+      <p class="version">Version ${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}</p>
     </div></div>`),
     );
-    // A portrait that fails to load falls back to the initials. (Listener, not an inline onerror
-    // attribute: the Content-Security-Policy forbids inline handlers.)
-    const img = this.screens.get('about')!.querySelector<HTMLImageElement>('.portrait img');
-    img?.addEventListener('error', () => {
-      const d = document.createElement('div');
-      d.className = 'portrait-fallback';
-      d.textContent = initials;
-      d.setAttribute('role', 'img');
-      d.setAttribute('aria-label', BRAND.maintainer);
-      img.replaceWith(d);
-    });
     this.setScreen('about');
   }
 
@@ -942,14 +971,6 @@ export class UI {
   }
 
   /** The cup button on the main menu: start one, or continue with the next opponent named. */
-  private cupMenuButton(): string {
-    const t = this.host.cup.active;
-    const next = t ? nextPlayerFixture(t) : null;
-    const opp = t && next ? nationByCode(next.home === t.team ? next.away : next.home)?.name : null;
-    const sub = !t ? 'Groups, knockouts, a trophy' : next ? `Continue · ${fixtureLabel(next)} v ${opp ?? ''}` : champion(t) ? 'See how it ended' : 'Continue';
-    return `<button class="btn big cup-btn" data-action="cup">${escapeHtml(BRAND.tournamentName)}<small>${escapeHtml(sub)}</small></button>`;
-  }
-
   private cupFormat: CupFormat = 'short16';
   private cupConfirmAbandon = false;
 
@@ -1020,7 +1041,10 @@ export class UI {
     const s = this.host.settings;
     switch (action) {
       case 'roster':
-        showRoster(s.format, (teams, season) => this.host.startMatch('match', teams, season));
+        showSquads(s.format, (teams, season) => this.host.startMatch('match', teams, season));
+        break;
+      case 'career':
+        showCareer(s.format, (teams, season) => this.host.startMatch('match', teams, season));
         break;
       case 'play':
         this.host.startMatch('match');
@@ -1036,6 +1060,12 @@ export class UI {
         break;
       case 'about':
         this.showAbout();
+        break;
+      case 'playHub':
+        this.showPlay();
+        break;
+      case 'settingsHub':
+        this.showSettingsHub();
         break;
       case 'changeTeams':
         this.host.quitToMenu();
@@ -1350,10 +1380,16 @@ export class UI {
       case 'about':
       case 'records':
       case 'cup':
+      case 'play':
+      case 'settingsHub':
         if (this.pauseFrom === 'match' && this.previous === 'pause') {
           this.setScreen('pause');
         } else if (this.pauseFrom === 'match' && (this.current === 'settings' || this.current === 'howto')) {
           this.setScreen('pause');
+        } else if (this.current === 'setup' || this.current === 'records' || this.current === 'cup') {
+          this.showPlay();
+        } else if (this.current === 'howto' || this.current === 'settings') {
+          this.showSettingsHub();
         } else {
           this.showMenu();
         }
@@ -1825,11 +1861,6 @@ function logoHtml(menu: boolean): string {
     )}</span><span class="l2" aria-hidden="true">${escapeHtml(emphasis)}</span></${tag}><span class="tag">${escapeHtml(BRAND.tagline)}</span>${menu ? '<span class="beam"></span>' : ''}</div>`;
 }
 
-function sourceLink(prefix: string): string {
-  return typeof __REPO_URL__ === 'string' && __REPO_URL__
-    ? `${prefix}<a href="${__REPO_URL__}" target="_blank" rel="noopener noreferrer">Open source on GitHub</a>`
-    : '';
-}
 
 const TOUCH_CAPABLE = () => typeof matchMedia === 'function' && matchMedia('(any-pointer: coarse)').matches;
 

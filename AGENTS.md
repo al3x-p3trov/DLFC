@@ -173,7 +173,7 @@ Agents should make that review easy: explain non-obvious decisions, and list any
   - `npm run check:licenses` enforces all of this in CI. Details: [CODING_STANDARDS.md](docs/development/CODING_STANDARDS.md#licence-headers).
 - Don't copy code from elsewhere unless its licence is compatible, and record it in `NOTICE.md`. Notices are regenerated with `node scripts/check-licenses.mjs --write`.
 - Assets must be redistributable. CC0 is preferred. List each one in `docs/governance/third-party-assets.md` with its source, author and licence.
-- No real club or federation crests, official kits, sponsor marks, real players' names or likenesses, or recordings of real chants.
+- No real club or federation crests, official kits, sponsor marks, player likenesses, or recordings of real chants. The one exception is the bundled player database (`public/data/players.json`: real names and ratings, added at the owner's decision); see `docs/governance/player-database.md`. Don't add real names anywhere else.
 - No personal branding in this repository (portraits, personal sponsors or site-specific assets): hosting sites add their own through `site-config.json` (`src/game/siteConfig.ts`).
 
 ## Privacy

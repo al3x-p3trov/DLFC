@@ -126,7 +126,7 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
         });
       button('Backup', () => {
         const link = document.createElement('a');
-        link.download = 'dream-fc-season-' + s.year + '.json';
+        link.download = 'dlfc-season-' + s.year + '.json';
         link.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
