@@ -14,6 +14,7 @@
  */
 
 import type { Season } from '../../game/league';
+import { icon } from '../icons';
 
 /** Escape text for HTML: every name from a save, a backup or the player database goes through this. */
 export function esc(text: unknown): string {
@@ -79,7 +80,7 @@ export class Page {
   tile(title: string, text: string, fn: () => void, extra = ''): string {
     const k = 'a' + this.n++;
     this.acts.set(k, fn);
-    return `<button class="tile" data-k="${k}"><span class="tile-title">${esc(title)}</span><span class="tile-text">${esc(text)}</span>${extra}</button>`;
+    return `<button class="tile" data-k="${k}"><span class="ti">${icon(title, 30)}</span><span class="tile-title">${esc(title)}</span><span class="tile-text">${esc(text)}</span>${extra}</button>`;
   }
 
   /** A drop-down; `fn` gets the chosen value. */

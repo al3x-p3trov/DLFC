@@ -19,8 +19,9 @@ import { badge, esc, formOf, Page } from './kit';
 import type { Ctx, View } from './shell';
 import { clubView, inboxView, squadView } from './club';
 import { marketView } from './market';
-import { competitionsView } from './compete';
+import { competitionsView, summaryView } from './compete';
 import { managerView } from './manager';
+import { lineupView } from './lineup';
 
 /** The first screen of a career. */
 export const hubView: View = {
@@ -34,13 +35,13 @@ export const hubView: View = {
       card = `<div class="next-card"><p class="eyebrow">Unemployed</p><h2>You have no club</h2><p class="dim">Clubs offer jobs before a season starts. Open Manager → Jobs to see them.</p><p>${page.btn('Find a job', () => c.open(managerView), 'primary')}</p></div>`;
     } else if (complete) {
       const top = standings(s)[0];
-      card = `<div class="next-card"><p class="eyebrow">Season ${s.year} complete</p><h2>${esc(top.name)} are champions</h2><p class="dim">Contracts run down, youngsters grow and the new season has a new fixture list.</p><p>${page.btn('Start next season', () => void c.nextSeason(), 'primary')}</p></div>`;
+      card = `<div class="next-card"><p class="eyebrow">Season ${s.year} complete</p><h2>${esc(top.name)} are champions</h2><p class="dim">Contracts run down, youngsters grow and the new season has a new fixture list.</p><p class="actions">${page.btn('Season summary', () => c.open(summaryView), 'primary')}${page.btn('Start next season', () => void c.nextSeason())}</p></div>`;
     } else {
       const f = next(s);
       const [h, a] = schedule[f.index];
       card = `<div class="next-card"><p class="eyebrow">Next match · fixture ${s.log.length + 1} of 12</p>
         <div class="versus"><div>${badge(s.sides[h].name, 64)}<b>${esc(s.sides[h].name)}</b></div><span class="vs">v</span><div>${badge(s.sides[a].name, 64)}<b>${esc(s.sides[a].name)}</b></div></div>
-        <p class="actions">${f.managed ? page.btn('Play match', () => c.play(), 'primary') : ''}${page.btn('Simulate', () => void c.simulate(false))}${page.btn('Holiday to end', () => void c.simulate(true))}</p></div>`;
+        <p class="actions">${f.managed ? page.btn('Play match', () => c.open(lineupView), 'primary') : ''}${page.btn('Simulate', () => void c.simulate(false))}${page.btn('Holiday to end', () => void c.simulate(true))}</p></div>`;
     }
     const last = s.log[s.log.length - 1];
     const lastLine = last

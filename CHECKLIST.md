@@ -68,8 +68,8 @@
 - [x] Complete | Career UI phase 1: career entry (continue or new), loading screen, shell with Back/Home, hub with Next match card and Market, Club, Competitions and Manager panels, and a Back to career button after a match.
 - [x] Complete | Career UI phase 2: Club screens: Finances, Academy, Stadium, Staff, Inbox and Team management (Squad, Tactics, Set pieces).
 - [x] Complete | Career UI phase 3: Market screens: Transfers, Sell, Contracts and Free agents as cards with filters.
-- [ ] Career UI phase 4: match flow with a line-up screen before the match and an animated Simulate (the result screen after a simulated fixture exists; add one after a played fixture).
-- [ ] Career UI phase 5: Competitions screens: brackets and promotion/relegation bands (table, fixtures and national leagues exist), and a season-end summary.
+- [x] Complete | Career UI phase 4: line-up screen on a pitch before every match, an animated result (clock runs, goals appear at their minute), and the result screen after a played fixture (checked by playing a full fixture in Chrome).
+- [x] Complete | Career UI phase 5 (part): season-end summary (record, top scorers, final table) and a highlighted champion. Brackets and promotion/relegation bands wait for the cup and pyramid features to join the season.
 - [ ] Career UI phase 7: polish (transitions, empty and error states, accessibility, phone performance) and screenshots.
 - [ ] Career UI phase 8: retire leaguePanel.ts once the new screens cover it, moving its tests.
 

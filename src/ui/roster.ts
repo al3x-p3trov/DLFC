@@ -214,7 +214,7 @@ export function showCareer(format: MatchFormat, start: Launch, resume = false): 
     let chosenFormat: MatchFormat = format;
     const enter = (season: Season) => {
       modal.close();
-      openCareer(season, roster.players, start, hubView, () => {});
+      openCareer(season, roster.players, start, hubView, () => {}, resume);
     };
     void saved().then((existing) => {
       if (existing && resume) return enter(existing);

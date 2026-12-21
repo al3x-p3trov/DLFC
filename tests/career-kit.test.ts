@@ -19,6 +19,7 @@ import { startCareer } from '../src/ui/career/start';
 import { createSeason, record, schedule, next } from '../src/game/league';
 import { selectSide, type Member } from '../src/sim/clubs';
 import { groupClubs } from '../src/ui/roster';
+import { topScorers } from '../src/ui/career/compete';
 
 const club = (name: string, league = 'Division') =>
   Array.from({ length: 11 }, (_, i): Member => [
@@ -118,5 +119,28 @@ describe('startCareer', () => {
   it('refuses a league with fewer than four playable clubs', () => {
     const clubs = groupClubs([...club('East'), ...club('North')]);
     expect(() => startCareer([...clubs.values()][0], clubs, '11v11')).toThrow();
+  });
+});
+
+describe('topScorers', () => {
+  it('counts goals per player and club, skips own goals and sorts most first', () => {
+    const sides = ['East', 'North', 'West', 'South'].map((n) => selectSide(club(n), '11v11'));
+    let s = createSeason(sides, '11v11', 5);
+    const f0 = next(s);
+    s = record(s, {
+      index: f0.index,
+      seed: f0.seed,
+      mode: 'sim',
+      score: [2, 1],
+      goals: [
+        { minute: 10, team: 0, name: 'Ace', ownGoal: false },
+        { minute: 20, team: 0, name: 'Ace', ownGoal: false },
+        { minute: 30, team: 1, name: 'Bob', ownGoal: false },
+        { minute: 40, team: 1, name: 'Cy', ownGoal: true },
+      ],
+    });
+    const top = topScorers(s);
+    expect(top[0]).toMatchObject({ name: 'Ace', goals: 2 });
+    expect(top.map((x) => x.name)).toEqual(['Ace', 'Bob']);
   });
 });

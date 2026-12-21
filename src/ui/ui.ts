@@ -9,6 +9,7 @@
  */
 
 import { showCareer, showSquads } from './roster';
+import { icon } from './icons';
 import { BRAND, REPOS } from '../brand';
 import { SQUAD_LABELS, SquadMix } from '../render/characters/squad';
 import { ACHIEVEMENTS } from '../game/achievements';
@@ -298,13 +299,11 @@ export class UI {
       el(`<div class="screen menu">
       ${logoHtml(true)}
       ${offer}
-      <nav class="menu-nav main-nav">
-        <button class="btn primary big" data-action="playHub">Play<small>Kick off, cups, practice, squads</small></button>
-        <button class="btn big" data-action="career">Career<small>Build a club, season by season</small></button>
-        <div class="menu-row">
-          <button class="btn" data-action="settingsHub">Settings</button>
-          <button class="btn" data-action="about">About</button>
-        </div>
+      <nav class="menu-nav main-nav" aria-label="Main menu">
+        <button class="mcard primary" data-action="playHub"><span class="mi">${icon('play', 44)}</span><b>Play</b><small>Kick off, cups, practice</small></button>
+        <button class="mcard" data-action="career"><span class="mi">${icon('career', 44)}</span><b>Career</b><small>Build a club</small></button>
+        <button class="mcard" data-action="settingsHub"><span class="mi">${icon('settings', 44)}</span><b>Settings</b><small>Options and help</small></button>
+        <button class="mcard" data-action="about"><span class="mi">${icon('about', 44)}</span><b>About</b><small>Credits and links</small></button>
       </nav>
       <div class="footer"><span class="pill">${pad ? 'Controller: ' + escapeHtml(pad.slice(0, 40)) : 'Keyboard · controller · touch'}</span><span class="spacer"></span>
         <span class="byline">Powered by <a href="${REPOS.original.url}" target="_blank" rel="noopener noreferrer">Open Clutch XI</a> by <a href="${BRAND.maintainerUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(BRAND.maintainer)}</a></span></div>
@@ -330,17 +329,17 @@ export class UI {
           ? 'See how it ended'
           : 'Continue';
     const tile = (action: string, title: string, sub: string) =>
-      `<button class="tile" data-action="${action}"><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></button>`;
+      `<button class="tile" data-action="${action}"><span class="ti">${icon(title, 26)}</span><span class="tt"><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></span></button>`;
     this.mount(
       'play',
       el(`<div class="screen dim hub"><div class="panel hub-panel">
       <div class="hub-head"><h2>Play</h2><button class="btn small" data-action="back">Back</button></div>
-      <div class="match-card">
+      <div class="kick-row"><div class="match-card">
         <button class="team-pick" data-action="setup" data-side="home" title="Choose your team">${flagImg(home)}<span class="tname">${escapeHtml(home.name)}</span><span class="tside">You</span></button>
         <div class="vs">VS</div>
         <button class="team-pick" data-action="setup" data-side="away" title="Choose the opponent">${flagImg(away)}<span class="tname">${escapeHtml(away.name)}</span><span class="tside">Computer</span></button>
       </div>
-      <button class="btn primary big" data-action="play">Kick Off<small>${s.format} · ${cap(s.difficulty)} · ${s.minutes} min</small></button>
+      <button class="btn primary big" data-action="play">${icon('play', 30)}<span>Kick Off<small>${s.format} · ${cap(s.difficulty)} · ${s.minutes} min</small></span></button></div>
       <div class="tiles">
         ${tile('cup', BRAND.tournamentName, cupSub)}
         ${tile('penalties', 'Penalty shootout', 'Take turns from the spot')}
@@ -362,8 +361,8 @@ export class UI {
       el(`<div class="screen dim hub"><div class="panel hub-panel narrow">
       <div class="hub-head"><h2>Settings</h2><button class="btn small" data-action="back">Back</button></div>
       <div class="tiles one">
-        <button class="tile" data-action="settings"><b>Settings</b><small>Game, graphics, audio, controls, saved data</small></button>
-        <button class="tile" data-action="howto"><b>How to play</b><small>Controls and rules</small></button>
+        <button class="tile" data-action="settings"><span class="ti">${icon('settings', 26)}</span><span class="tt"><b>Settings</b><small>Game, graphics, audio, controls, saved data</small></span></button>
+        <button class="tile" data-action="howto"><span class="ti">${icon('howto', 26)}</span><span class="tt"><b>How to play</b><small>Controls and rules</small></span></button>
       </div>
     </div></div>`),
     );
@@ -1867,7 +1866,6 @@ function logoHtml(menu: boolean): string {
       '',
     )}</span><span class="l2" aria-hidden="true">${escapeHtml(emphasis)}</span></${tag}><span class="tag">${escapeHtml(BRAND.tagline)}</span>${menu ? '<span class="beam"></span>' : ''}</div>`;
 }
-
 
 const TOUCH_CAPABLE = () => typeof matchMedia === 'function' && matchMedia('(any-pointer: coarse)').matches;
 

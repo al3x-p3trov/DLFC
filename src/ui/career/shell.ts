@@ -69,7 +69,14 @@ const TIPS = [
 ];
 
 /** Open the career for a saved season. Resolves when the dialog closes. */
-export function openCareer(season: Season, players: Member[], launch: (teams: Fixture, season: Season) => void, hub: View, done: () => void): void {
+export function openCareer(
+  season: Season,
+  players: Member[],
+  launch: (teams: Fixture, season: Season) => void,
+  hub: View,
+  done: () => void,
+  showLast = false,
+): void {
   let s = season;
   let busy = false;
   let worker: Worker | undefined;
@@ -179,6 +186,7 @@ export function openCareer(season: Season, players: Member[], launch: (teams: Fi
         if (all) ctxHome();
         else {
           const last = s.log.length - 1;
+          animate = last;
           ctxOpen(resultOf(last));
         }
       } catch (e) {
@@ -218,9 +226,10 @@ export function openCareer(season: Season, players: Member[], launch: (teams: Fi
   const ctxHome = () => ctx().home();
   const ctxOpen = (v: View) => ctx().open(v);
   /** The screen showing one finished fixture. */
+  let animate = -1;
   const resultOf = (index: number): View => ({
     title: 'Result',
-    render: (box, c) => resultScreen(box, c, index),
+    render: (box, c) => resultScreen(box, c, index, animate === index),
   });
 
   top.onclick = (e) => {
@@ -241,11 +250,22 @@ export function openCareer(season: Season, players: Member[], launch: (teams: Fi
   // Loading screen first: a short bar and a tip, then the hub.
   main.innerHTML = `<section class="c-loading">${badge(s.sides[0].name, 96)}<h2>${esc(s.sides[0].name)}</h2><p>Season ${s.year}</p><div class="load-bar"><i></i></div><p class="tip">${esc(TIPS[s.seed % TIPS.length])}</p></section>`;
   const fast = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  setTimeout(() => dlg.open && paint(), fast ? 150 : 1300);
+  setTimeout(
+    () => {
+      if (!dlg.open) return;
+      // Coming back from a played match: open on its result.
+      if (showLast && s.log.length) {
+        animate = s.log.length - 1;
+        stack.push(resultOf(animate));
+      }
+      paint();
+    },
+    fast ? 150 : 1300,
+  );
 }
 
 /** The result screen of one fixture: score, scorers and how the table moved. */
-export function resultScreen(box: HTMLElement, c: Ctx, index: number): void {
+export function resultScreen(box: HTMLElement, c: Ctx, index: number, animate = false): void {
   const r = c.s.log[index];
   if (!r) {
     box.textContent = 'No result yet.';
@@ -256,14 +276,38 @@ export function resultScreen(box: HTMLElement, c: Ctx, index: number): void {
   const scorers = (team: number) =>
     r.goals
       .filter((g) => g.team === team)
-      .map((g) => `<li>${g.minute}' ${esc(g.name)}${g.ownGoal ? ' (og)' : ''}</li>`)
+      .map((g) => `<li data-m="${g.minute}">${g.minute}' ${esc(g.name)}${g.ownGoal ? ' (og)' : ''}</li>`)
       .join('');
   const table = standings(c.s);
   const mine = table.findIndex((t) => t.i === 0);
   box.innerHTML = `<div class="result"><p class="eyebrow">Full time · ${r.mode === 'play' ? 'played' : 'simulated'}</p>
-    <div class="rs-board"><div class="rs-team">${badge(sides[h].name, 64)}<b>${esc(sides[h].name)}</b></div><div class="rs-score"><span>${r.score[0]}</span><i>–</i><span>${r.score[1]}</span></div><div class="rs-team">${badge(sides[a].name, 64)}<b>${esc(sides[a].name)}</b></div></div>
+    <div class="rs-board"><div class="rs-team">${badge(sides[h].name, 64)}<b>${esc(sides[h].name)}</b></div><div class="rs-score"><span data-s="0">${r.score[0]}</span><i>–</i><span data-s="1">${r.score[1]}</span></div><div class="rs-team">${badge(sides[a].name, 64)}<b>${esc(sides[a].name)}</b></div></div>
     <div class="rs-scorers"><ul>${scorers(0) || '<li class="dim">No goals</li>'}</ul><ul>${scorers(1) || '<li class="dim">No goals</li>'}</ul></div>
+    <p class="clock" aria-hidden="true"></p>
     <p class="dim">You are ${['1st', '2nd', '3rd', '4th'][mine]} in the table.</p>
     <p><button class="btn primary" data-go>Continue</button></p></div>`;
   box.querySelector<HTMLButtonElement>('[data-go]')!.onclick = () => c.home();
+  if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Replay the match: the clock runs to full time and each goal appears at its minute.
+    const lines = [...box.querySelectorAll<HTMLElement>('.rs-scorers li[data-m]')];
+    const clock = box.querySelector<HTMLElement>('.clock')!;
+    const score = [...box.querySelectorAll<HTMLElement>('[data-s]')];
+    const goals = r.goals.map((g) => ({ ...g }));
+    lines.forEach((l) => (l.style.visibility = 'hidden'));
+    score.forEach((x) => (x.textContent = '0'));
+    let minute = 0;
+    const timer = setInterval(() => {
+      minute += 1;
+      if (!box.isConnected || minute > 90) {
+        clearInterval(timer);
+        lines.forEach((l) => (l.style.visibility = ''));
+        score.forEach((x, i) => (x.textContent = String(r.score[i])));
+        clock.textContent = '';
+        return;
+      }
+      clock.textContent = minute + "'";
+      for (const l of lines) if (Number(l.dataset.m) <= minute) l.style.visibility = '';
+      score.forEach((x, i) => (x.textContent = String(goals.filter((g) => g.team === i && g.minute <= minute).length)));
+    }, 28);
+  }
 }
