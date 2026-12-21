@@ -28,8 +28,8 @@ Cover England, Italy, Spain, Germany, France, Portugal, Belgium, Netherlands, Tu
 
 Build tactics, fitness, suspensions, injuries, contracts, finances, staff, scouting, transfers, loans, inbox and manager jobs. Add nation youth ratings, U9 through U21 development, facilities and stadium construction. Finish with international competitions, long-save simulations, accessibility and performance testing.
 
-## 6. A visual career
+## 6. A visual career, many screens
 
-The career is currently text panels. Rebuild it as a visual, club-game style experience: a hub with tiles, a squad on a pitch with player cards, a browsable transfer market, facility cards, the youth ladder, a line-up screen before each match and a result screen after it. Original design in the conventions of the genre (Dream League Soccer is the feel reference); no borrowed art, names or wording. The full plan, with screens, building blocks and phases, is in docs/development/career-ui-plan.md.
+The career is currently text panels. Rebuild it as a hub with panels that each open their own screen: Career entry, a short loading screen, then the hub, with Market, Club (Finances, Academy, Stadium, Staff, Inbox, Team management), Competitions and Manager as sub-screens, plus a line-up screen before and a result screen after every match. Original design in the conventions of the genre (Dream League Soccer is the feel reference); no borrowed art, names or wording. This is also where every feature from the original Dream FC plan lands, not only what is built so far. The plan, the navigation tree and the feature map are in docs/development/career-ui-plan.md; the unbuilt features are section 7 of CHECKLIST.md.
 
 Work through CHECKLIST.md in order. Record Complete after verification. Keep failures open with a reproducible test.

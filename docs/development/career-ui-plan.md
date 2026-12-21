@@ -1,53 +1,107 @@
-# Career UI plan: a visual, club-game style career
+# Career UI plan: many screens, one hub
 
 ## Why
 
-Today the career is a dialog full of text: a line of status, a row of buttons, tables and lists. You read, press Play or Simulate, and nothing shows what happened. The goal is a career that is **visual first** and works like the club-management layer of console and mobile football games (Dream League Soccer is the reference for the feel): a home hub with big tiles, a squad you see on a pitch, player cards, a transfer market you browse, facilities you see being built, and a match flow with line-ups before and a result screen after.
+Today the career is a dialog full of text. The goal is a career that is **visual** and **deep**, in the way club-management modes of console and mobile football games are (Dream League Soccer is the feel reference): a hub, tiles that open their own screens, cards you can look at, and a match flow with a line-up before and a result after. It is also where every feature from the original Dream FC plan (`C:\Users\HP\Downloads\dls\PLAN.md`) lives. We changed engine for good reasons (too much time on 3D animation), not to drop features.
 
 ## Ground rules
 
-- **Original design, same conventions.** DLS is someone else's copyrighted game. We copy the *genre's* layout conventions (hub with tiles, card grids, pitch board, coin chip, result screen), not its art, icons, logos, names, wording or exact screens. Everything is drawn with our own CSS, SVG and generated shapes.
-- **No real crests, kits or likenesses** (the rule in AGENTS.md stands). Club badges are generated from the club name and colours.
-- **Game logic stays where it is.** `src/game/` (league, market, academy, youth, contracts, cups) is not rewritten. The new UI calls the same functions the text panel calls; `leaguePanel.ts` stays until the new screens replace it.
-- **Landscape and touch first**, 44 px targets, then desktop. Reduced motion respected, decisions also shown as words, keyboard focus visible.
-- Persist only through the existing saves; untrusted text is escaped.
+- **Many screens, not one.** A hub of panels; each panel opens its own screen, and some screens have panels of their own. Back always goes up one level; a Home button goes to the hub.
+- **Original design, genre conventions.** Dream League Soccer is someone else's copyrighted game. We copy the *conventions* (hub with panels, card grids, pitch board, budget chip, result screen), not its art, icons, logos, names or wording. Club badges are generated from the name and colours. No real crests or kits.
+- **Game logic stays in `src/game/`.** The screens call the same functions the text panel calls. New features are added there first, with tests, then given a screen.
+- Landscape and touch first (44 px targets), keyboard and mouse too. Reduced motion respected; every status also in words; text is escaped.
 
-## Screens
+## Flow
 
-| # | Screen | What you see | Uses |
-|---|---|---|---|
-| 1 | **Career hub** | Full-screen stadium backdrop. Top bar: badge, club name, season and division, budget chip. A big **Next match** card (both badges, fixture 3 of 12, Play and Simulate). Tiles: Squad, Transfers, Staff, Academy, League, Inbox (with unread count), Jobs. | `league.ts`, `inbox.ts` |
-| 2 | **Squad** | Your formation drawn on a pitch with **player cards** (rating, position, fitness ring, injury and ban icons). Tap two cards to swap; a bench strip underneath; tabs for list view, set-piece takers and approach. | `setFormation`, `setTaker`, `condition.ts` |
-| 3 | **Transfers** | Card grid with filters (position, price, rating), a bid sheet, scouted rating shown as a range bar, loan and sell tabs, contracts and free agents as tabs. | `market.ts`, `scouting.ts`, `contracts.ts` |
-| 4 | **Staff and facilities** | One illustrated card per department (physio, coach, academy, stadium, scout, assistant, training) with level pips, the cost and effect of the next level, and a **build progress bar** for the stadium. | `upgradeStaff`, `stadiumWork` |
-| 5 | **Academy** | The U9 to U21 ladder as seven columns of small cards with potential stars (a range when scouting is weak), the regional youth rating, and a promote-to-first-team animation in the summer. | `youth.ts`, `regions.ts` |
-| 6 | **League** | Table with form dots and promotion/relegation bands, fixture carousel, and visual brackets for cups, continental groups and the international tournament. | `league.ts`, `cups.ts`, `pyramid.ts` |
-| 7 | **Match flow** | Before: a **line-up screen** (both teams on a pitch, formation, form). After: a **result screen** with score, scorers, stat bars, player ratings, table movement and the next fixture. Simulate plays a short animated scoreboard instead of silently updating. | `match.ts` result, `Result` |
-| 8 | **Season end** | Final table, trophy or promotion/relegation moment, contract expiries, summer summary (growth, graduates, who left), then the new season. | `rollover` |
-| 9 | **Inbox and jobs** | Message cards with icons and one-tap actions. | `inbox.ts`, `jobs.ts` |
+```
+Main menu ─ Career
+  └─ Career entry: Continue (saved career) · New career (country → league → club → 5v5/11v11)
+       └─ Loading screen (short; progress bar and a football tip)
+            └─ CAREER HUB  (top bar: badge, club, season, division, budget chip · Home · Back)
+                 ├─ Next match card ─ Line-up ─ [Play · Simulate · Holiday] ─ Result ─ back to hub
+                 ├─ MARKET
+                 │    ├─ Transfers (buy / loan, cards, filters, scouted ratings)
+                 │    ├─ Sell
+                 │    ├─ Contracts (renew)
+                 │    ├─ Free agents
+                 │    ├─ Scouting (knowledge, assignments, reports)          [planned]
+                 │    └─ Shortlist and negotiations                           [planned]
+                 ├─ CLUB
+                 │    ├─ Finances (balance, wage bill, income, deals)
+                 │    ├─ Academy (U9–U21 ladder, regional rating, intake)
+                 │    ├─ Stadium and facilities (levels, build progress)
+                 │    ├─ Staff (departments now; named staff members planned)
+                 │    ├─ Inbox
+                 │    └─ Team management
+                 │         ├─ Squad (cards, fitness, injuries, contracts)
+                 │         ├─ Tactics (formation, approach; roles planned)
+                 │         └─ Set pieces (takers)
+                 ├─ COMPETITIONS
+                 │    ├─ League table and fixtures
+                 │    ├─ Domestic cup, continental competition               [model built]
+                 │    └─ National leagues and international tournament
+                 ├─ MANAGER
+                 │    ├─ Jobs (resign, offers)
+                 │    ├─ Backup and restore
+                 │    └─ Reputation and history                               [planned]
+                 └─ Season end (summary, then next season)
+```
+
+## Original features, mapped to screens
+
+Status: **built** = game logic and tests exist (a text UI exists); **screen** = built and has its own screen; **planned** = not built yet.
+
+| Original feature | Where it lives | Status |
+|---|---|---|
+| Fixtures, results, table, simulate, holiday | Hub, Competitions | built, screen in phase 1 |
+| Fitness, injuries, suspensions | Team management → Squad | built |
+| Formations, mentality, set-piece takers | Team management → Tactics, Set pieces | built |
+| Transfers, loans, budgets | Market → Transfers, Sell | built |
+| Contracts, renewals, free agents, wages | Market → Contracts, Free agents | built |
+| Staff departments, facilities, stadium build | Club → Staff, Stadium | built (departments only) |
+| Academy U9–U21, regional youth rating, training facilities | Club → Academy | built |
+| Scouted rating ranges | Market → Transfers | built (ranges only) |
+| Inbox | Club → Inbox | built (derived feed) |
+| Manager jobs, resign, unemployment | Manager | built |
+| National pyramids, promotion, relegation, playoffs | Competitions | built |
+| Domestic cups, continental league phase | Competitions | built (model) |
+| International tournaments, national-team management | Competitions | built (model) |
+| Backup and restore | Manager | built |
+| Named staff with attributes, hiring and firing | Club → Staff | planned |
+| Full scouting: knowledge by country, assignments, reports | Market → Scouting | planned |
+| Shortlists, rumours, deadline day, bidding wars | Market | planned |
+| Negotiation stages, fees in instalments, add-ons, clauses, swaps | Market | planned |
+| Player attributes, FIFA overall, form and morale, six-number card | Squad, player screen | planned (roster has the data) |
+| Roles and instructions, saved line-ups, squad ranks, captain | Team management | planned |
+| Training schedule, individual focus, position retraining | Club → Training | planned |
+| Finances: income sources, investments, loans, forecasts, fair play | Club → Finances | planned (basic balance only) |
+| Stats: player and team, leaders, records, comparison | Club → Stats | planned |
+| Dressing room: groups, leaders, team talks | Team management | planned |
+| Board goals, sacking, reputation, press conferences and events | Manager | planned |
+| Youth scouting, mentors, youth loans, youth leagues | Club → Academy | planned |
+| Club grounds on a grid: stands, training pitches, shop, hotel… | Club → Stadium | planned |
+| Classic mode, challenge scenarios, trophy room, fan mood | Competitions, Manager | planned |
+| Rest-of-the-world player pool for scouting | Market → Scouting | planned (needs data) |
 
 ## Building blocks (`src/ui/career/`)
 
-A small kit every screen shares: design tokens (extend the existing CSS variables), `Tile`, `Card`, `PlayerCard`, `PitchBoard` (SVG pitch with draggable or tappable slots), `StatBar`, `Pips` (level dots), `RingMeter` (fitness), `CoinChip` (budget), `Badge` (generated club badge from name and colours), `KitIcon`, `Toast`, `Sheet` (bottom sheet for bids and confirmations), and `Carousel`. Each is a plain function returning an element, with an escaping helper for all text, so the screens stay small and testable.
+`shell.ts` (full-screen shell with a view stack, top bar and Back/Home), `kit.ts` (escaping, `Badge`, `Tile`, `Card`, `Pips`, `RingMeter`, `StatBar`, `CoinChip`), one file per area of views (`hub`, `club`, `market`, `competitions`, `manager`), and `loading.ts`. A view is `{ id, title, render(box, ctx) }`. The context carries the current season and the actions (`mutate`, `transact`, `simulate`, `launch`), and the shell re-renders the current view after each change so every screen is always up to date.
 
 ## Phases
 
-1. **Kit and hub.** Tokens, `Badge`, `Tile`, `Card`, `CoinChip`; the Career hub as a real screen (not a dialog) with the Next match card.
-2. **Squad.** `PlayerCard`, `RingMeter`, `PitchBoard`; swapping, formation, takers, approach.
-3. **Match flow.** Line-up screen, result screen, animated Simulate, replacing "play or simulate and nothing happens".
-4. **Transfers.** Card grid, filters, bid sheet, scouting range bars, contracts and free agents.
-5. **Staff, facilities and academy.** Department cards, build progress, the youth ladder.
-6. **League and competitions.** Table, bracket visuals, season-end summary.
-7. **Polish.** Transitions, sounds hooks, empty and error states, accessibility pass, phone performance, screenshots for the docs.
-8. **Retire `leaguePanel.ts`** once nothing links to it; keep its tests' coverage by moving them to the new modules.
+1. **Shell and flow.** Career entry (continue or new), loading screen, hub with the Next match card, Market, Club and Competitions panels, Manager, and a "Back to career" return after a match.
+2. **Club.** Finances, Academy, Stadium, Staff, Inbox and Team management (Squad, Tactics, Set pieces) as their own screens.
+3. **Market.** Transfers, Sell, Contracts and Free agents as card screens with filters.
+4. **Match flow.** Line-up screen before, result screen after, animated Simulate.
+5. **Competitions and season end.** Table with bands, brackets, international tournament, season summary.
+6. **Depth.** Work down the "planned" rows above, one feature at a time: game logic and tests first, then its screen. Player attribute cards and finances come first.
+7. **Polish.** Transitions, empty and error states, accessibility, phone performance, screenshots.
+8. **Retire `leaguePanel.ts`** once nothing links to it.
 
 ## How we check it
 
-- Unit tests for each building block's output (escaping, states, counts) and for each screen's actions calling the right game function.
-- Chrome screenshots of every screen at phone-landscape and desktop sizes with the real database, saved for review.
-- A long-career run through the new UI actions (not only the model functions) to prove saves stay valid.
-- The user plays it on an iPhone; their notes feed the next phase.
+Unit tests for each block and for each screen's actions calling the right game function; Chrome screenshots of every screen at phone-landscape and desktop sizes with the real database; a long career run through the UI actions; and your iPhone play-test notes feeding the next phase.
 
 ## Not in scope
 
-DLS's actual artwork, icons, fonts, music or wording; online features, microtransactions and coin stores; real crests and kits.
+Dream League Soccer's artwork, icons, fonts, music or wording; online features, coin stores and microtransactions; real crests and kits.

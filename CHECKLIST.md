@@ -63,13 +63,30 @@
 
 - [x] Complete | Published the built game to https://al3x-p3trov.github.io/DLFC/ from the `gh-pages` branch of `al3x-p3trov/DLFC` (the private player file is not in it; each player loads it on their own device).
 
-## 6. A visual career (docs/development/career-ui-plan.md)
+## 6. A visual career, many screens (docs/development/career-ui-plan.md)
 
-- [ ] Career UI phase 1: design kit (tokens, Badge, Tile, Card, CoinChip) and the Career hub as a full screen with a Next match card.
-- [ ] Career UI phase 2: Squad screen with PlayerCard, RingMeter and PitchBoard; swap players, formation, takers and approach.
-- [ ] Career UI phase 3: match flow with a line-up screen before, a result screen after, and an animated Simulate.
-- [ ] Career UI phase 4: Transfers as a card grid with filters, bid sheet, scouting range bars, contracts and free agents.
-- [ ] Career UI phase 5: Staff and facilities cards (with stadium build progress) and the youth ladder view.
-- [ ] Career UI phase 6: League table with form and bands, competition brackets and a season-end summary.
+- [ ] Career UI phase 1: career entry (continue or new), loading screen, shell with Back/Home, hub with Next match card and Market, Club, Competitions and Manager panels, and a Back to career button after a match.
+- [ ] Career UI phase 2: Club screens: Finances, Academy, Stadium, Staff, Inbox and Team management (Squad, Tactics, Set pieces).
+- [ ] Career UI phase 3: Market screens: Transfers, Sell, Contracts and Free agents as cards with filters.
+- [ ] Career UI phase 4: match flow with a line-up screen, a result screen and an animated Simulate.
+- [ ] Career UI phase 5: Competitions screens (table with bands, brackets, international tournament) and a season-end summary.
 - [ ] Career UI phase 7: polish (transitions, empty and error states, accessibility, phone performance) and screenshots.
 - [ ] Career UI phase 8: retire leaguePanel.ts once the new screens cover it, moving its tests.
+
+## 7. Original features still to build (each: game logic and tests, then its screen)
+
+- [ ] Named staff members with attributes, hiring, firing and wages (Club → Staff).
+- [ ] Full scouting: knowledge by country, assignments, reports and confidence (Market → Scouting).
+- [ ] Shortlists, rumours, deadline day and rival bids.
+- [ ] Negotiation stages, instalments, add-ons, sell-on and release clauses, swaps.
+- [ ] Player screen with attributes, FIFA-style overall, six-number card, form and morale.
+- [ ] Roles and instructions, saved line-ups, squad ranks and captain.
+- [ ] Training schedule, individual focus and position retraining (90/75/50% rule).
+- [ ] Finances in depth: income sources, investments, bank loans, forecasts, fair play.
+- [ ] Stats: player and team, league leaders, records, comparison.
+- [ ] Dressing room: groups, leaders, team talks.
+- [ ] Board goals, sacking, reputation, press conferences and events.
+- [ ] Youth scouting, mentors, youth loans and youth leagues.
+- [ ] Club grounds on a grid: stands, training pitches, shop, hotel and more.
+- [ ] Classic mode, challenge scenarios, trophy room and fan mood.
+- [ ] Rest-of-the-world player pool for scouting.
