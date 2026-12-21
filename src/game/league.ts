@@ -72,6 +72,10 @@ export type Season = {
   unemployed?: boolean;
   /** The board's record: confidence, reputation, press answers and warnings (see `board.ts`). */
   board?: Board;
+  /** Line-ups the manager saved (see `lineups.ts`). */
+  lineups?: { name: string; formation: number; starters: string[] }[];
+  /** The captain's uid, if the manager named one. */
+  captain?: string;
 };
 /** Squad condition after the results recorded so far. */
 export function conditionAt(s: Season): ConditionBook {

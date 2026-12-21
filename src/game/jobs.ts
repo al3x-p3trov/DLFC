@@ -81,6 +81,8 @@ export function changeClub(s: Season, clubId: string): Season {
     lastLeagueSize: s.sides.length,
     lastTier: s.pyramid?.activeTier,
     youth: undefined,
+    lineups: undefined,
+    captain: undefined,
     board: freshBoard(s),
     // The old club's department heads and stands stay behind too.
     ...(s.market ? { market: withoutClubStaff(s.market) } : {}),

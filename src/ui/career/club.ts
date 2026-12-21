@@ -68,6 +68,7 @@ import { promoteFirst, promoteTeam, teamsOf } from '../../game/academyActions';
 import { yearsLeft } from '../../game/contracts';
 import { conditionOf, MENTALITIES, missingCover } from '../../game/condition';
 import { releasePlayer } from '../../game/contracts';
+import { deleteLineup, lineupsOf, loadLineup, saveLineup, setCaptain } from '../../game/lineups';
 import { bar, esc, money, pips, ring, roleGroup, Page } from './kit';
 import {
   ADVERT_COST,
@@ -541,6 +542,39 @@ export const tacticsView: View = {
         const r = pickBestXI(s);
         if (!r.ok) c.note(r.reason);
         else void c.edit(() => r.season);
+      })}</p>
+      <h3>Captain</h3>${p.select('Captain', [['', 'None'], ...squad.map((q): [string, string] => [q.uid, q.name])], s.captain ?? '', (v) => {
+        const r = setCaptain(s, v || undefined);
+        if (!r.ok) c.note(r.reason);
+        else void c.edit(() => r.season);
+      })}
+      <h3>Saved line-ups</h3>
+      <ul class="rows">${
+        lineupsOf(s)
+          .map(
+            (l, i) =>
+              `<li>${esc(l.name)} ${p.btn('Load', () => {
+                const r = loadLineup(s, i);
+                if (!r.ok) c.note(r.reason);
+                else {
+                  void c.edit(() => r.season);
+                  if (r.message) c.note(r.message);
+                }
+              })}${p.btn('Delete', () => {
+                const r = deleteLineup(s, i);
+                if (!r.ok) c.note(r.reason);
+                else void c.edit(() => r.season);
+              })}</li>`,
+          )
+          .join('') || '<li class="dim">None yet.</li>'
+      }</ul>
+      <p>${p.btn('Save this line-up', () => {
+        const r = saveLineup(s);
+        if (!r.ok) c.note(r.reason);
+        else {
+          void c.edit(() => r.season);
+          if (r.message) c.note(r.message);
+        }
       })}</p>
       <p class="dim">A defensive approach protects a lead; an attacking one scores more and concedes more. A player out of position is a little slower and tires sooner.</p>`,
     );

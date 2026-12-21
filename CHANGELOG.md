@@ -12,6 +12,9 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 
 ## [Unreleased]
 
+### Added
+- **Saved line-ups and a captain.** Keep up to five line-ups (formation and eleven) and load them later; players who have left are replaced by the best of their role. Name a captain from the tactics screen; he is shown on the pre-match screen.
+
 ### Changed
 - **Haggling.** Choose an offer as a share of the asking price. Clubs accept their lowest price (90 to 97% of asking), counter a little below it and reject far below. The squad screen shows the squad count, a Release button and sorting.
 - **Tactics change the shape, not the players.** Picking a formation keeps your eleven and moves them to the slots that suit them best. A ! marks anyone out of position, and each slot has a picker to fix it; "Pick the best eleven" fills the shape automatically. A player out of position is a little slower and tires sooner.

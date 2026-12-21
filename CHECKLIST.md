@@ -90,7 +90,7 @@
 - [x] Complete | Shortlists, rumours, deadline day and rival bids (shortlist and scouting in tests/staffing.test.ts; deadline day and rival bids in tests/world.test.ts; rumours in tests/inbox.test.ts).
 - [ ] Instalments, add-ons, sell-on and release clauses, swaps (offers and counter-offers are done).
 - [x] Complete | Player screen (tap any player card): six-number card and overall, 47 attributes by group, best positions, form, morale, today's rating, fitness, value, wage, contract. Other clubs' players show ranges until scouted (tests/profile.test.ts). Training and individual focus are separate items.
-- [ ] Roles and instructions, saved line-ups, squad ranks and captain.
+- [ ] Roles and instructions and squad ranks (saved line-ups and the captain are done: tests/lineups.test.ts, browser-checked).
 - [x] Complete | Training (Club → Training): light, normal or intense schedule (recovery and injury odds in every match), up to three individual programmes (+1 rating a summer, +1 with a level 4 coach, +1 on intense) and position retraining for two reserves at a time that plays at 50%, then 75%, then 90% of the old rating (tests/training.test.ts). Training drills by attribute and per-player training reports are still open.
 - [ ] Finances in depth: income sources, investments, bank loans, forecasts, fair play.
 - [x] Complete | Stats (Competitions → Stats): team table (record, clean sheets, cards, unbeaten run, form), your players' season lines, league leaders (scorers, minutes, appearances, discipline), season records and a two-player comparison, all recomputed from the results log (tests/stats.test.ts). Assists, ratings per match and all-time records across seasons are still open (they need the match log to store them).
