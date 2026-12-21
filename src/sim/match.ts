@@ -358,11 +358,13 @@ export class Match {
       roles[t].forEach((role, i) => {
         const num = role === 'GK' ? 1 : i + (role === 'FWD' ? 8 : 2);
         const starter = o.clubFixture?.[t].starters[i];
-        if (o.clubFixture && starter?.role !== role) throw Error('Invalid club lineup');
+        if (o.clubFixture && !starter) throw Error('Invalid club lineup');
         const p = new Player(id++, t, role, starter ? i + 1 : num, starter?.name ?? playerName(t, i), i);
         p.clubPlayerId = starter?.uid;
-        p.clubSpeed = starter?.speed ?? 1;
-        p.clubDrain = starter?.drain ?? 1;
+        // A player out of his natural position is a little slower and tires sooner.
+        const outOfPosition = starter !== undefined && starter.role !== role;
+        p.clubSpeed = (starter?.speed ?? 1) * (outOfPosition ? 0.95 : 1);
+        p.clubDrain = (starter?.drain ?? 1) * (outOfPosition ? 1.06 : 1);
         this.world.players.push(p);
         this.commands.push(emptyCommand());
       });

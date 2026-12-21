@@ -302,7 +302,11 @@ export function rollover(old: Season): Season {
       prospects = 0;
     }
     // The formation's roles come from the club's lineup before the summer, which a loan return may have shortened.
-    const roles = s.sides.find((o) => o.id === x.id)!.starters.map((p) => p.role);
+    const before = s.sides.find((o) => o.id === x.id)!.starters.map((p) => p.role);
+    const shape = i === 0 ? (FORMATIONS[s.format][x.formation ?? 1]?.slots ?? []).map((slot) => slot.role) : before;
+    // Use the formation's roles when the squad can fill them; otherwise keep the roles of the eleven.
+    const covered = (['GK', 'DEF', 'MID', 'FWD'] as const).every((r) => squadOf(x).filter((p) => p.role === r).length >= shape.filter((q) => q === r).length);
+    const roles = shape.length === before.length && covered ? shape : before;
     const intakeResult = intake(x, s.seed, s.year + 1, market.staff[x.id].academy, roles, prospects);
     (i === 0 ? pool : rivalReleases).push(...intakeResult.released);
     return intakeResult.side;
@@ -363,20 +367,67 @@ export function rollover(old: Season): Season {
 export const formationChoices = (s: Season): { index: number; name: string }[] => FORMATIONS[s.format].map((f, index) => ({ index, name: f.name }));
 
 /**
- * Change the managed club's formation. The eleven is rebuilt as the best players for the new shape,
- * so the squad must hold enough players in each role; otherwise the change is refused with a reason.
+ * Change the managed club's formation. Only the shape changes: the same eleven stay on the pitch, moved
+ * to the slots that suit them best (a defender keeps a defender's slot where the new shape has one).
+ * Anyone left in a slot of another role is flagged by {@link lineupIssues}, for you to fix.
  */
 export function setFormation(s: Season, index: number): { ok: true; season: Season } | { ok: false; reason: string } {
   const formation = FORMATIONS[s.format][index];
   if (!formation) return { ok: false, reason: 'Unknown formation.' };
   const side = s.sides[0];
   const roles = formation.slots.map((slot) => slot.role);
-  const squad = squadOf(side);
-  for (const role of ['GK', 'DEF', 'MID', 'FWD'] as const) {
-    const need = roles.filter((r) => r === role).length;
-    if (squad.filter((p) => p.role === role).length < need) return { ok: false, reason: 'You need ' + need + ' ' + role + ' for ' + formation.name + '.' };
+  const left = [...side.starters];
+  const placed: (Starter | undefined)[] = roles.map(() => undefined);
+  roles.forEach((role, i) => {
+    const at = left.findIndex((p) => p.role === role);
+    if (at >= 0) placed[i] = left.splice(at, 1)[0];
+  });
+  const starters = placed.map((p) => p ?? left.shift()!);
+  return { ok: true, season: { ...s, sides: s.sides.map((x, i) => (i === 0 ? { ...x, starters, formation: index } : x)) } };
+}
+
+/** A slot of the managed club's line-up where the player is not of the slot's role. */
+export interface LineupIssue {
+  slot: number;
+  expected: Starter['role'];
+  player: Starter;
+}
+
+/** Slots of the managed club's eleven filled by a player of another role: the "!" marks on the tactics screen. */
+export function lineupIssues(s: Season): LineupIssue[] {
+  const side = s.sides[0];
+  const slots = FORMATIONS[s.format][side.formation ?? 1]?.slots ?? [];
+  return side.starters.flatMap((player, slot) => (slots[slot] && player.role !== slots[slot].role ? [{ slot, expected: slots[slot].role, player }] : []));
+}
+
+/** Put a player into a slot of the eleven; whoever was there goes to his place (a swap) or to the bench. */
+export function setSlot(s: Season, slot: number, uid: string): { ok: true; season: Season } | { ok: false; reason: string } {
+  const side = s.sides[0];
+  if (!Number.isInteger(slot) || slot < 0 || slot >= side.starters.length) return { ok: false, reason: 'No such position.' };
+  const at = side.starters.findIndex((p) => p.uid === uid);
+  const benchAt = side.bench.findIndex((p) => p.uid === uid);
+  if (at < 0 && benchAt < 0) return { ok: false, reason: 'He is not in your squad.' };
+  const starters = [...side.starters];
+  const bench = [...side.bench];
+  const out = starters[slot];
+  if (at >= 0) {
+    [starters[slot], starters[at]] = [starters[at], starters[slot]];
+  } else {
+    starters[slot] = bench[benchAt];
+    bench.splice(benchAt, 1, out);
   }
-  return { ok: true, season: { ...s, sides: s.sides.map((x, i) => (i === 0 ? { ...bestXI(x, squad, roles), formation: index } : x)) } };
+  return { ok: true, season: { ...s, sides: s.sides.map((x, i) => (i === 0 ? { ...x, starters, bench } : x)) } };
+}
+
+/** Pick the best eleven for the current formation, or say which role the squad lacks. */
+export function pickBestXI(s: Season): { ok: true; season: Season } | { ok: false; reason: string } {
+  const side = s.sides[0];
+  const roles = (FORMATIONS[s.format][side.formation ?? 1]?.slots ?? []).map((slot) => slot.role);
+  try {
+    return { ok: true, season: { ...s, sides: s.sides.map((x, i) => (i === 0 ? bestXI(x, squadOf(x), roles) : x)) } };
+  } catch {
+    return { ok: false, reason: 'You do not have enough players of every role for this shape.' };
+  }
 }
 
 /** The set pieces a manager can name a taker for. */

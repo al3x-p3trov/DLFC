@@ -4244,3 +4244,21 @@ li b.warn {
 .transfer-results tbody tr {
   cursor: pointer;
 }
+
+.slots .slot {
+  display: grid;
+  grid-template-columns: 3.2rem 1.6rem 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.slots .slot.off {
+  border-color: #f59e0b;
+}
+.slots .slot .warn {
+  color: #f59e0b;
+  font-weight: 800;
+  text-align: center;
+}
+.slots .slot select {
+  width: 100%;
+}

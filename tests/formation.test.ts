@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { createSeason, formationChoices, next, record, rollover, setFormation, type Season } from '../src/game/league';
+import { createSeason, formationChoices, lineupIssues, next, pickBestXI, record, rollover, setFormation, setSlot, type Season } from '../src/game/league';
 import { validateSave } from '../src/game/leagueSave';
 import { bid, MIN_SQUAD, squadOf } from '../src/game/market';
 import { FORMATIONS } from '../src/sim/config';
@@ -66,27 +66,59 @@ describe('formations', () => {
       expect(f.slots[0].role).toBe('GK');
     }
   });
-  it('rebuilds the managed eleven for the chosen shape, keeping it legal and saved', () => {
+  it('changes only the shape: the same eleven play, in the slots that suit them best, and mismatches are flagged', () => {
     for (const { index, name } of formationChoices(fresh())) {
       const r = setFormation(fresh(), index);
       if (!r.ok) throw Error(name + ': ' + r.reason);
-      expect(roles(r.season)).toBe(FORMATIONS['11v11'][index].slots.map((x) => x.role).join(','));
+      expect([...r.season.sides[0].starters.map((p) => p.uid)].sort()).toEqual([...fresh().sides[0].starters.map((p) => p.uid)].sort());
+      expect(r.season.sides[0].bench).toEqual(fresh().sides[0].bench);
+      const slots = FORMATIONS['11v11'][index].slots.map((x) => x.role);
+      const wrong = r.season.sides[0].starters.filter((p, i) => p.role !== slots[i]).length;
+      expect(lineupIssues(r.season)).toHaveLength(wrong);
+      for (const issue of lineupIssues(r.season)) expect(issue.player.role).not.toBe(issue.expected);
       expect(new Set(r.season.sides[0].starters.map((p) => p.uid)).size).toBe(11);
       expect(squadOf(r.season.sides[0])).toHaveLength(squadOf(fresh().sides[0]).length);
       expect(validateSave(JSON.parse(JSON.stringify(r.season))).sides[0].formation).toBe(index);
     }
   });
-  it('refuses an unknown shape, or one the squad cannot fill', () => {
+  it('refuses an unknown shape', () => {
     expect(setFormation(fresh(), 99).ok).toBe(false);
-    const thin = fresh();
-    const noMid = { ...thin, sides: thin.sides.map((x, i) => (i === 0 ? { ...x, bench: x.bench.filter((p) => p.role !== 'MID') } : x)) };
-    const r = setFormation(noMid, 2);
-    expect(r.ok).toBe(false);
+  });
+  it('fixes a flagged slot by swapping in another player, or picks the best eleven for the shape', () => {
+    const shaped = setFormation(fresh(), 4);
+    if (!shaped.ok) throw Error(shaped.reason);
+    let s = shaped.season;
+    const issues = lineupIssues(s);
+    if (issues.length) {
+      const bad = issues[0];
+      const fix = squadOf(s.sides[0]).find((p) => p.role === bad.expected && !s.sides[0].starters.includes(p));
+      if (fix) {
+        const r = setSlot(s, bad.slot, fix.uid);
+        if (!r.ok) throw Error(r.reason);
+        s = r.season;
+        expect(s.sides[0].starters[bad.slot].uid).toBe(fix.uid);
+        expect(squadOf(s.sides[0])).toHaveLength(squadOf(fresh().sides[0]).length);
+        expect(lineupIssues(s).length).toBeLessThan(issues.length);
+      }
+    }
+    expect(setSlot(s, 99, 'x').ok).toBe(false);
+    expect(setSlot(s, 0, 'nobody').ok).toBe(false);
+    const best = pickBestXI(shaped.season);
+    if (!best.ok) throw Error(best.reason);
+    expect(lineupIssues(best.season)).toEqual([]);
+    expect(() => validateSave(JSON.parse(JSON.stringify(shaped.season)))).not.toThrow();
+  });
+  it("swaps two starters when a starter is chosen for another starter's slot", () => {
+    const s = fresh();
+    const [a, b] = [s.sides[0].starters[3], s.sides[0].starters[6]];
+    const r = setSlot(s, 3, b.uid);
+    if (!r.ok) throw Error(r.reason);
+    expect(r.season.sides[0].starters[3].uid).toBe(b.uid);
+    expect(r.season.sides[0].starters[6].uid).toBe(a.uid);
   });
   it('is rejected by the save check when out of range', () => {
     const s = fresh();
     expect(() => validateSave(JSON.parse(JSON.stringify({ ...s, sides: s.sides.map((x, i) => (i === 0 ? { ...x, formation: 17 } : x)) })))).toThrow();
-    expect(() => validateSave(JSON.parse(JSON.stringify({ ...s, sides: s.sides.map((x, i) => (i === 0 ? { ...x, formation: 0 } : x)) })))).toThrow(); // roles no longer match 4-3-3 slots
   });
   it('is used by the match engine for that side only', () => {
     const r = setFormation(fresh(), 3);

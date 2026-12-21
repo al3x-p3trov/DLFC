@@ -14,7 +14,19 @@
  * functions the old text panel used and changes it through the shell's `edit` and `deal`.
  */
 
-import { conditionAt, formationChoices, setFormation, setTaker, youthOf, TAKER_KINDS, type TakerKind } from '../../game/league';
+import {
+  conditionAt,
+  formationChoices,
+  lineupIssues,
+  pickBestXI,
+  setFormation,
+  setSlot,
+  setTaker,
+  youthOf,
+  TAKER_KINDS,
+  type TakerKind,
+} from '../../game/league';
+import { FORMATIONS } from '../../sim/config';
 import {
   balance,
   fixtureNet,
@@ -439,7 +451,7 @@ export const squadView: View = {
   },
 };
 
-/** Formation and match approach. */
+/** Formation, match approach and the eleven in each slot of the shape. */
 export const tacticsView: View = {
   title: 'Tactics',
   render(box, c) {
@@ -447,6 +459,27 @@ export const tacticsView: View = {
     const s = c.s;
     const me = s.sides[0];
     const mind = s.mentality ?? 'balanced';
+    const slots = FORMATIONS[s.format][me.formation ?? 1].slots;
+    const issues = new Map(lineupIssues(s).map((x) => [x.slot, x]));
+    const squad = [...me.starters, ...me.bench].sort((a, b) => ovrOf(b) - ovrOf(a));
+    const rows = me.starters
+      .map((player, i) => {
+        const issue = issues.get(i);
+        const choices: [string, string][] = squad.map((q) => [
+          q.uid,
+          q.name + ' · ' + q.role + ' ' + ovrOf(q) + (me.starters.includes(q) && q.uid !== player.uid ? ' (in the eleven)' : ''),
+        ]);
+        return `<li class="slot${issue ? ' off' : ''}"><span class="tag role-label role-${roleGroup(slots[i].role)}">${esc(slots[i].role)}</span>${
+          issue
+            ? `<span class="warn" role="img" aria-label="Out of position" title="${esc(player.name)} is a ${issue.player.role} playing as ${issue.expected}">!</span>`
+            : '<span class="ok-mark" aria-hidden="true"></span>'
+        }${p.select('Player for position ' + (i + 1), choices, player.uid, (v) => {
+          const r = setSlot(s, i, v);
+          if (!r.ok) c.note(r.reason);
+          else void c.edit(() => r.season);
+        })}</li>`;
+      })
+      .join('');
     p.mount(
       box,
       `<h3>Approach</h3><div class="seg">${MENTALITIES.map((m) => `<span class="${m === mind ? 'on' : ''}">${p.btn(m[0].toUpperCase() + m.slice(1), () => void c.edit((old) => ({ ...old, mentality: m })), m === mind ? 'primary' : '')}</span>`).join('')}</div>
@@ -459,7 +492,15 @@ export const tacticsView: View = {
           if (!r.ok) c.note(r.reason);
           else void c.edit(() => r.season);
         },
-      )}</div><p class="dim">A defensive approach protects a lead; an attacking one scores more and concedes more.</p>`,
+      )}</div><p class="dim">Changing the formation changes the shape only. Your players stay where you put them, and a <b class="warn">!</b> marks anyone out of position.</p>
+      <h3>Starting eleven${issues.size ? ` <span class="warn">${issues.size} out of position</span>` : ''}</h3>
+      <ul class="rows slots">${rows}</ul>
+      <p>${p.btn('Pick the best eleven', () => {
+        const r = pickBestXI(s);
+        if (!r.ok) c.note(r.reason);
+        else void c.edit(() => r.season);
+      })}</p>
+      <p class="dim">A defensive approach protects a lead; an attacking one scores more and concedes more. A player out of position is a little slower and tires sooner.</p>`,
     );
   },
 };

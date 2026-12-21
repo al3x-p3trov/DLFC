@@ -73,6 +73,16 @@
 - [ ] Career UI phase 7: polish (transitions, empty and error states, accessibility, phone performance) and screenshots.
 - [ ] Career UI phase 8: retire leaguePanel.ts once the new screens cover it, moving its tests.
 
+## 9. Playtest fixes (round 1)
+- [x] Complete | Loans: clubs only lend players outside their best fourteen and never anyone far better than your own eleven (tests/transfer-realism.test.ts, tests/market.test.ts).
+- [x] Complete | A full squad shows a notice and refuses the signing instead of releasing someone; players can be released from their own screen (tests/market.test.ts, tests/contracts.test.ts).
+- [x] Complete | Transfer search: only the name is typed; age, rating and value are range pickers (browser-checked).
+- [x] Complete | Values match the real world (the best players 200m or more), wages shown per week and scaled, stars and high-potential youngsters cost more (tests/transfer-realism.test.ts).
+- [x] Complete | Tactics change the formation only; a ! flags players out of position and each slot can be fixed by hand (tests/formation.test.ts, browser-checked).
+- [ ] Squad screen: one list of the whole squad with starters and reserves, contract years, wage, overall and fitness, a Release button, and sort by role/overall/wage.
+- [ ] Rejected bids: show the club's answer and let you raise the offer (negotiation stages).
+- [ ] Wage demands: a signing player wants a wage; you can pay or walk away.
+
 ## 7. Original features still to build (each: game logic and tests, then its screen)
 
 - [x] Complete | Named heads for physio, fitness coach, assistant manager and chief scout: four repeatable candidates each season, signing fees, ability sets the department level, heads persist across summers (tests/staffing.test.ts). Firing, wages per person and the other staff roles (analysts, goalkeeping coach, doctor) are still open.

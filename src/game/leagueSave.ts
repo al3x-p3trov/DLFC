@@ -90,8 +90,7 @@ export function validateSave(raw: Season | CompactSeason): Season {
       !/^([A-Z0-9]){1,3}$/.test(side.short) ||
       !Array.isArray(side.starters) ||
       side.starters.length !== slots.length ||
-      !Array.isArray(side.bench) ||
-      side.starters.some((p, i) => p.role !== slots[i].role)
+      !Array.isArray(side.bench)
     )
       throw Error('Invalid squad');
     for (const p of [...side.starters, ...side.bench]) {
