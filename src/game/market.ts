@@ -334,7 +334,7 @@ export function tidyTakers(side: ClubSide): ClubSide {
   return Object.keys(kept).length ? { ...rest, takers: kept } : rest;
 }
 
-function without(side: ClubSide, uid: string): ClubSide {
+export function withoutPlayer(side: ClubSide, uid: string): ClubSide {
   return bestXI(
     side,
     squadOf(side).filter((p) => p.uid !== uid),
@@ -380,7 +380,7 @@ export function bid(s: Season, buyerId: string, uid: string, fee: number, kind: 
   const limited = limitSquad(bestXI(s.sides[buyer], [...squadOf(s.sides[buyer]), { ...player, leagueTier: s.sides[buyer].leagueTier ?? 1 }]), protectedUids);
   if (limited.released.some((p) => p.uid === uid)) return { ok: false, reason: 'The squad is full and this player would be released.' };
   const sides = s.sides.map((x, i) => {
-    if (i === seller) return without(x, uid);
+    if (i === seller) return withoutPlayer(x, uid);
     if (i === buyer) return limited.side;
     return x;
   });
@@ -433,7 +433,12 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
     const borrower = sides.findIndex((x) => x.id === d.to);
     const owner = sides.findIndex((x) => x.id === d.from);
     const player = borrower < 0 ? undefined : squadOf(sides[borrower]).find((p) => p.uid === d.uid);
-    if (!player || owner < 0) continue;
+    if (!player) continue;
+    // A loan from a club outside the league ends with the player leaving; he returns to the world pool.
+    if (owner < 0) {
+      sides = sides.map((x, i) => (i === borrower ? withoutPlayer(x, d.uid) : x));
+      continue;
+    }
     // Lineups are rebuilt by the summer intake, which also fills any role the loan return leaves short.
     sides = sides.map((x, i) =>
       i === borrower
@@ -513,7 +518,7 @@ export function aiTransfers(
     });
     if (!pick) continue;
     const { p, from, fee } = pick;
-    sides = sides.map((x, i) => (i === from ? without(x, p.uid) : i === b ? bestXI(x, [...squadOf(x), { ...p, leagueTier: x.leagueTier ?? 1 }]) : x));
+    sides = sides.map((x, i) => (i === from ? withoutPlayer(x, p.uid) : i === b ? bestXI(x, [...squadOf(x), { ...p, leagueTier: x.leagueTier ?? 1 }]) : x));
     budgets[buyer.id] -= fee;
     budgets[sides[from].id] += fee;
     moves.push({ uid: p.uid, from: sides[from].id, to: buyer.id, fee });
@@ -541,7 +546,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
   for (const d of m.deals) {
     const ok =
       ['transfer', 'loan', 'staff', 'renewal', 'free', 'hire', 'scout'].includes(d?.kind) &&
-      clubIds.has(d.from) &&
+      (clubIds.has(d.from) || ((d.kind === 'transfer' || d.kind === 'loan') && typeof d.from === 'string' && d.from.length > 0 && d.from.length < 400)) &&
       clubIds.has(d.to) &&
       Number.isFinite(d.fee) &&
       d.fee >= 0 &&
@@ -552,7 +557,9 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
         ? (STAFF_ROLES as readonly string[]).includes(d.uid) && d.from === d.to
         : d.kind === 'hire'
           ? parseHire(d.uid) !== undefined && d.from === d.to
-          : known.has(d.uid) && (d.kind === 'transfer' || d.kind === 'loan' || d.from === d.to));
+          : d.kind === 'scout'
+            ? typeof d.uid === 'string' && d.uid.length > 0 && d.uid.length < 64 && d.from === d.to
+            : known.has(d.uid) && (d.kind === 'transfer' || d.kind === 'loan' || d.from === d.to));
     if (!ok) throw Error('Invalid deal');
   }
   if (m.heads !== undefined) {

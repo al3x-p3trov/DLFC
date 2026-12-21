@@ -113,14 +113,15 @@ export function toggleShortlist(s: Season, uid: string): Season {
 }
 
 /** Send the scout to watch one player of another club. One assignment at a time. */
-export function assign(s: Season, uid: string): BidResult {
+export function assign(s: Season, uid: string, abroad?: Starter): BidResult {
   if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
   if (scoutMode(s) === 'complete') return { ok: false, reason: 'Every player is already fully scouted.' };
   const id = s.sides[0].id;
-  const target = s.sides
-    .slice(1)
-    .flatMap((x) => squadOf(x))
-    .find((p) => p.uid === uid);
+  const target =
+    s.sides
+      .slice(1)
+      .flatMap((x) => squadOf(x))
+      .find((p) => p.uid === uid) ?? (abroad?.uid === uid ? abroad : undefined);
   if (!target) return { ok: false, reason: 'You can only scout players at other clubs.' };
   if (reportDone(s, uid) || assignments(s).some((d) => d.uid === uid)) return { ok: false, reason: 'Already scouted this season.' };
   const active = activeAssignment(s);

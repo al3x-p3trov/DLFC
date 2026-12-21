@@ -22,6 +22,7 @@ import type { Starter } from '../../sim/clubs';
 import { bar, esc, money, Page, pips, roleGroup } from './kit';
 import type { Ctx, View } from './shell';
 import { playerView } from './player';
+import { worldCandidate } from '../../game/transferSearch';
 
 /** Everyone at the other clubs with the club name. */
 const others = (c: Ctx): { p: Starter; club: string }[] => c.s.sides.slice(1).flatMap((x) => squadOf(x).map((p) => ({ p, club: x.name })));
@@ -90,7 +91,8 @@ export const reportView = (uid: string): View => ({
   title: 'Scout report',
   render(box, c) {
     const page = new Page();
-    const found = others(c).find((x) => x.p.uid === uid);
+    const abroad = worldCandidate(c.s, c.players ?? [], uid);
+    const found = others(c).find((x) => x.p.uid === uid) ?? (abroad ? { p: abroad.player, club: abroad.club } : undefined);
     if (!found) {
       box.textContent = 'This player is no longer at another club.';
       return;
@@ -107,7 +109,7 @@ export const reportView = (uid: string): View => ({
         ? page.btn('Being watched: ' + active.left + ' left', () => {}, '', true)
         : page.btn(
             'Send the scout ' + money(ASSIGNMENT_COST),
-            () => void c.deal((old) => assign(old, uid)),
+            () => void c.deal((old) => assign(old, uid, abroad?.player)),
             'primary',
             !!active || balance(s, s.sides[0].id) < ASSIGNMENT_COST,
           );

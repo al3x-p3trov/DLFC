@@ -14,19 +14,22 @@
  * table can be used for local and global recruitment.
  */
 
-import type { Member, Starter } from '../sim/clubs';
+import { benchStarter, type Member, type Starter } from '../sim/clubs';
 import type { Role } from '../sim/config';
 import type { Season } from './league';
-import { abilityOf } from './playerAbility';
-import { careerDivision } from './careerPyramid';
+import { abilityOf, initializeAbility } from './playerAbility';
+import { careerClubs, careerDivision } from './careerPyramid';
+import { buildPyramids } from './pyramid';
 import { regionOf, divisionOf } from './regions';
 import { freeAgents, yearsLeft } from './contracts';
-import { squadOf, valueOf } from './market';
+import { marketOf, squadOf, valueOf } from './market';
 import { scoutedRating } from './scouting';
 
 /** One available recruitment target. */
 export interface TransferCandidate {
   player: Starter;
+  /** `league` rivals play in your division, `pyramid` clubs in your country's other divisions, `world` clubs elsewhere. */
+  where: 'league' | 'pyramid' | 'world' | 'free';
   clubId?: string;
   club: string;
   country: string;
@@ -60,18 +63,103 @@ export interface TransferRow extends TransferCandidate {
 /** Recruitment result table sort fields. */
 export type TransferSort = 'name' | 'age' | 'club' | 'value';
 
-/** Available league rivals and released players. */
+/** What the roster says about one club's identity, keyed by roster player id, built once per roster. */
+interface WorldIndex {
+  members: Map<string, Member>;
+  tiers: Map<string, number>;
+  built: Map<number, { player: Starter; member: Member }[]>;
+}
+const indexes = new WeakMap<readonly Member[], WorldIndex>();
+
+function indexOf(roster: readonly Member[]): WorldIndex {
+  let index = indexes.get(roster);
+  if (!index) {
+    const tiers = new Map<string, number>();
+    for (const pyramid of buildPyramids(roster as Member[]).pyramids)
+      for (const d of pyramid.divisions) tiers.set(JSON.stringify([pyramid.country, d.name]), Math.min(5, d.tier));
+    index = { members: new Map(roster.map((p) => [p[0], p])), tiers, built: new Map() };
+    indexes.set(roster, index);
+  }
+  return index;
+}
+
+/** The squad-player form of a roster member in a given career year; older careers see older players. */
+export function worldStarter(roster: readonly Member[], member: Member, year: number): Starter {
+  const tier = indexOf(roster).tiers.get(JSON.stringify([member[2], member[3]])) ?? 3;
+  const base = initializeAbility({ ...benchStarter(member), leagueTier: tier });
+  return { ...base, age: (base.age ?? 25) + Math.max(0, year - 1) };
+}
+
+/** The club id the roster gives a member, matching `selectSide`. */
+export const worldClubId = (member: Member): string => 'club-' + JSON.stringify(member.slice(2, 5));
+
+/** Roster members as players, built once per career year. */
+function worldPlayers(roster: readonly Member[], year: number): { player: Starter; member: Member }[] {
+  const index = indexOf(roster);
+  let list = index.built.get(year);
+  if (!list) {
+    index.built.clear();
+    list = roster.map((member) => ({ member, player: worldStarter(roster, member, year) }));
+    index.built.set(year, list);
+  }
+  return list;
+}
+
+/** One roster player as a candidate, whether he is in your division, your country's other divisions or abroad. */
+export function worldCandidate(s: Season, roster: readonly Member[], uid: string): TransferCandidate | undefined {
+  return transferPool(s, roster).find((c) => c.player.uid === uid);
+}
+
+/**
+ * Every player you could sign: rivals in your league, the other divisions of your country, every
+ * club in the roster, and released free agents. A player already at a club in the save, or in a deal this
+ * season, appears once, where he plays now.
+ */
 export function transferPool(s: Season, roster: readonly Member[]): TransferCandidate[] {
-  const members = new Map(roster.map((p) => [p[0], p]));
+  const index = indexOf(roster);
   const division = careerDivision(s);
-  const local = s.sides
-    .slice(1)
-    .flatMap((side) => squadOf(side).map((player) => ({ player, clubId: side.id, club: side.name, country: regionOf(side.id) ?? '', division, free: false })));
-  const released = freeAgents(s).map((player) => {
-    const source = members.get(player.uid);
-    return { player, club: 'Free agent', country: source?.[2] ?? '', division: source?.[3] ?? '', free: true };
+  const taken = new Set<string>();
+  const local: TransferCandidate[] = [];
+  for (const side of s.sides) {
+    for (const player of squadOf(side)) {
+      taken.add(player.uid);
+      if (side !== s.sides[0])
+        local.push({ player, where: 'league', clubId: side.id, club: side.name, country: regionOf(side.id) ?? '', division, free: false });
+    }
+  }
+  const inactive = new Map(
+    careerClubs(s)
+      .filter((side) => !s.sides.includes(side))
+      .map((side) => [side.id, side]),
+  );
+  const elsewhere: TransferCandidate[] = [];
+  for (const side of inactive.values())
+    for (const player of squadOf(side)) {
+      if (taken.has(player.uid)) continue;
+      taken.add(player.uid);
+      const source = index.members.get(player.uid);
+      elsewhere.push({
+        player,
+        where: 'pyramid',
+        clubId: side.id,
+        club: side.name,
+        country: regionOf(side.id) ?? '',
+        division: source?.[3] ?? '',
+        free: false,
+      });
+    }
+  const released = freeAgents(s).map((player): TransferCandidate => {
+    taken.add(player.uid);
+    const source = index.members.get(player.uid);
+    return { player, where: 'free', club: 'Free agent', country: source?.[2] ?? '', division: source?.[3] ?? '', free: true };
   });
-  return [...local, ...released];
+  const loaned = new Set(marketOf(s).deals.map((d) => d.uid));
+  const world: TransferCandidate[] = [];
+  for (const { member, player } of worldPlayers(roster, s.year)) {
+    if (taken.has(member[0]) || loaned.has(member[0])) continue;
+    world.push({ player, where: 'world', clubId: worldClubId(member), club: member[4], country: member[2], division: member[3], free: false });
+  }
+  return [...local, ...elsewhere, ...released, ...world];
 }
 
 /** Countries and divisions from the roster and currently registered clubs. */

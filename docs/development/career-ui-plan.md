@@ -73,6 +73,8 @@ Status: **built** = game logic and tests exist (a text UI exists); **screen** = 
 | Real logos for first-division clubs | everywhere a badge is drawn | loader built; logo files are the owner's to supply (see `docs/governance/club-logos.md`) |
 | No cap on seasons | Career | verified: 200 seasons tested |
 
+Transfers search the whole player database first and then list name, position, age, club and value; the player screen carries the buy, loan, scout and shortlist actions. Deals are only possible while a window is open, and rival clubs may outbid you, especially in the last week of a window. A loan abroad ends with the player leaving at the end of the season.
+
 Career progress and league results use matchday numbers. Each matchday contains one game per pair of clubs, with a bye in divisions with an odd number of clubs. The calendar begins on the first Saturday in August, lists Monday–Friday training days and marks the summer and January transfer windows.
 
 Transfer values are calibrated around 5m at 65 CA, 50m at 80 and 150m at 90 for a 24-year-old top-division midfielder, adjusted for age, potential, position and tier. Wages follow value and contract length. Ability develops each week from age, match minutes, coaching and training. Players age every summer and retire between age 39 and 43.

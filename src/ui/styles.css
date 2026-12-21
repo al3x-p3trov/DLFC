@@ -4226,3 +4226,21 @@ li b.warn {
   flex-direction: column;
   align-items: stretch;
 }
+
+.pick input[type='checkbox'] {
+  width: 28px;
+  height: 28px;
+  justify-self: start;
+  accent-color: #2563eb;
+}
+.transfer-results th,
+.transfer-results td {
+  text-align: left;
+}
+.transfer-results td:last-child,
+.transfer-results th:last-child {
+  text-align: right;
+}
+.transfer-results tbody tr {
+  cursor: pointer;
+}

@@ -15,6 +15,7 @@
 
 import { askingPrice, balance, dealsDone, marketOf, MAX_DEALS, ovrOf, sell, squadOf, valueOf, wageOf } from '../../game/market';
 import { scoutedRating } from '../../game/scouting';
+import { deadlineDay, windowGate, windowStatus } from '../../game/world';
 import { searchTransfers, sortTransfers, transferOptions, transferPool, type TransferFilters, type TransferSort } from '../../game/transferSearch';
 import type { Role } from '../../sim/config';
 import { abilityOf } from '../../game/playerAbility';
@@ -35,7 +36,7 @@ export const marketView: View = {
     p.mount(
       box,
       `${header(c)}<div class="tiles two">
-        ${p.tile('Search', 'Buy or loan players from rival clubs', () => c.open(transfersView()))}
+        ${p.tile('Search', 'Find players at any club in the world', () => c.open(transfersView()))}
         ${p.tile('Shortlist', 'Players you are following', () => c.open(shortlistView))}
         ${p.tile('Contracts', 'Renew players before they run out', () => c.open(contractsView))}
         ${p.tile('Free agents', 'Sign players with no club', () => c.open(freeAgentsView))}
@@ -96,15 +97,15 @@ export function transfersView(): View {
         );
       const table = results
         ? `<p class="dim">${results.length.toLocaleString('en')} matching players</p><div class="scroll-x"><table class="grid transfer-results"><thead><tr>
-        <th scope="col">${column('Name', 'name')}</th><th scope="col">${column('Age', 'age')}</th><th scope="col">${column('Club', 'club')}</th><th scope="col">${column('Value', 'value')}</th></tr></thead><tbody>
+        <th scope="col">${column('Name', 'name')}</th><th scope="col">Pos</th><th scope="col">${column('Age', 'age')}</th><th scope="col">${column('Club', 'club')}</th><th scope="col">${column('Value', 'value')}</th></tr></thead><tbody>
         ${
           results
             .slice(0, shown)
             .map(
               (r) =>
-                `<tr ${p.open(() => c.open(playerView(r.player.uid)))}><td>${esc(r.player.name)}</td><td>${r.age}</td><td>${esc(r.club)}</td><td>${money(r.value)}</td></tr>`,
+                `<tr ${p.open(() => c.open(playerView(r.player.uid)))}><td>${esc(r.player.name)}</td><td>${esc(r.player.role)}</td><td>${r.age}</td><td>${esc(r.club)}${r.where === 'world' ? ' <small class="dim">' + esc(r.country) + '</small>' : ''}</td><td>${money(r.value)}</td></tr>`,
             )
-            .join('') || '<tr><td colspan="4">No players match these filters.</td></tr>'
+            .join('') || '<tr><td colspan="5">No players match these filters.</td></tr>'
         }</tbody></table></div>
         ${
           results.length > shown
@@ -115,7 +116,11 @@ export function transfersView(): View {
             : ''
         }`
         : '';
-      p.mount(box, `${header(c)}${form}${error ? '<p class="warn">' + esc(error) + '</p>' : ''}${table}`);
+      const win = windowStatus(c.s);
+      p.mount(
+        box,
+        `${header(c)}<p class="${deadlineDay(c.s) ? 'warn' : 'dim'}">${esc(win.label)}.</p>${form}${error ? '<p class="warn">' + esc(error) + '</p>' : ''}${table}`,
+      );
       const search = box.querySelector<HTMLFormElement>('.transfer-search')!;
       search.onsubmit = (e) => {
         e.preventDefault();
@@ -207,7 +212,14 @@ export const sellView: View = {
         .slice(0, 12)
         .map(
           (q) =>
-            `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${ovrOf(q)}</span><small>${yearsLeft(q)} yr · asking ${money(askingPrice(s, q))}</small>${p.btn('Sell', () => void c.deal((old) => sell(old, me.id, q.uid, buyer.id)))}</div>`,
+            `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${ovrOf(q)}</span><small>${yearsLeft(q)} yr · asking ${money(askingPrice(s, q))}</small>${p.btn(
+              'Sell',
+              () =>
+                void c.deal((old) => {
+                  const closed = windowGate(old);
+                  return closed ? { ok: false as const, reason: closed } : sell(old, me.id, q.uid, buyer.id);
+                }),
+            )}</div>`,
         )
         .join('')}</div>`,
     );

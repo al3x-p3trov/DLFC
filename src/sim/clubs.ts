@@ -119,6 +119,14 @@ export type ClubSide = {
 };
 export type Fixture = [ClubSide, ClubSide];
 const lanes: Record<Role, number[]> = { GK: [0], DEF: [1, 2, 3, 4, 13, 14], MID: [5, 6, 7, 8, 9, 10, 11], FWD: [12, 9, 11] };
+/** A roster member as a bench player, in the role his position ratings suit best. */
+export function benchStarter(p: Member): Starter {
+  const role: Role =
+    p[7][0] >= 15
+      ? 'GK'
+      : (['DEF', 'MID', 'FWD'] as Role[]).sort((a, b) => Math.max(...lanes[b].map((i) => p[7][i])) - Math.max(...lanes[a].map((i) => p[7][i])))[0];
+  return { ...profile(p), uid: p[0], name: p[1], role, ovr: strength(p) };
+}
 export function selectSide(pool: Member[], format: MatchFormat): ClubSide {
   const formation = FORMATIONS[format][1] ?? FORMATIONS[format][0];
   const available = new Set(pool);
@@ -142,13 +150,7 @@ export function selectSide(pool: Member[], format: MatchFormat): ClubSide {
         .replace(/[^A-Z0-9]/g, '')
         .slice(0, 3) || 'FC',
     id: 'club-' + JSON.stringify(pool[0].slice(2, 5)),
-    bench: [...available].map((p) => {
-      const role: Role =
-        p[7][0] >= 15
-          ? 'GK'
-          : (['DEF', 'MID', 'FWD'] as Role[]).sort((a, b) => Math.max(...lanes[b].map((i) => p[7][i])) - Math.max(...lanes[a].map((i) => p[7][i])))[0];
-      return { ...profile(p), uid: p[0], name: p[1], role, ovr: strength(p) };
-    }),
+    bench: [...available].map(benchStarter),
     starters,
   };
 }

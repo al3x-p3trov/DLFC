@@ -130,9 +130,9 @@
 - [x] Complete | Realistic values and wages on a calibrated curve; budgets scaled by division; tests pin the price bands (tests/market.test.ts and tests/league.test.ts).
 
 ### 8.4 Transfers
-- [ ] Search form (position, age, rating, value, country, league, contract, free agents) before any player is listed.
-- [ ] Results table (name, age, club, value) with sorting; player card on tap with buy, loan and shortlist.
-- [ ] World pool of all players, not only the league clubs; transfer windows from the calendar.
+- [x] Complete | Search form (position, age, rating, value, country, league, contract, free agents) before any player is listed (tests/world.test.ts; headless browser).
+- [x] Complete | Results table (name, position, age, club, value) with sorting; player card on tap with buy, loan, scout and shortlist (tests/world.test.ts; browser: 243 German forwards, signed one, survived a reload).
+- [x] Complete | World pool of all players, not only the league clubs; transfer windows from the calendar; rival bids and deadline day; loans abroad end at season end with no duplicates (tests/world.test.ts).
 
 ### 8.5 Training
 - [ ] One team training plan applied to the whole squad.
