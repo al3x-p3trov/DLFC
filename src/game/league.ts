@@ -13,7 +13,7 @@ import { FORMATIONS, SIM_DT, type MatchFormat } from '../sim/config';
 import type { ClubSide, Fixture, Starter } from '../sim/clubs';
 import { schedule } from './fixtures';
 import { develop, intake, INTAKE_SIZE } from './academy';
-import { ageContracts } from './contracts';
+import { ageContracts, aiSignFree } from './contracts';
 import { regionBonus } from './regions';
 import { advanceYouth, initialYouth, type Youth } from './youth';
 import { bestXI, fixtureNet, createMarket, rolloverMarket, squadOf, staffOf, type Market } from './market';
@@ -190,8 +190,20 @@ export function rollover(s: Season): Season {
     const roles = s.sides.find((o) => o.id === x.id)!.starters.map((p) => p.role);
     return intake(develop(x, roles, market.staff[x.id].assistant), s.seed, s.year + 1, market.staff[x.id].academy, roles, prospects);
   });
+  // Computer clubs pick up last summer's unsigned free agents; whoever is left is gone for good.
+  const signed = aiSignFree(sides, s.market?.pool ?? [], market.budgets, 0);
   const lastFinish = standings(s).findIndex((row) => row.i === 0);
-  return { ...s, sides, youth, market: { ...market, pool }, lastFinish, year: s.year + 1, seed: s.seed + 12, log: [], start };
+  return {
+    ...s,
+    sides: signed.sides,
+    youth,
+    market: { ...market, budgets: signed.budgets, pool },
+    lastFinish,
+    year: s.year + 1,
+    seed: s.seed + 12,
+    log: [],
+    start,
+  };
 }
 
 /** Formations the managed club can pick, by index into `FORMATIONS[season.format]`, with their names. */

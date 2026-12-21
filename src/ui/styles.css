@@ -1715,6 +1715,18 @@ body.touch-ui .minimap canvas {
   width: 104px;
   height: 66px;
 }
+/* Full-size pitch: a bigger radar, also on phones (landscape). */
+.minimap.radar canvas {
+  width: 240px;
+  height: 154px;
+}
+body.touch-ui .minimap.radar {
+  display: block;
+}
+body.touch-ui .minimap.radar canvas {
+  width: 168px;
+  height: 108px;
+}
 /* On touch screens the player card is the main place the controlled player is named (the name over
    the pitch only appears briefly: src/ui/playerLabel.ts), so it stays compact but readable. It used to
    be scaled to 70%, which made the name 10.5 px. */

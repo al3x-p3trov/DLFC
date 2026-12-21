@@ -13,6 +13,8 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Contract wages and computer free agents.** A longer contract costs a higher weekly wage (renewing raises it). Computer clubs now sign the best free agents you leave unsigned, paying a signing bonus.
+- **11v11 radar.** Full-size pitches get a larger radar with penalty and goal areas (also on phones in landscape), and the 11v11 camera is about 5% closer.
 - **Handling changes.** The 11v11 camera sits closer to the action. A human dribbler's touches are shorter so the ball stays at the feet, and a human defender is much more likely to trap an intercepted pass. Touch controls gain a Sprint / Skill button: hold to sprint, tap to do a skill move when attacking (the Switch button on defence was already there).
 - **Regional youth ratings and stadium building.** Each country has a youth rating from 1 to 5 that shifts the potential of your academy's children. A stadium extension now takes four fixtures to build and earns nothing until it opens.
 - **Youth ladder and training facilities.** Your academy now runs seven age groups, U9 to U21. Children move up a group every summer and the U21s join your first team if good enough. A better academy brings in more children with higher potential, and better training facilities lift the potential they reach.

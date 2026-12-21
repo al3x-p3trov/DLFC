@@ -86,8 +86,14 @@ export const ovrOf = (p: Starter): number => p.ovr ?? DEFAULT_OVR;
 export function valueOf(p: Starter): number {
   return Math.round(((ovrOf(p) / 10) ** 4 * 20) / 10) * 10;
 }
-/** Weekly wage in k, a small fraction of value. */
-export const wageOf = (p: Starter): number => Math.max(1, Math.round(valueOf(p) / 400));
+/** Seasons left on a player's contract. Players without a stored value get a repeatable 1 to 4. */
+export const yearsLeft = (p: Starter): number => p.years ?? 1 + (hash(0, p.uid, 'years') % 4);
+
+/**
+ * Weekly wage in k: a small fraction of value, scaled by the contract. Security costs money, so a
+ * player on a five-year deal earns about 21% more than one in his last year (0.95 to 1.15 of the base).
+ */
+export const wageOf = (p: Starter): number => Math.max(1, Math.round((valueOf(p) / 400) * (0.9 + 0.05 * yearsLeft(p))));
 /** Weekly cost in k of a staff member of this level. */
 export const staffWage = (level: number): number => level * 40;
 /** Fee in k to raise a department to `level`. */

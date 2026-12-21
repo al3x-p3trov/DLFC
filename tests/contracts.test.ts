@@ -9,11 +9,11 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { ageContracts, freeAgents, MAX_YEARS, renew, renewalCost, RENEWAL_YEARS, signFree, signingBonus, yearsLeft } from '../src/game/contracts';
+import { ageContracts, aiSignFree, freeAgents, MAX_YEARS, renew, renewalCost, RENEWAL_YEARS, signFree, signingBonus, yearsLeft } from '../src/game/contracts';
 import { inbox } from '../src/game/inbox';
 import { createSeason, next, record, rollover, type Season } from '../src/game/league';
 import { validateSave } from '../src/game/leagueSave';
-import { balance, MIN_SQUAD, squadOf } from '../src/game/market';
+import { balance, MIN_SQUAD, squadOf, wageOf } from '../src/game/market';
 import { selectSide, type Member } from '../src/sim/clubs';
 
 const club = (name: string, k: number) =>
@@ -168,5 +168,42 @@ describe('free agents', () => {
     const summer = rollover(play(expiring(fresh())));
     const clash = { ...summer, market: { ...summer.market!, pool: [{ ...freeAgents(summer)[0], uid: summer.sides[0].starters[0].uid }] } };
     expect(() => validateSave(JSON.parse(JSON.stringify(clash)))).toThrow();
+  });
+});
+
+describe('contract wages and computer free agents', () => {
+  const player = (years: number) => ({ uid: 'w', name: 'W', role: 'MID' as const, speed: 1, drain: 1, ovr: 70, years });
+  it('pays more for a longer contract', () => {
+    expect(wageOf(player(5))).toBeGreaterThan(wageOf(player(1)));
+    for (let y = 2; y <= 5; y++) expect(wageOf(player(y))).toBeGreaterThanOrEqual(wageOf(player(y - 1)));
+  });
+  it('lets computer clubs sign the best unsigned free agents they need, once each, and pay for them', () => {
+    const s = createSeason(['A', 'B', 'C', 'D'].map(club), '11v11', 5);
+    const budgets = Object.fromEntries(s.sides.map((x) => [x.id, 100000]));
+    const star = { uid: 'f1', name: 'Star', role: 'MID' as const, speed: 1, drain: 1, ovr: 99 };
+    const dud = { uid: 'f2', name: 'Dud', role: 'MID' as const, speed: 1, drain: 1, ovr: 5 };
+    const r = aiSignFree(s.sides, [star, dud], budgets, 0);
+    expect(r.signed.length).toBeGreaterThan(0);
+    expect(r.signed.every((x) => x.player.uid === 'f1')).toBe(true);
+    expect(r.signed).toHaveLength(1);
+    expect(r.signed[0].club).not.toBe(s.sides[0].id);
+    expect(r.budgets[r.signed[0].club]).toBe(100000 - signingBonus(star));
+    expect(r.budgets[s.sides[0].id]).toBe(100000);
+    expect(squadOf(r.sides[0])).toEqual(squadOf(s.sides[0]));
+    expect(squadOf(r.sides.find((x) => x.id === r.signed[0].club)!).find((p) => p.uid === 'f1')!.years).toBe(3);
+  });
+  it('skips clubs that are full or too poor', () => {
+    const s = createSeason(['A', 'B', 'C', 'D'].map(club), '11v11', 5);
+    const star = { uid: 'f1', name: 'Star', role: 'MID' as const, speed: 1, drain: 1, ovr: 99 };
+    const poor = Object.fromEntries(s.sides.map((x) => [x.id, 1]));
+    expect(aiSignFree(s.sides, [star], poor, 0).signed).toHaveLength(0);
+  });
+  it('runs through a rollover with the old pool and keeps the save valid', () => {
+    let s = createSeason(['A', 'B', 'C', 'D'].map(club), '11v11', 5);
+    for (let y = 0; y < 4; y++) {
+      for (let i = 0; i < 12; i++) s = record(s, { index: i, seed: next(s).seed, mode: 'sim', score: [0, 0], goals: [] });
+      s = rollover(s);
+      expect(validateSave(JSON.parse(JSON.stringify(s))).year).toBe(s.year);
+    }
   });
 });

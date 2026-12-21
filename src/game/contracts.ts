@@ -19,18 +19,16 @@
  * Read next: {@link yearsLeft}, {@link renew}, {@link ageContracts}.
  */
 
-import { hash } from './condition';
 import type { ClubSide, Starter } from '../sim/clubs';
 import type { Season } from './league';
-import { bestXI, tidyTakers, marketOf, balance, MIN_SQUAD, roleNeeds, squadOf, valueOf, type BidResult } from './market';
+import { bestXI, tidyTakers, marketOf, balance, MIN_SQUAD, roleNeeds, squadOf, valueOf, yearsLeft, ovrOf, type BidResult } from './market';
 
 /** Longest contract a player can hold, in seasons. */
 export const MAX_YEARS = 5;
 /** Seasons added by a renewal. */
 export const RENEWAL_YEARS = 2;
 
-/** Seasons left on a player's contract. Players without a stored value get a repeatable 1 to 4. */
-export const yearsLeft = (p: Starter): number => p.years ?? 1 + (hash(0, p.uid, 'years') % 4);
+export { yearsLeft };
 
 /** Cost in k of renewing a player: a tenth of his value. */
 export const renewalCost = (p: Starter): number => Math.max(10, Math.round((valueOf(p) * 0.1) / 10) * 10);
@@ -113,4 +111,39 @@ export function ageContracts(side: ClubSide, managed: boolean): { side: ClubSide
   const roles = side.starters.map((p) => p.role);
   const next = starters.length === side.starters.length ? { ...side, starters, bench } : bestXI({ ...side, starters, bench }, [...starters, ...bench], roles);
   return { side: tidyTakers(next), left };
+}
+
+/**
+ * Computer clubs sign the free agents the managed club left unsigned. In club order, each club takes
+ * at most one player: the best of those who beat its worst player in his role by 2 or more rating
+ * points, if the club has room (below {@link MAX_SQUAD_SIZE}) and the signing bonus is at most 15% of
+ * its budget. The bonus leaves the budget; the player joins the bench on a three-year deal.
+ * Players nobody wants are simply released for good. Deterministic: no randomness.
+ */
+export function aiSignFree(
+  sides: ClubSide[],
+  pool: Starter[],
+  budgets: Record<string, number>,
+  managedIndex = 0,
+): { sides: ClubSide[]; budgets: Record<string, number>; signed: { club: string; player: Starter }[] } {
+  const left = [...pool].sort((a, b) => ovrOf(b) - ovrOf(a) || a.uid.localeCompare(b.uid));
+  const out = [...sides];
+  const money = { ...budgets };
+  const signed: { club: string; player: Starter }[] = [];
+  out.forEach((side, i) => {
+    if (i === managedIndex) return;
+    const squad = squadOf(side);
+    if (squad.length >= MAX_SQUAD_SIZE) return;
+    const pick = left.find((p) => {
+      const mates = squad.filter((q) => q.role === p.role);
+      const worst = mates.length ? Math.min(...mates.map(ovrOf)) : 0;
+      return ovrOf(p) >= worst + 2 && signingBonus(p) <= (money[side.id] ?? 0) * 0.15;
+    });
+    if (!pick) return;
+    left.splice(left.indexOf(pick), 1);
+    money[side.id] = (money[side.id] ?? 0) - signingBonus(pick);
+    out[i] = { ...side, bench: [...side.bench, { ...pick, years: 3 }] };
+    signed.push({ club: side.id, player: pick });
+  });
+  return { sides: out, budgets: money, signed };
 }

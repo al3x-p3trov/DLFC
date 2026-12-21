@@ -95,6 +95,9 @@ export interface HudData {
   replay: boolean;
 }
 
+/** Pixel size of the radar drawn for a full-size pitch. */
+export const RADAR_SIZE = { w: 300, h: 192 };
+
 /** Positions for the minimap, in pitch metres. */
 export interface MinimapData {
   length: number;
@@ -1497,8 +1500,18 @@ export class UI {
     this.hudCache.clear();
   }
 
+  /** Draw the radar / minimap. Full-size (11v11) pitches use the larger {@link RADAR_SIZE} with area markings. */
   drawMinimap(m: MinimapData): void {
     const c = this.minimapCanvas;
+    // A full-size pitch gets a larger radar (more pixels and a bigger box) so 22 players stay readable.
+    const radar = m.length > 80;
+    const w = radar ? RADAR_SIZE.w : 200,
+      hgt = radar ? RADAR_SIZE.h : 128;
+    if (c.width !== w) {
+      c.width = w;
+      c.height = hgt;
+      c.parentElement?.classList.toggle('radar', radar);
+    }
     const ctx = c.getContext('2d');
     if (!ctx) return;
     const W = c.width,
@@ -1515,8 +1528,23 @@ export class UI {
     ctx.lineTo(W / 2, H - pad);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(W / 2, H / 2, 10, 0, Math.PI * 2);
+    ctx.arc(W / 2, H / 2, radar ? 16 : 10, 0, Math.PI * 2);
     ctx.stroke();
+    const sx0 = (x: number) => pad + ((x + m.length / 2) / m.length) * (W - pad * 2);
+    const sz0 = (z: number) => pad + ((z + m.width / 2) / m.width) * (H - pad * 2);
+    if (radar) {
+      // Penalty and goal areas (standard 16.5 x 40.3 m and 5.5 x 18.3 m, scaled to the pitch).
+      const k = m.length / 105;
+      for (const side of [-1, 1]) {
+        for (const [depth, span] of [
+          [16.5 * k, 40.3 * k],
+          [5.5 * k, 18.3 * k],
+        ]) {
+          const x0 = side < 0 ? -m.length / 2 : m.length / 2 - depth;
+          ctx.strokeRect(sx0(x0), sz0(-span / 2), sx0(x0 + depth) - sx0(x0), sz0(span / 2) - sz0(-span / 2));
+        }
+      }
+    }
     const sx = (x: number) => pad + ((x + m.length / 2) / m.length) * (W - pad * 2);
     const sz = (z: number) => pad + ((z + m.width / 2) / m.width) * (H - pad * 2);
     for (const p of m.players) {

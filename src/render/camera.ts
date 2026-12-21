@@ -112,7 +112,7 @@ export const CAMERA_TUNING_DEFAULTS: CameraTuning = {
 };
 
 /** How much closer (multiplier on distance and height) the broadcast camera sits on a full-size pitch. */
-export const LARGE_PITCH_NEARNESS = 0.72;
+export const LARGE_PITCH_NEARNESS = 0.684;
 
 /** Seconds of the intro spent on the player line-up before the aerial sweep. */
 export const INTRO_LINEUP = 3;
