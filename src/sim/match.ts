@@ -267,7 +267,12 @@ export class Match {
     // the opponents' 1-2-1 in 5v5, which lost 2–14 over 24 equal-skill AI matches: an unfair handicap.)
     const formations = FORMATIONS[o.format];
     const formation = formations[formations.length > 1 ? 1 : 0];
-    this.brains = [new TeamBrain(0, AI_PROFILES[o.aiOnly ? o.difficulty : 'medium'], formation), new TeamBrain(1, AI_PROFILES[o.difficulty], formation)];
+    // A club side may name its own formation (the managed club in a league season); the lineup must match its roles.
+    const own = (t: TeamId) => {
+      const index = o.clubFixture?.[t].formation;
+      return index !== undefined && Number.isInteger(index) && index >= 0 && index < formations.length ? formations[index] : formation;
+    };
+    this.brains = [new TeamBrain(0, AI_PROFILES[o.aiOnly ? o.difficulty : 'medium'], own(0)), new TeamBrain(1, AI_PROFILES[o.difficulty], own(1))];
     this.createPlayers();
     this.wireEvents();
     if (!o.aiOnly) {

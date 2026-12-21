@@ -8,7 +8,19 @@
  * SPDX-License-Identifier: EPL-2.0
  */
 
-import { createSeason, standings, record, rollover, next, schedule, conditionAt, type Season, type Result } from '../game/league';
+import {
+  createSeason,
+  formationChoices,
+  standings,
+  record,
+  rollover,
+  next,
+  schedule,
+  setFormation,
+  conditionAt,
+  type Season,
+  type Result,
+} from '../game/league';
 import {
   askingPrice,
   balance,
@@ -130,6 +142,23 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
         };
         approach.append(b);
       }
+      const shape = document.createElement('select');
+      shape.setAttribute('aria-label', 'Formation');
+      shape.style.cssText = 'padding:6px;font:inherit;color:#102234;background:white';
+      for (const f of formationChoices(s)) shape.add(new Option(f.name, String(f.index), false, f.index === (s.sides[0].formation ?? 1)));
+      shape.onchange = () => {
+        if (busy) return;
+        const picked = setFormation(s, Number(shape.value));
+        if (!picked.ok) {
+          message.textContent = picked.reason;
+          shape.value = String(s.sides[0].formation ?? 1);
+          return;
+        }
+        saved(() => picked.season)
+          .then(refresh)
+          .catch(fail);
+      };
+      approach.append(' Formation:', shape);
       const club = s.sides[0];
       const squad = [...club.starters, ...club.bench];
       const out = squad.filter((p) => !isAvailable(conditionOf(book, p.uid)));

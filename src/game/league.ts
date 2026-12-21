@@ -9,12 +9,12 @@
  */
 
 import { Match } from '../sim/match';
-import { SIM_DT, type MatchFormat } from '../sim/config';
+import { FORMATIONS, SIM_DT, type MatchFormat } from '../sim/config';
 import type { ClubSide, Fixture, Starter } from '../sim/clubs';
 import { schedule } from './fixtures';
 import { develop, intake } from './academy';
 import { ageContracts } from './contracts';
-import { fixtureNet, createMarket, rolloverMarket, staffOf, type Market } from './market';
+import { bestXI, fixtureNet, createMarket, rolloverMarket, squadOf, staffOf, type Market } from './market';
 import { availableSide, applyReport, reportsFor, FULL_MATCH_MINUTES, type ConditionBook, type Mentality, type PlayerReport } from './condition';
 
 export { schedule } from './fixtures';
@@ -178,4 +178,24 @@ export function rollover(s: Season): Season {
   });
   const lastFinish = standings(s).findIndex((row) => row.i === 0);
   return { ...s, sides, market: { ...market, pool }, lastFinish, year: s.year + 1, seed: s.seed + 12, log: [], start };
+}
+
+/** Formations the managed club can pick, by index into `FORMATIONS[season.format]`, with their names. */
+export const formationChoices = (s: Season): { index: number; name: string }[] => FORMATIONS[s.format].map((f, index) => ({ index, name: f.name }));
+
+/**
+ * Change the managed club's formation. The eleven is rebuilt as the best players for the new shape,
+ * so the squad must hold enough players in each role; otherwise the change is refused with a reason.
+ */
+export function setFormation(s: Season, index: number): { ok: true; season: Season } | { ok: false; reason: string } {
+  const formation = FORMATIONS[s.format][index];
+  if (!formation) return { ok: false, reason: 'Unknown formation.' };
+  const side = s.sides[0];
+  const roles = formation.slots.map((slot) => slot.role);
+  const squad = squadOf(side);
+  for (const role of ['GK', 'DEF', 'MID', 'FWD'] as const) {
+    const need = roles.filter((r) => r === role).length;
+    if (squad.filter((p) => p.role === role).length < need) return { ok: false, reason: 'You need ' + need + ' ' + role + ' for ' + formation.name + '.' };
+  }
+  return { ok: true, season: { ...s, sides: s.sides.map((x, i) => (i === 0 ? { ...bestXI(x, squad, roles), formation: index } : x)) } };
 }

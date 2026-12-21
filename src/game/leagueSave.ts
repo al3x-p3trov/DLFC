@@ -27,9 +27,11 @@ export function validateSave(value: Season): Season {
     throw Error('Invalid season');
   const ids = new Set<string>();
   const valid = (s: string) => typeof s === 'string' && s.length > 0 && s.length < 180 && !/[<>]/.test(s);
-  const slots = FORMATIONS[value.format][1].slots;
   for (const side of value.sides) {
+    const formation = side.formation ?? 1;
+    const slots = Number.isInteger(formation) ? FORMATIONS[value.format][formation]?.slots : undefined;
     if (
+      !slots ||
       !valid(side.name) ||
       !/^([A-Z0-9]){1,3}$/.test(side.short) ||
       !Array.isArray(side.starters) ||

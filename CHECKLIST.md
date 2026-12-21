@@ -35,7 +35,8 @@
 - [x] Complete | Saved whole-world league career (`dreamfc-world-v1`), validated on load, with a reset button (tests/worldSave.test.ts).
 - [ ] Add other country rules (slot counts, relegation playoffs) and continental league phases.
 - [x] Complete | Fitness, injuries, suspensions, bench cover and a three-way approach in the season, with tests (tests/condition.test.ts).
-- [ ] Check the approach buttons and unavailable-player list in Chrome, then add formations, set pieces and a medical staff.
+- [x] Complete | Formations for the managed club (4-3-3, 4-4-2, 3-5-2, 5-3-2, 4-5-1) used by the match engine for that side, saved and validated (tests/formation.test.ts). The physio department is the medical staff.
+- [ ] Check the approach buttons, formation picker and unavailable-player list in Chrome, then add set pieces.
 - [x] Complete | Transfers, loans, budgets, wages and physio and coach staff in the season, with tests (tests/market.test.ts).
 - [x] Complete | Check transfer, loan and staff screens in desktop Chrome with the real roster (signing, upgrade, simulate, reload).
 - [x] Complete | Scouting network: rival ratings are shown as a range that narrows with the department level and is exact at the top, with tests (tests/scouting.test.ts).
