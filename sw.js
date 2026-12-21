@@ -1,0 +1,17 @@
+
+const cache="dream-fc-8550c9329a4be364";
+const files=["NOTICE.txt","apple-touch-icon.png","assets/anims.glb","assets/audio/ambience.mp3","assets/audio/applause.mp3","assets/audio/cheer.mp3","assets/audio/goal.mp3","assets/audio/groan.mp3","assets/audio/kick1.mp3","assets/audio/kick2.mp3","assets/audio/ooh.mp3","assets/audio/whistle_long.mp3","assets/audio/whistle_short.mp3","assets/flags/LICENSE-flag-icons.txt","assets/flags/ar.svg","assets/flags/at.svg","assets/flags/au.svg","assets/flags/ba.svg","assets/flags/be.svg","assets/flags/br.svg","assets/flags/ca.svg","assets/flags/cd.svg","assets/flags/ch.svg","assets/flags/ci.svg","assets/flags/cm.svg","assets/flags/co.svg","assets/flags/cr.svg","assets/flags/cv.svg","assets/flags/cw.svg","assets/flags/cz.svg","assets/flags/de.svg","assets/flags/dk.svg","assets/flags/dz.svg","assets/flags/ec.svg","assets/flags/eg.svg","assets/flags/es.svg","assets/flags/fr.svg","assets/flags/gb-eng.svg","assets/flags/gb-sct.svg","assets/flags/gb-wls.svg","assets/flags/gh.svg","assets/flags/hr.svg","assets/flags/ht.svg","assets/flags/iq.svg","assets/flags/ir.svg","assets/flags/jo.svg","assets/flags/jp.svg","assets/flags/kr.svg","assets/flags/ma.svg","assets/flags/mx.svg","assets/flags/nl.svg","assets/flags/no.svg","assets/flags/nz.svg","assets/flags/pa.svg","assets/flags/pl.svg","assets/flags/pt.svg","assets/flags/py.svg","assets/flags/qa.svg","assets/flags/rs.svg","assets/flags/sa.svg","assets/flags/se.svg","assets/flags/sn.svg","assets/flags/tn.svg","assets/flags/tr.svg","assets/flags/us.svg","assets/flags/uy.svg","assets/flags/uz.svg","assets/flags/za.svg","assets/grass_color.webp","assets/grass_normal.webp","assets/grass_rough.webp","assets/hair.glb","assets/player.glb","assets/player_f.glb","assets/skin_dark.webp","assets/skin_f_dark.webp","assets/skin_f_light.webp","assets/skin_light.webp","data/logos.json","data/players.json","favicon.svg","index.html","manifest.webmanifest","social-card.jpg","static/index-BKL6SgJh.js","static/index-RFPQ4JLF.css","static/inter-cyrillic-ext-wght-italic-B5xAaiFk.woff2","static/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2","static/inter-cyrillic-wght-italic-DzZdc28x.woff2","static/inter-cyrillic-wght-normal-DqGufNeO.woff2","static/inter-greek-ext-wght-italic-DcOpz6Lw.woff2","static/inter-greek-ext-wght-normal-DlzME5K_.woff2","static/inter-greek-wght-italic-CILZdfAp.woff2","static/inter-greek-wght-normal-CkhJZR-_.woff2","static/inter-latin-ext-wght-italic-0pjOp8NU.woff2","static/inter-latin-ext-wght-normal-DO1Apj_S.woff2","static/inter-latin-wght-italic-DpCbqKDY.woff2","static/inter-latin-wght-normal-Dx4kXJAl.woff2","static/inter-vietnamese-wght-italic-K3WlGtc8.woff2","static/inter-vietnamese-wght-normal-CBcvBZtf.woff2","static/leagueWorker-CIgqbvLK.js","static/three-CKXcoEkC.js"];
+self.addEventListener('install',event=>event.waitUntil(caches.open(cache).then(store=>store.addAll(files.map(f=>new Request(f,{cache:'reload'}))))));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+for(const key of await caches.keys())if(key.startsWith('dream-fc-')&&key!==cache)await caches.delete(key);
+await clients.claim();
+})()));
+self.addEventListener('fetch',event=>{
+const r=event.request;
+if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
+event.respondWith((async()=>{
+const store=await caches.open(cache);
+try{const response=await fetch(r);if(response.ok)return response}catch{}
+return (await store.match(r.mode==='navigate'?'index.html':r))||Response.error();
+})());
+});
