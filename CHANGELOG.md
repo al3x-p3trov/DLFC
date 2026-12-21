@@ -12,6 +12,9 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 
 ## [Unreleased]
 
+### Changed
+- **Realistic transfers.** The best players are now worth 200m or more, and clubs know it: stars cost 2.5% more for every rating point above 75, and young players with room to grow cost up to 40% extra. Wages are shown per week and grow slowly for stars. Money is shown as k, m and bn. Clubs only lend players outside their best fourteen, and never anyone far better than your own first team. A full squad now tells you to release or sell someone instead of releasing a player for you; you can release a player from his own screen. The transfer search uses range pickers (age, rating, value) instead of typed numbers; only the name is typed.
+
 ### Added
 - **Transfer rumours.** The inbox now carries the odd rumour: a rival watching one of your best players, or a rival's player who may be available. They are repeatable for a given season.
 - **Finance screens.** Finances now has Income, Expenditure and Ledger screens: totals per category with the items behind them, and a running budget that always adds up to the real budget.

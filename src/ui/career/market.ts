@@ -48,6 +48,47 @@ export const marketView: View = {
   },
 };
 
+/** Ready-made ranges for the search form, as `[value, label]`; a value is `min-max` with either end optional. */
+const AGE_RANGES: [string, string][] = [
+  ['', 'Any age'],
+  ['-18', 'Under 19'],
+  ['19-21', '19 to 21'],
+  ['22-24', '22 to 24'],
+  ['25-27', '25 to 27'],
+  ['28-30', '28 to 30'],
+  ['31-34', '31 to 34'],
+  ['35-', '35 and over'],
+];
+const RATING_RANGES: [string, string][] = [
+  ['', 'Any rating'],
+  ['-49', 'Up to 49'],
+  ['50-59', '50 to 59'],
+  ['60-64', '60 to 64'],
+  ['65-69', '65 to 69'],
+  ['70-74', '70 to 74'],
+  ['75-77', '75 to 77'],
+  ['78-80', '78 to 80'],
+  ['81-83', '81 to 83'],
+  ['84-86', '84 to 86'],
+  ['87-', '87 and over'],
+];
+const VALUE_RANGES: [string, string][] = [
+  ['', 'Any value'],
+  ['-500', 'Under 500k'],
+  ['-1000', 'Under 1m'],
+  ['-5000', 'Under 5m'],
+  ['-10000', 'Under 10m'],
+  ['-25000', 'Under 25m'],
+  ['-50000', 'Under 50m'],
+  ['-100000', 'Under 100m'],
+  ['100000-', '100m and over'],
+];
+const rangeKey = (lo?: number, hi?: number): string => (lo === undefined && hi === undefined ? '' : (lo ?? '') + '-' + (hi ?? ''));
+const parseRange = (key: string): [number | undefined, number | undefined] => {
+  const [lo, hi] = key.split('-');
+  return [lo ? Number(lo) : undefined, hi ? Number(hi) : undefined];
+};
+
 /** Search first, then show a sortable table. The view owns its filters so Back retains the search. */
 export function transfersView(): View {
   let query: TransferFilters | undefined;
@@ -77,9 +118,9 @@ export function transfersView(): View {
       const form = `<form class="transfer-search"><div class="pick-grid">
         ${field('Name', 'name', f.name, 'text', 'maxlength="80"')}
         ${select('Position', 'role', roleOptions, f.role)}
-        ${field('Min age', 'minAge', f.minAge, 'number', 'min="14" max="60"')}${field('Max age', 'maxAge', f.maxAge, 'number', 'min="14" max="60"')}
-        ${field('Min rating', 'minRating', f.minRating, 'number', 'min="1" max="99"')}${field('Max rating', 'maxRating', f.maxRating, 'number', 'min="1" max="99"')}
-        ${field('Min value (k)', 'minValue', f.minValue, 'number', 'min="0"')}${field('Max value (k)', 'maxValue', f.maxValue, 'number', 'min="0"')}
+        ${select('Age', 'age', AGE_RANGES, rangeKey(f.minAge, f.maxAge))}
+        ${select('Rating', 'rating', RATING_RANGES, rangeKey(f.minRating, f.maxRating))}
+        ${select('Value', 'value', VALUE_RANGES, rangeKey(f.minValue, f.maxValue))}
         ${select('Country', 'country', countryOptions, f.country)}${select('League', 'division', divisionOptions, f.division)}
         <label class="pick"><span>Contract running out</span><input type="checkbox" name="expiring"${f.expiring ? ' checked' : ''}></label>
         <label class="pick"><span>Free agents only</span><input type="checkbox" name="freeOnly"${f.freeOnly ? ' checked' : ''}></label>
@@ -126,33 +167,23 @@ export function transfersView(): View {
         e.preventDefault();
         const data = new FormData(search);
         const text = (name: string) => String(data.get(name) ?? '').trim() || undefined;
-        const num = (name: string) => (text(name) === undefined ? undefined : Number(text(name)));
+        const [minAge, maxAge] = parseRange(String(data.get('age') ?? ''));
+        const [minRating, maxRating] = parseRange(String(data.get('rating') ?? ''));
+        const [minValue, maxValue] = parseRange(String(data.get('value') ?? ''));
         const next: TransferFilters = {
           name: text('name'),
           role: text('role') as Role | undefined,
-          minAge: num('minAge'),
-          maxAge: num('maxAge'),
-          minRating: num('minRating'),
-          maxRating: num('maxRating'),
-          minValue: num('minValue'),
-          maxValue: num('maxValue'),
+          minAge,
+          maxAge,
+          minRating,
+          maxRating,
+          minValue,
+          maxValue,
           country: text('country'),
           division: text('division'),
           expiring: data.has('expiring'),
           freeOnly: data.has('freeOnly'),
         };
-        if (
-          [
-            [next.minAge, next.maxAge],
-            [next.minRating, next.maxRating],
-            [next.minValue, next.maxValue],
-          ].some(([lo, hi]) => lo !== undefined && hi !== undefined && lo > hi)
-        ) {
-          error = 'Minimum filters must be no greater than their maximum.';
-          query = undefined;
-          c.note(error);
-          return;
-        }
         error = '';
         query = next;
         shown = 50;

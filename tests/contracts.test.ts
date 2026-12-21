@@ -18,6 +18,7 @@ import {
   renew,
   renewalCost,
   RENEWAL_YEARS,
+  releasePlayer,
   signFree,
   signingBonus,
   yearsLeft,
@@ -176,7 +177,7 @@ describe('free agents', () => {
     expect(signFree(full, uid).ok).toBe(false);
     expect(signFree(summer, 'nobody').ok).toBe(false);
   });
-  it('searches and registers released players from any club, replacing a weaker reserve at forty', () => {
+  it('searches and registers released players from any club, and asks you to release someone at forty', () => {
     const s = fresh();
     const home = s.sides[0];
     const bench = Array.from({ length: MAX_SQUAD_SIZE - home.starters.length }, (_, i) => ({
@@ -189,7 +190,12 @@ describe('free agents', () => {
     const pool = { ...s, sides: [{ ...home, bench }, ...s.sides.slice(1)], market: { ...s.market!, pool: [star] } };
     expect(searchFreeAgents(pool, 'searched', star.role)).toEqual([star]);
     expect(searchFreeAgents(pool, 'unknown')).toEqual([]);
-    const r = signFree(pool, star.uid);
+    const refused = signFree(pool, star.uid);
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.reason).toMatch(/squad is full/);
+    const room = releasePlayer(pool, 'reserve-0');
+    if (!room.ok) throw Error(room.reason);
+    const r = signFree(room.season, star.uid);
     if (!r.ok) throw Error(r.reason);
     expect(squadOf(r.season.sides[0])).toHaveLength(MAX_SQUAD_SIZE);
     expect(squadOf(r.season.sides[0]).some((p) => p.uid === star.uid)).toBe(true);

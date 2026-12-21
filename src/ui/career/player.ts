@@ -13,8 +13,8 @@
  * positions, form and morale, contract and value, and a link to scouting.
  */
 
-import { freeAgents, signFree, signingBonus, yearsLeft } from '../../game/contracts';
-import { askingPrice, balance, loanFee, ovrOf, squadOf, valueOf, wageOf } from '../../game/market';
+import { freeAgents, releasePlayer, signFree, signingBonus, yearsLeft } from '../../game/contracts';
+import { askingPrice, balance, loanBlock, loanFee, MAX_SQUAD_SIZE, ovrOf, rankIn, squadOf, valueOf, wageOf } from '../../game/market';
 import { conditionAt } from '../../game/league';
 import { conditionOf } from '../../game/condition';
 import { ATTRIBUTE_GROUPS, SIX, bestPositions, cardOf, fogged, moodOf } from '../../game/profile';
@@ -97,18 +97,26 @@ export const playerView = (uid: string): View => ({
       'primary',
       !window.open,
     );
-    const loan = page.btn('Loan ' + money(loanFee(p)), () => void c.deal((old) => negotiate(old, c.players ?? [], uid, 0, 'loan')), '', !window.open);
+    const loanReason = !own && !free ? loanBlock(s.sides[0], p, sideIndex > 0 ? rankIn(squadOf(s.sides[sideIndex]), uid) : (abroad?.rank ?? 99)) : undefined;
+    const full = squadOf(s.sides[0]).length >= MAX_SQUAD_SIZE;
+    const loan = page.btn(
+      'Loan ' + money(loanFee(p)),
+      () => void c.deal((old) => negotiate(old, c.players ?? [], uid, 0, 'loan')),
+      '',
+      !window.open || !!loanReason,
+    );
     page.mount(
       box,
       `<div class="report"><div class="grade position-badge role-${roleGroup(p.role)}">${esc(p.role)}</div><div><h2>${esc(p.name)}</h2><p class="dim">${esc(free ? 'Free agent' : (member?.[4] ?? club))}${member ? ' · ' + esc(member[2]) : ''} ${positions}</p></div><div class="ovr big">${ratingText(current)}</div></div>
       <div class="stats-row"><div class="stat"><span>Age</span><b>${age}</b></div><div class="stat"><span>Current ability</span><b>${ratingText(current)}</b></div><div class="stat"><span>Potential ability</span><b>${ratingText(potential)}</b></div></div>
       ${six}
       <div class="stats-row"><div class="stat"><span>Today's rating</span><b>${scouted ? mood.today : fogged(mood.today, Math.max(1, current.high - current.low), 99).low + '–' + fogged(mood.today, Math.max(1, current.high - current.low), 99).high}</b></div><div class="stat"><span>Form</span><b>${mood.form}</b>${bar(mood.form)}</div><div class="stat"><span>Morale</span><b>${mood.morale}</b>${bar(mood.morale)}</div><div class="stat"><span>Fitness</span>${ring(cond.fitness, 'Fitness')}</div></div>
-      <div class="stats-row"><div class="stat"><span>Value</span><b>${money(valueOf(p))}</b></div><div class="stat"><span>Wage</span><b>${money(wageOf(free ? { ...p, years: 3 } : p))}</b></div><div class="stat"><span>Contract</span><b>${free ? 'Free agent' : yearsLeft(p) + ' yr'}</b></div>${own ? `<div class="stat"><span>Budget</span><b>${money(balance(s, s.sides[0].id))}</b></div>` : ''}</div>
+      <div class="stats-row"><div class="stat"><span>Value</span><b>${money(valueOf(p))}</b></div><div class="stat"><span>Wage</span><b>${money(wageOf(free ? { ...p, years: 3 } : p))} a week</b></div><div class="stat"><span>Contract</span><b>${free ? 'Free agent' : yearsLeft(p) + ' yr'}</b></div>${own ? `<div class="stat"><span>Budget</span><b>${money(balance(s, s.sides[0].id))}</b></div>` : ''}</div>
       ${own || free ? '' : `<p class="${deadlineDay(s) ? 'warn' : 'dim'}">${esc(window.label)}.</p>`}
+      ${!own && !free && loanReason ? '<p class="dim">Loan: ' + esc(loanReason) + '</p>' : ''}${!own && full ? '<p class="warn">Your squad is full (' + MAX_SQUAD_SIZE + '). Release or sell a player before you sign anyone.</p>' : ''}
       ${fog ? '<p class="dim">Attributes are shown as ranges because this player has not been scouted yet.</p>' : ''}
       <div class="attr-grid">${attrs}</div>
-      <p class="actions">${free ? page.btn('Sign ' + money(signingBonus(p)), () => void c.deal((old) => signFree(old, uid)), 'primary') : own ? '' : buy + loan + page.btn('Scout report', () => c.open(reportView(uid))) + page.btn(listed ? 'Take off shortlist' : 'Add to shortlist', () => void c.edit((old) => toggleShortlist(old, uid)))}</p>`,
+      <p class="actions">${free ? page.btn('Sign ' + money(signingBonus(p)), () => void c.deal((old) => signFree(old, uid)), 'primary') : own ? (c.preview ? '' : page.btn('Release player', () => void (confirm('Release ' + p.name + '? He leaves for nothing and becomes a free agent.') && c.deal((old) => releasePlayer(old, uid))))) : buy + loan + page.btn('Scout report', () => c.open(reportView(uid))) + page.btn(listed ? 'Take off shortlist' : 'Add to shortlist', () => void c.edit((old) => toggleShortlist(old, uid)))}</p>`,
     );
   },
 });

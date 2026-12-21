@@ -10,7 +10,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { createSeason, next, record, rollover, type Season } from '../src/game/league';
-import { createMarket, marketOf, rolloverMarket, squadOf, type Market } from '../src/game/market';
+import { createMarket, loanBlock, marketOf, rolloverMarket, squadOf, type Market } from '../src/game/market';
 import { validateSave } from '../src/game/leagueSave';
 import { transferWindow } from '../src/game/calendar';
 import { searchTransfers, sortTransfers, transferPool, worldCandidate } from '../src/game/transferSearch';
@@ -46,7 +46,7 @@ const league = [
   members('Home', 'Top', 'West', 3000, 14),
   members('Home', 'Top', 'South', 4000, 8),
 ];
-const abroad = [members('Abroad', 'Top', 'Rome', 5000, 16), members('Abroad', 'Top', 'Lyon', 6000, 15)];
+const abroad = [members('Abroad', 'Top', 'Rome', 5000, 16), members('Abroad', 'Top', 'Lyon', 6000, 15), members('Abroad', 'Top', 'Oslo', 7000, 6)];
 const roster: Member[] = [...league, ...abroad].flat();
 
 const fresh = (seed = 5): Season => {
@@ -84,15 +84,15 @@ describe('worldwide transfer pool', () => {
     const pool = transferPool(s, roster);
     const ids = pool.map((c) => c.player.uid);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(pool.filter((c) => c.where === 'world')).toHaveLength(32);
+    expect(pool.filter((c) => c.where === 'world')).toHaveLength(48);
     expect(pool.filter((c) => c.where === 'league')).toHaveLength(48);
-    expect(searchTransfers(s, pool, { country: 'Abroad' })).toHaveLength(32);
+    expect(searchTransfers(s, pool, { country: 'Abroad' })).toHaveLength(48);
   });
 
   it('lets a search cross divisions and countries', () => {
     const s = fresh();
     const rows = searchTransfers(s, transferPool(s, roster), { country: 'Abroad', role: 'GK' });
-    expect(rows.length).toBe(4);
+    expect(rows.length).toBe(6);
     expect(rows.every((r) => r.where === 'world' && r.country === 'Abroad')).toBe(true);
   });
 });
@@ -146,7 +146,7 @@ describe('signing worldwide', () => {
 
   it('returns a loaned foreign player at the end of the season without duplicates', () => {
     const s = fresh();
-    const target = transferPool(s, roster).find((c) => c.where === 'world')!;
+    const target = transferPool(s, roster).find((c) => c.where === 'world' && (c.rank ?? 0) > 14 && !loanBlock(s.sides[0], c.player, c.rank ?? 99))!;
     const result = negotiate(s, roster, target.player.uid, 0, 'loan');
     if (!result.ok) throw Error(result.reason);
     const loaned = squadOf(result.season.sides[0]).some((p) => p.uid === target.player.uid);

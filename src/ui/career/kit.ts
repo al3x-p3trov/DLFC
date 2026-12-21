@@ -23,7 +23,13 @@ export function esc(text: unknown): string {
 }
 
 /** Game money in thousands, for display. */
-export const money = (k: number): string => (k < 0 ? '-' : '') + Math.abs(k).toLocaleString('en', { maximumFractionDigits: 1 }) + 'k';
+export const money = (k: number): string => {
+  const a = Math.abs(k);
+  const sign = k < 0 ? '-' : '';
+  if (a >= 1_000_000) return sign + (a / 1_000_000).toLocaleString('en', { maximumFractionDigits: 2 }) + 'bn';
+  if (a >= 1000) return sign + (a / 1000).toLocaleString('en', { maximumFractionDigits: 2 }) + 'm';
+  return sign + a.toLocaleString('en', { maximumFractionDigits: 1 }) + 'k';
+};
 
 /** A club badge drawn from the club's name (no real crests): a shield with a colour and initials. */
 export function badge(name: string, size = 44): string {

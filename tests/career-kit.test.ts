@@ -52,8 +52,10 @@ describe('career kit', () => {
     expect(badge('"><script>alert(1)</script>')).not.toContain('<script>');
   });
 
-  it('formats money in thousands with grouping and sign', () => {
-    expect(money(1234567)).toBe('1,234,567k');
+  it('formats money as k, m and bn with sign', () => {
+    expect(money(1234567)).toBe('1.23bn');
+    expect(money(83082)).toBe('83.08m');
+    expect(money(-1500)).toBe('-1.5m');
     expect(money(-50)).toBe('-50k');
   });
 

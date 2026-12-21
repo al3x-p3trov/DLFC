@@ -17,12 +17,12 @@
 import { benchStarter, type Member, type Starter } from '../sim/clubs';
 import type { Role } from '../sim/config';
 import type { Season } from './league';
-import { abilityOf, initializeAbility } from './playerAbility';
+import { abilityOf, initializeAbility, memberAbility } from './playerAbility';
 import { careerClubs, careerDivision } from './careerPyramid';
 import { buildPyramids } from './pyramid';
 import { regionOf, divisionOf } from './regions';
 import { freeAgents, yearsLeft } from './contracts';
-import { marketOf, squadOf, valueOf } from './market';
+import { marketOf, rankIn, squadOf, valueOf } from './market';
 import { scoutedRating } from './scouting';
 
 /** One available recruitment target. */
@@ -35,6 +35,8 @@ export interface TransferCandidate {
   country: string;
   division: string;
   free: boolean;
+  /** His place in his own club's squad by rating (1 is the best); absent for free agents. */
+  rank?: number;
 }
 
 /** Optional search criteria; values are in game currency thousands and ages in years. */
@@ -68,6 +70,8 @@ interface WorldIndex {
   members: Map<string, Member>;
   tiers: Map<string, number>;
   built: Map<number, { player: Starter; member: Member }[]>;
+  /** Roster members of each club, strongest first. */
+  clubs: Map<string, string[]>;
 }
 const indexes = new WeakMap<readonly Member[], WorldIndex>();
 
@@ -77,7 +81,19 @@ function indexOf(roster: readonly Member[]): WorldIndex {
     const tiers = new Map<string, number>();
     for (const pyramid of buildPyramids(roster as Member[]).pyramids)
       for (const d of pyramid.divisions) tiers.set(JSON.stringify([pyramid.country, d.name]), Math.min(5, d.tier));
-    index = { members: new Map(roster.map((p) => [p[0], p])), tiers, built: new Map() };
+    const clubs = new Map<string, { uid: string; current: number }[]>();
+    for (const m of roster) {
+      const id = worldClubId(m);
+      const list = clubs.get(id) ?? [];
+      list.push({ uid: m[0], current: memberAbility(m).current });
+      clubs.set(id, list);
+    }
+    index = {
+      members: new Map(roster.map((p) => [p[0], p])),
+      tiers,
+      built: new Map(),
+      clubs: new Map([...clubs].map(([id, l]) => [id, l.sort((a, b) => b.current - a.current || (a.uid < b.uid ? -1 : 1)).map((x) => x.uid)])),
+    };
     indexes.set(roster, index);
   }
   return index;
@@ -124,7 +140,16 @@ export function transferPool(s: Season, roster: readonly Member[]): TransferCand
     for (const player of squadOf(side)) {
       taken.add(player.uid);
       if (side !== s.sides[0])
-        local.push({ player, where: 'league', clubId: side.id, club: side.name, country: regionOf(side.id) ?? '', division, free: false });
+        local.push({
+          player,
+          where: 'league',
+          clubId: side.id,
+          club: side.name,
+          country: regionOf(side.id) ?? '',
+          division,
+          free: false,
+          rank: rankIn(squadOf(side), player.uid),
+        });
     }
   }
   const inactive = new Map(
@@ -146,6 +171,7 @@ export function transferPool(s: Season, roster: readonly Member[]): TransferCand
         country: regionOf(side.id) ?? '',
         division: source?.[3] ?? '',
         free: false,
+        rank: rankIn(squadOf(side), player.uid),
       });
     }
   const released = freeAgents(s).map((player): TransferCandidate => {
@@ -157,7 +183,17 @@ export function transferPool(s: Season, roster: readonly Member[]): TransferCand
   const world: TransferCandidate[] = [];
   for (const { member, player } of worldPlayers(roster, s.year)) {
     if (taken.has(member[0]) || loaned.has(member[0])) continue;
-    world.push({ player, where: 'world', clubId: worldClubId(member), club: member[4], country: member[2], division: member[3], free: false });
+    const clubId = worldClubId(member);
+    world.push({
+      player,
+      where: 'world',
+      clubId,
+      club: member[4],
+      country: member[2],
+      division: member[3],
+      free: false,
+      rank: 1 + (index.clubs.get(clubId)?.indexOf(member[0]) ?? 99),
+    });
   }
   return [...local, ...elsewhere, ...released, ...world];
 }

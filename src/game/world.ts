@@ -30,9 +30,11 @@ import {
   borrowedUids,
   dealsDone,
   limitSquad,
+  loanBlock,
   loanFee,
   marketOf,
   MAX_DEALS,
+  MAX_SQUAD_SIZE,
   MIN_SQUAD,
   roleNeeds,
   squadOf,
@@ -85,6 +87,11 @@ function acceptWorld(s: Season, candidate: TransferCandidate, fee: number, kind:
   if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
   const price = kind === 'loan' ? loanFee(player) : Math.round(fee);
   if (!Number.isFinite(price) || price < 0) return { ok: false, reason: 'Enter a valid fee.' };
+  if (kind === 'loan') {
+    const blocked = loanBlock(buyerSide, player, candidate.rank ?? 99);
+    if (blocked) return { ok: false, reason: blocked };
+  }
+  if (squadOf(buyerSide).length >= MAX_SQUAD_SIZE) return { ok: false, reason: 'Your squad is full (' + MAX_SQUAD_SIZE + '). Release or sell a player first.' };
   if (dealsDone(s, buyerSide.id) >= MAX_DEALS) return { ok: false, reason: 'You have reached ' + MAX_DEALS + ' deals this season.' };
   if (balance(s, buyerSide.id) < price) return { ok: false, reason: 'Not enough money. You have ' + balance(s, buyerSide.id) + 'k.' };
   if (kind === 'transfer') {

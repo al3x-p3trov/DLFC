@@ -130,11 +130,11 @@ export interface Market {
 /** Current ability under the existing overall-rating API. */
 export const ovrOf = currentAbility;
 
-/** Market value in k, calibrated around 5m at 65 CA, 50m at 80 CA and 150m at 90 CA. */
+/** Market value in k, calibrated around 5m at 65 CA, 50m at 80 CA and 200m or more for the best players at 90 CA. */
 export function valueOf(p: Starter): number {
   const a = abilityOf(p);
   // Elite values still rise steeply, but the rate eases above 80 to stay within realistic game prices.
-  const base = 5000 * Math.exp((Math.min(15, a.current - 65) * Math.log(10)) / 15 + (Math.max(0, a.current - 80) * Math.log(3)) / 10);
+  const base = 5000 * Math.exp((Math.min(15, a.current - 65) * Math.log(10)) / 15 + (Math.max(0, a.current - 80) * Math.log(4.3)) / 10);
   const age =
     a.age < 20
       ? 0.72 + (a.age - 16) * 0.07
@@ -157,7 +157,12 @@ export const yearsLeft = (p: Starter): number => p.years ?? 1 + (hash(0, p.uid, 
  * Weekly wage in k: a small fraction of value, scaled by the contract. Security costs money, so a
  * player on a five-year deal earns about 21% more than one in his last year (0.95 to 1.15 of the base).
  */
-export const wageOf = (p: Starter): number => Math.max(0.1, Math.round((valueOf(p) / 400) * (0.9 + 0.05 * yearsLeft(p)) * 10) / 10);
+export const wageOf = (p: Starter): number => {
+  const v = valueOf(p);
+  // A fortune in value does not pay a fortune a week: past 40m the wage grows slowly, so a 240m star earns about 350k a week.
+  const base = v <= 40000 ? v / 400 : 100 + (v - 40000) / 800;
+  return Math.max(0.1, Math.round(base * (0.9 + 0.05 * yearsLeft(p)) * 10) / 10);
+};
 /** Weekly cost in k of a staff member of this level. */
 export const staffWage = (level: number): number => level * 40;
 /** Fee in k to raise a department to `level`. */
@@ -293,13 +298,44 @@ export function balance(s: Season, clubId: string): number {
 export const dealsDone = (s: Season, clubId: string): number =>
   marketOf(s).deals.filter((d) => !SPENDING.includes(d.kind) && (d.to === clubId || d.from === clubId)).length;
 
-/** Asking price in k for a transfer: value plus a repeatable 5% to 30% premium per player. */
+/**
+ * Asking price in k for a transfer: value plus a repeatable 5% to 30% premium per player. Clubs
+ * know what they have: a star (75 or more) costs 2.5% more for every point above 75, and a young player
+ * with room to grow costs 2% more for every point of potential above his rating, up to 40% extra.
+ */
 export function askingPrice(s: Season, p: Starter): number {
+  const a = abilityOf(p);
   const premium = 1.05 + (0.25 * (hash(s.seed, p.uid, 'ask') % 100)) / 100;
-  return Math.round((valueOf(p) * premium) / 10) * 10;
+  const star = Math.max(0, a.current - 75) * 0.025;
+  const growth = a.age < 24 ? Math.min(0.4, Math.max(0, a.potential - a.current) * 0.02) : 0;
+  return Math.round((valueOf(p) * (premium + star + growth)) / 10) * 10;
 }
-/** Loan fee in k: 8% of value, for the rest of the season. */
-export const loanFee = (p: Starter): number => Math.round((valueOf(p) * 0.08) / 10) * 10;
+/** Loan fee in k: 10% of value for the rest of the season. */
+export const loanFee = (p: Starter): number => Math.round((valueOf(p) * 0.1) / 10) * 10;
+
+/** Average rating of a club's starting eleven. */
+const xiAverage = (side: ClubSide): number => side.starters.reduce((sum, p) => sum + ovrOf(p), 0) / Math.max(1, side.starters.length);
+
+/** Players one club's first team relies on, who are never lent out. */
+export const LOAN_CORE = 14;
+
+/**
+ * Why a player cannot be borrowed, or undefined when he can. Clubs only lend players they do not
+ * need (outside their best {@link LOAN_CORE}) and who are not far better than your own first team
+ * (more than 4 points above your starting eleven's average).
+ * `rank` is his place in his own club's squad by rating, 1 being the best.
+ */
+export function loanBlock(borrower: ClubSide, player: Starter, rank: number): string | undefined {
+  if (rank <= LOAN_CORE) return 'He is a key player at his club. They will not lend him.';
+  if (ovrOf(player) > xiAverage(borrower) + 4) return 'He is too good to lend to a club like yours.';
+  return undefined;
+}
+
+/** A player's rank in a squad by rating, 1 being the best. */
+export const rankIn = (squad: readonly Starter[], uid: string): number => {
+  const p = squad.find((x) => x.uid === uid);
+  return p ? 1 + squad.filter((x) => ovrOf(x) > ovrOf(p) || (ovrOf(x) === ovrOf(p) && x.uid < uid)).length : squad.length + 1;
+};
 
 export type BidResult = { ok: true; season: Season; message: string } | { ok: false; reason: string; counter?: number };
 
@@ -396,6 +432,12 @@ export function bid(s: Season, buyerId: string, uid: string, fee: number, kind: 
   if (borrowedUids(s, s.sides[seller].id).has(uid)) return { ok: false, reason: 'A borrowed player must return to his parent club.' };
   const price = kind === 'loan' ? loanFee(player) : Math.round(fee);
   if (!Number.isFinite(price) || price < 0) return { ok: false, reason: 'Enter a valid fee.' };
+  if (kind === 'loan') {
+    const blocked = loanBlock(s.sides[buyer], player, rankIn(squadOf(s.sides[seller]), uid));
+    if (blocked) return { ok: false, reason: blocked };
+  }
+  if (buyer === 0 && squadOf(s.sides[0]).length >= MAX_SQUAD_SIZE)
+    return { ok: false, reason: 'Your squad is full (' + MAX_SQUAD_SIZE + '). Release or sell a player first.' };
   if (dealsDone(s, buyerId) >= MAX_DEALS || dealsDone(s, s.sides[seller].id) >= MAX_DEALS)
     return { ok: false, reason: 'A club has reached ' + MAX_DEALS + ' deals this season.' };
   if (squadOf(s.sides[seller]).length <= MIN_SQUAD) return { ok: false, reason: s.sides[seller].name + ' cannot sell: their squad is too small.' };

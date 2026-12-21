@@ -20,6 +20,8 @@ import {
   MAX_DEALS,
   MAX_SQUAD_SIZE,
   limitSquad,
+  LOAN_CORE,
+  rankIn,
   sell,
   squadOf,
   staffOf,
@@ -36,6 +38,7 @@ import { withClubTier } from '../src/game/playerAbility';
 import { applyReport } from '../src/game/condition';
 import { createSeason, next, record, rollover, simulate, type Season } from '../src/game/league';
 import { validateSave } from '../src/game/leagueSave';
+import { releasePlayer } from '../src/game/contracts';
 import { selectSide, type Member, type Starter } from '../src/sim/clubs';
 
 /** A club of `size` players with a mix of positions; `skill` sets every attribute so clubs differ in strength. */
@@ -95,16 +98,20 @@ describe('registration limit', () => {
     expect(() => validateSave(JSON.parse(JSON.stringify(after)))).not.toThrow();
   });
 
-  it('releases the weakest reserve after a signing and retains his earlier match reports', () => {
+  it('tells you the squad is full instead of releasing someone, then signs after you release a player', () => {
     let s = createSeason([club('Big', 0, 10, 40), club('Another', 1, 15, 20), club('Third', 2, 14), club('Fourth', 3, 10)], '11v11', 9);
     const candidate = s.sides[1].bench.find((p) => p.role === 'MID')!;
     const before = limitSquad({ ...s.sides[0], bench: [...s.sides[0].bench, candidate] }).released[0];
-    const f = next(s);
-    s = record(s, { index: f.index, seed: f.seed, mode: 'sim', score: [0, 0], goals: [], reports: [{ uid: before.uid, minutes: 0, yellow: 0, red: false }] });
     s = { ...s, market: { ...s.market!, budgets: { ...s.market!.budgets, [s.sides[0].id]: askingPrice(s, candidate) + 10_000 } } };
-    const signed = ok(bid(s, s.sides[0].id, candidate.uid, askingPrice(s, candidate)));
+    const refused = bid(s, s.sides[0].id, candidate.uid, askingPrice(s, candidate));
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.reason).toMatch(/squad is full/);
+    expect(squadOf(s.sides[0])).toHaveLength(MAX_SQUAD_SIZE);
+    const freed = ok(releasePlayer(s, before.uid));
+    expect(squadOf(freed.sides[0])).toHaveLength(MAX_SQUAD_SIZE - 1);
+    expect(freed.market?.pool?.some((p) => p.uid === before.uid)).toBe(true);
+    const signed = ok(bid(freed, s.sides[0].id, candidate.uid, askingPrice(s, candidate)));
     expect(squadOf(signed.sides[0])).toHaveLength(MAX_SQUAD_SIZE);
-    expect(signed.market?.pool?.some((p) => p.uid === before.uid)).toBe(true);
     expect(() => validateSave(JSON.parse(JSON.stringify(signed)))).not.toThrow();
   });
 });
@@ -216,10 +223,16 @@ describe('transfers', () => {
   });
 });
 
+/** A player his club can do without: the weakest of the squad. */
+const spare = (side: Season['sides'][number]) => {
+  const squad = squadOf(side);
+  return squad.find((p) => rankIn(squad, p.uid) === LOAN_CORE + 1)!;
+};
+
 describe('loans', () => {
-  it('cost 8% of value and the player goes home at rollover', () => {
+  it('cost 10% of value and the player goes home at rollover', () => {
     let s: Season = fresh();
-    const target = s.sides[2].starters.find((p) => p.role === 'FWD')!;
+    const target = spare(s.sides[2]);
     const money = balance(s, s.sides[0].id);
     s = ok(bid(s, s.sides[0].id, target.uid, 0, 'loan'));
     expect(balance(s, s.sides[0].id)).toBe(money - loanFee(target));
@@ -343,7 +356,7 @@ describe('role cover', () => {
     const refused = bid(lean, lean.sides[0].id, starter.uid, 1e9);
     expect(refused.ok).toBe(false);
     // A loan of the only cover for a starter returns at rollover and the borrower is topped up from the academy.
-    const borrowed = ok(bid(s, s.sides[0].id, s.sides[2].starters.find((p) => p.role === 'FWD')!.uid, 0, 'loan'));
+    const borrowed = ok(bid(s, s.sides[0].id, spare(s.sides[2]).uid, 0, 'loan'));
     let t: Season = borrowed;
     for (let i = 0; i < 12; i++) {
       const f = next(t);

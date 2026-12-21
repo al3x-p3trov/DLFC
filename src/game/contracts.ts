@@ -35,6 +35,7 @@ import {
   ovrOf,
   borrowedUids,
   limitSquad,
+  withoutPlayer,
   freeAgentOf,
   type BidResult,
 } from './market';
@@ -86,6 +87,28 @@ export function searchFreeAgents(s: Season, name: string, role = 'all'): Starter
 export const signingBonus = (p: Starter): number => Math.max(10, Math.round((valueOf(p) * 0.05) / 10) * 10);
 export { MAX_SQUAD_SIZE };
 
+/**
+ * Release one of your own players: he leaves for nothing and joins the free agents. A borrowed player
+ * cannot be released, and the squad must keep at least {@link MIN_SQUAD} players and enough of each role.
+ */
+export function releasePlayer(s: Season, uid: string): BidResult {
+  if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
+  const club = s.sides[0];
+  const player = squadOf(club).find((p) => p.uid === uid);
+  if (!player) return { ok: false, reason: 'He is not in your squad.' };
+  if (borrowedUids(s, club.id).has(uid)) return { ok: false, reason: 'A borrowed player must return to his parent club.' };
+  if (squadOf(club).length <= MIN_SQUAD) return { ok: false, reason: 'You need at least ' + MIN_SQUAD + ' players.' };
+  const left = squadOf(club).filter((p) => p.uid !== uid);
+  if (left.filter((p) => p.role === player.role).length < roleNeeds(club)[player.role]) return { ok: false, reason: 'You cannot spare a ' + player.role + '.' };
+  const market = marketOf(s);
+  const sides = s.sides.map((x, i) => (i === 0 ? withoutPlayer(x, uid) : x));
+  return {
+    ok: true,
+    season: { ...s, sides, market: { ...market, pool: [...(market.pool ?? []), player] } },
+    message: 'Released ' + player.name + '.',
+  };
+}
+
 /** Sign a free agent for the managed club on a three-year deal, paying {@link signingBonus}. */
 export function signFree(s: Season, uid: string): BidResult {
   if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
@@ -95,6 +118,7 @@ export function signFree(s: Season, uid: string): BidResult {
   const club = s.sides[0];
   const cost = signingBonus(player);
   if (balance(s, club.id) < cost) return { ok: false, reason: 'Not enough money. It costs ' + cost + 'k.' };
+  if (squadOf(club).length >= MAX_SQUAD_SIZE) return { ok: false, reason: 'Your squad is full (' + MAX_SQUAD_SIZE + '). Release or sell a player first.' };
   const signed: Starter = { ...player, years: 3, leagueTier: club.leagueTier ?? 1 };
   const limited = limitSquad({ ...club, bench: [...club.bench, signed] }, borrowedUids(s, club.id));
   if (limited.released.some((p) => p.uid === uid)) return { ok: false, reason: 'Your squad is full and this player would be released.' };
