@@ -54,7 +54,7 @@ export interface PlayerReport {
   yellow: number;
   red: boolean;
   /** Club physio and coach levels (0 to 5) when the match was played; absent means none. */
-  care?: { physio: number; coach: number };
+  care?: { physio: number; coach: number; /** Training load: -1 light, 0 normal, 1 intense. */ load?: number };
 }
 
 /** Condition by club player uid. Players missing from the record are fresh and available. */
@@ -113,19 +113,20 @@ export function applyReport(book: ConditionBook, reports: PlayerReport[], seed: 
     const before = conditionOf(book, r.uid);
     const after: Condition = { ...before };
     const physio = Math.max(0, Math.min(5, r.care?.physio ?? 0)),
-      coach = Math.max(0, Math.min(5, r.care?.coach ?? 0));
+      coach = Math.max(0, Math.min(5, r.care?.coach ?? 0)),
+      load = Math.max(-1, Math.min(1, r.care?.load ?? 0));
     // A suspension or injury already being served is one match closer to ending.
     after.banned = Math.max(0, before.banned - 1);
     after.injured = Math.max(0, before.injured - 1);
     if (r.minutes > 0) {
-      after.fitness = Math.min(100, fitnessAfter(before.fitness, r.minutes) + coach);
+      after.fitness = Math.max(0, Math.min(100, fitnessAfter(before.fitness, r.minutes) + coach - 2 * load));
       const roll = (hash(seed, r.uid, 'injury') % 10000) / 10000;
       // Each physio level removes 8% of the injury chance; levels 4 and 5 also shorten the knock by a match.
-      if (roll < injuryChance(r.minutes, before.fitness) * (1 - 0.08 * physio)) {
+      if (roll < injuryChance(r.minutes, before.fitness) * (1 - 0.08 * physio) * (1 + 0.25 * load)) {
         after.injured = Math.max(1, 1 + (hash(seed, r.uid, 'length') % MAX_INJURY_MATCHES) - (physio >= 4 ? 1 : 0));
       }
     } else {
-      after.fitness = Math.min(100, fitnessAfter(before.fitness, 0) + coach);
+      after.fitness = Math.max(0, Math.min(100, fitnessAfter(before.fitness, 0) + coach - 2 * load));
     }
     if (r.red) {
       after.banned = Math.max(after.banned, 1);

@@ -17,6 +17,7 @@ import { ageContracts, aiSignFree } from './contracts';
 import { regionBonus } from './regions';
 import { advanceYouth, initialYouth, type Youth } from './youth';
 import { bestXI, fixtureNet, createMarket, rolloverMarket, squadOf, staffOf, type Market } from './market';
+import { loadOf, trainingOf, trainingSummer } from './training';
 import { availableSide, applyReport, reportsFor, FULL_MATCH_MINUTES, type ConditionBook, type Mentality, type PlayerReport } from './condition';
 
 export { schedule } from './fixtures';
@@ -144,7 +145,8 @@ function matchReports(m: Match, team: 0 | 1, s: Season): PlayerReport[] {
   }
   // Staff at the time of the match shape recovery and injuries; recorded so replays agree.
   const staff = staffOf(s, side.id);
-  return reportsFor(side, played).map((r) => ({ ...r, care: { physio: staff.physio, coach: staff.coach } }));
+  const load = side.id === s.sides[0].id ? loadOf(trainingOf(s).intensity) : 0;
+  return reportsFor(side, played).map((r) => ({ ...r, care: { physio: staff.physio, coach: staff.coach, ...(load ? { load } : {}) } }));
 }
 export function simulate(s: Season, mode: 'sim' | 'holiday') {
   const f = next(s);
@@ -162,8 +164,10 @@ export function simulate(s: Season, mode: 'sim' | 'holiday') {
   for (let i = 0; i < 240 / SIM_DT && m.phase !== 'fullTime'; i++) m.step(SIM_DT, null);
   return finish(s, m, mode);
 }
-export function rollover(s: Season): Season {
-  if (s.log.length !== 12) throw Error('Finish this season first');
+export function rollover(old: Season): Season {
+  if (old.log.length !== 12) throw Error('Finish this season first');
+  // Training first: focused players improve and retrained players step up before the summer's other changes.
+  const s = trainingSummer(old);
   // The summer break heals knocks and fitness and clears card counts; suspensions still carry over.
   const start: ConditionBook = {};
   for (const [uid, c] of Object.entries(conditionAt(s))) if (c.banned > 0) start[uid] = { fitness: 100, injured: 0, banned: c.banned, yellows: 0 };

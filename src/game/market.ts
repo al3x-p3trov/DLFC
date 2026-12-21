@@ -28,6 +28,7 @@ import type { ClubSide, Starter } from '../sim/clubs';
 import { hash } from './condition';
 import { schedule } from './fixtures';
 import type { Season } from './league';
+import type { Training } from './training';
 
 /** Transfers and loans a club may complete in one season. */
 export const MAX_DEALS = 4;
@@ -98,6 +99,8 @@ export interface Market {
   shortlist?: string[];
   /** How scouting works: normal (default), fast (one fixture per watch) or complete (every player already scouted). */
   scoutMode?: 'normal' | 'fast' | 'complete';
+  /** The managed club's training plan (see `training.ts`). */
+  training?: Training;
   /** Free agents: players whose contracts ended at the managed club last summer. They can be re-signed until the next summer. */
   pool?: Starter[];
 }
@@ -383,6 +386,7 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
       ...(Object.keys(heads).length ? { heads } : {}),
       ...(m.shortlist?.length ? { shortlist: m.shortlist } : {}),
       ...(m.scoutMode && m.scoutMode !== 'normal' ? { scoutMode: m.scoutMode } : {}),
+      ...(m.training ? { training: m.training } : {}),
     },
   };
 }
@@ -483,6 +487,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       )
         throw Error('Invalid market');
   }
+  if (m.training !== undefined) validateTraining(m.training);
   if (m.scoutMode !== undefined && !['normal', 'fast', 'complete'].includes(m.scoutMode)) throw Error('Invalid market');
   if (m.shortlist !== undefined) {
     if (!Array.isArray(m.shortlist) || m.shortlist.length > 20 || m.shortlist.some((u) => typeof u !== 'string' || !u || u.length > 64))
@@ -513,4 +518,31 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
     }
   }
   return m;
+}
+
+/** Throw unless a saved training plan is well formed. */
+function validateTraining(t: Training): void {
+  const roles = ['DEF', 'MID', 'FWD'];
+  const ok =
+    typeof t === 'object' &&
+    t !== null &&
+    ['light', 'normal', 'intense'].includes(t.intensity) &&
+    Array.isArray(t.focus) &&
+    t.focus.length <= 3 &&
+    t.focus.every((u) => typeof u === 'string' && !!u && u.length <= 64) &&
+    typeof t.retrain === 'object' &&
+    t.retrain !== null &&
+    Object.keys(t.retrain).length <= 2 &&
+    Object.values(t.retrain).every(
+      (r) =>
+        roles.includes(r.to) &&
+        Number.isInteger(r.original) &&
+        r.original >= 1 &&
+        r.original <= 99 &&
+        Number.isInteger(r.owed) &&
+        r.owed >= 0 &&
+        r.owed <= 99 &&
+        (r.stage === 0 || r.stage === 1),
+    );
+  if (!ok) throw Error('Invalid market');
 }

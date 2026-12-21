@@ -92,7 +92,9 @@ export function validateSave(value: Season): Season {
               r.yellow < 0 ||
               r.yellow > 2 ||
               typeof r.red !== 'boolean' ||
-              (r.care !== undefined && ![r.care.physio, r.care.coach].every((n) => Number.isInteger(n) && n >= 0 && n <= 5)),
+              (r.care !== undefined &&
+                (![r.care.physio, r.care.coach].every((n) => Number.isInteger(n) && n >= 0 && n <= 5) ||
+                  (r.care.load !== undefined && ![-1, 0, 1].includes(r.care.load)))),
           )))
     )
       throw Error('Invalid results');
