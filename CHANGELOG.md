@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Saved league world.** The national leagues, cups and continental cup are saved on your device after every season and carry on when you come back.
 - **Promotion playoffs.** In England, Spain and Italy the second tier sends up two clubs automatically and a third through a playoff between the next four.
 - **Free agents.** Players whose contracts end at your club join a free-agent list, and you can sign them back for a small bonus until the next summer.
 - **Contracts.** Players have seasons left on their deals. Renew them in the market panel for a tenth of their value; at the end of a season expired players leave your club unless you cannot do without them.

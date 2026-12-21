@@ -32,7 +32,8 @@
 - [x] Complete | National pyramids for the 11 countries from the roster (two real tiers each, two generated), round-robin schedules, simulated tables, promotion, relegation and continental places, with tests (tests/pyramid.test.ts) and a preview screen.
 - [x] Complete | Domestic knockout cups for every country and a two-legged continental cup from league and cup qualifiers, with tests (tests/cups.test.ts) and the preview screen.
 - [x] Complete | Promotion playoff for a third top-flight place in England, Spain and Italy (tests/pyramid.test.ts).
-- [ ] Add other country rules (slot counts, relegation playoffs), continental league phases, and a saved whole-world career.
+- [x] Complete | Saved whole-world league career (`dreamfc-world-v1`), validated on load, with a reset button (tests/worldSave.test.ts).
+- [ ] Add other country rules (slot counts, relegation playoffs) and continental league phases.
 - [x] Complete | Fitness, injuries, suspensions, bench cover and a three-way approach in the season, with tests (tests/condition.test.ts).
 - [ ] Check the approach buttons and unavailable-player list in Chrome, then add formations, set pieces and a medical staff.
 - [x] Complete | Transfers, loans, budgets, wages and physio and coach staff in the season, with tests (tests/market.test.ts).

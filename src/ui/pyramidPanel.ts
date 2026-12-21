@@ -12,14 +12,15 @@
  * The national leagues viewer: pick a country, then play its seasons one after another to see
  * the tables, the champion, continental places and who goes up and down.
  *
- * It is a preview. The state lives only in memory (reloading starts again) and the four-club
- * season you manage is separate; saving a whole-world career comes later. The two real
+ * The whole world is saved on the device after every season ({@link saveWorld}); the four-club
+ * season you manage is separate. The two real
  * divisions come from the imported roster and the two below them are invented, see
  * {@link withGeneratedTiers}.
  */
 
 import { worldSeason, type WorldSeason } from '../game/cups';
 import { nationalTeams, tournament } from '../game/internationals';
+import { clearWorld, honours, loadWorld, saveWorld, type YearRecord } from '../game/worldSave';
 import { buildPyramids, withGeneratedTiers, type Pyramid } from '../game/pyramid';
 import type { Member } from '../sim/clubs';
 
@@ -30,8 +31,12 @@ export function pyramidPanel(players: Member[]): HTMLElement {
   title.textContent = 'National leagues preview';
   const { pyramids } = buildPyramids(players);
   // The whole world is played together, because the continental cup needs every country's qualifiers.
-  let world: Pyramid[] = pyramids.map((p) => withGeneratedTiers(p, 1));
-  let year = 1;
+  const fresh = (): Pyramid[] => pyramids.map((p) => withGeneratedTiers(p, 1));
+  // A saved career carries on where it stopped; its pyramids are the authority over the roster's.
+  const saved = loadWorld();
+  let world: Pyramid[] = saved?.pyramids ?? fresh();
+  let year = saved?.year ?? 1;
+  let history: YearRecord[] = saved?.history ?? [];
   let last: WorldSeason | undefined;
   const pick = document.createElement('select');
   pick.style.cssText = 'width:100%;margin:8px 0;padding:10px;font:inherit;color:#102234;background:white';
@@ -42,7 +47,11 @@ export function pyramidPanel(players: Member[]): HTMLElement {
   const out = document.createElement('div');
   const note = document.createElement('p');
   note.style.fontSize = '14px';
-  note.textContent = 'A preview: nothing here is saved. The tables use a club-strength model; real matches are only played in your own season.';
+  note.textContent =
+    'Your league world is saved on this device after every season. The tables use a club-strength model; real matches are only played in your own season.';
+  const reset = document.createElement('button');
+  reset.className = 'btn';
+  reset.textContent = 'Start the world again';
   const cup = document.createElement('button');
   cup.className = 'btn';
   cup.textContent = 'Play an international tournament';
@@ -62,8 +71,16 @@ export function pyramidPanel(players: Member[]): HTMLElement {
       intl.append(line);
     }
   };
-  box.append(title, note, pick, play, out, cup, intl);
+  box.append(title, note, pick, play, reset, out, cup, intl);
 
+  /** The headline for a saved year when the full tables were not kept. */
+  function lastKnown(country: string): string | undefined {
+    const h = history.at(-1);
+    const c = h?.countries.find((x) => x.country === country);
+    return h && c
+      ? 'Season ' + h.year + ': league champions ' + c.champion + '. Cup winners ' + c.cup + '. Continental cup winners: ' + h.continental + '.'
+      : undefined;
+  }
   function show() {
     const country = pick.value;
     const pyramid = world.find((p) => p.country === country);
@@ -85,7 +102,7 @@ export function pyramidPanel(players: Member[]): HTMLElement {
           '. Continental cup winners: ' +
           last.names[last.continental.winner] +
           '.'
-        : 'Starting divisions. Press the button to play a season.';
+        : (lastKnown(country) ?? 'Starting divisions. Press the button to play a season.');
     out.append(head);
     pyramid.divisions.forEach((d) => {
       const section = document.createElement('details');
@@ -132,7 +149,18 @@ export function pyramidPanel(players: Member[]): HTMLElement {
     const result = worldSeason(world, year);
     world = result.pyramids;
     last = result.result;
+    history = [...history, honours(year, result.result)];
     year++;
+    saveWorld({ version: 1, year, pyramids: world, history });
+    show();
+  };
+  reset.onclick = () => {
+    if (!confirm('Start the league world again from season 1? Your saved league world will be lost.')) return;
+    clearWorld();
+    world = fresh();
+    year = 1;
+    history = [];
+    last = undefined;
     show();
   };
   play.textContent = 'Play next season for every country';
