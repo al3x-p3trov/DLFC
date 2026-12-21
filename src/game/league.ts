@@ -167,7 +167,7 @@ export function rollover(s: Season): Season {
   const sides = home.map((x) => {
     // The formation's roles come from the club's lineup before the summer, which a loan return may have shortened.
     const roles = s.sides.find((o) => o.id === x.id)!.starters.map((p) => p.role);
-    return intake(develop(x, roles), s.seed, s.year + 1, market.staff[x.id].academy, roles);
+    return intake(develop(x, roles, market.staff[x.id].assistant), s.seed, s.year + 1, market.staff[x.id].academy, roles);
   });
   const lastFinish = standings(s).findIndex((row) => row.i === 0);
   return { ...s, sides, market, lastFinish, year: s.year + 1, seed: s.seed + 12, log: [], start };

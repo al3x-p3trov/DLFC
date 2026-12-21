@@ -37,8 +37,8 @@ export const MIN_SQUAD = 14;
 export const MAX_STAFF_LEVEL = 5;
 
 /** Departments the club can improve: two staff, the youth academy and the stadium. */
-export type StaffRole = 'physio' | 'coach' | 'academy' | 'stadium' | 'scout';
-export const STAFF_ROLES: readonly StaffRole[] = ['physio', 'coach', 'academy', 'stadium', 'scout'];
+export type StaffRole = 'physio' | 'coach' | 'academy' | 'stadium' | 'scout' | 'assistant';
+export const STAFF_ROLES: readonly StaffRole[] = ['physio', 'coach', 'academy', 'stadium', 'scout', 'assistant'];
 /** Display names for {@link STAFF_ROLES}. */
 export const STAFF_LABELS: Record<StaffRole, string> = {
   physio: 'Physio',
@@ -46,9 +46,10 @@ export const STAFF_LABELS: Record<StaffRole, string> = {
   academy: 'Youth academy',
   stadium: 'Stadium',
   scout: 'Scouting network',
+  assistant: 'Assistant manager',
 };
 /** Starting level of every department. */
-export const START_STAFF: Readonly<Staff> = { physio: 1, coach: 1, academy: 1, stadium: 1, scout: 1 };
+export const START_STAFF: Readonly<Staff> = { physio: 1, coach: 1, academy: 1, stadium: 1, scout: 1, assistant: 1 };
 /** Levels by department, 0 (none) to {@link MAX_STAFF_LEVEL}. */
 export type Staff = Record<StaffRole, number>;
 

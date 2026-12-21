@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Assistant manager.** A new department; at levels 3 and 5 your young players grow faster each summer.
 - **Computer-club transfers.** In the summer the other clubs trade players with each other, so rival squads change from season to season. Your own squad only changes when you decide.
 - **Scouting.** Other clubs' players show as a rating range, for example 64-72. Upgrade your scouting network to narrow the range; at the top level it is exact. Your own players are always exact.
 - **International tournament preview.** Play a tournament between the 11 nations from the squads screen: groups, then a knockout.

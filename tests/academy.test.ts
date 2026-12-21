@@ -133,3 +133,17 @@ describe('long careers', () => {
     expect(seen.size).toBeGreaterThan(72);
   });
 });
+
+describe('assistant manager', () => {
+  it('adds growth to young players from level 3 and level 5', () => {
+    const young = { ...season().sides[0] };
+    const starters = young.starters.map((p, i) => (i === 3 ? { ...p, ovr: 40, growth: 3 } : p));
+    const side = { ...young, starters };
+    const uid = starters[3].uid;
+    const at = (level: number) => squadOf(develop(side, undefined, level)).find((p) => p.uid === uid)!.ovr;
+    expect(at(1)).toBe(40 + GROWTH_PER_SEASON);
+    expect(at(2)).toBe(40 + GROWTH_PER_SEASON);
+    expect(at(3)).toBe(40 + GROWTH_PER_SEASON + 1);
+    expect(at(5)).toBe(40 + GROWTH_PER_SEASON + 2);
+  });
+});

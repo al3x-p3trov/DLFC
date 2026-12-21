@@ -38,7 +38,8 @@
 - [x] Complete | Check transfer, loan and staff screens in desktop Chrome with the real roster (signing, upgrade, simulate, reload).
 - [x] Complete | Scouting network: rival ratings are shown as a range that narrows with the department level and is exact at the top, with tests (tests/scouting.test.ts).
 - [x] Complete | AI-to-AI summer transfers: each computer club buys at most one clear upgrade, money is conserved and your squad is never touched (tests/market.test.ts).
-- [ ] Add contracts and assistant staff.
+- [x] Complete | Assistant manager department: extra summer growth for young players at levels 3 and 5 (tests/academy.test.ts).
+- [ ] Add contracts (expiry, renewals, free agents).
 - [x] Complete | Inbox derived from results, injuries, bans, deals and staff, with tests (tests/inbox.test.ts).
 - [x] Complete | Youth academy intake and growth at rollover, and academy and stadium upgrades, with tests (tests/academy.test.ts).
 - [x] Complete | Resign, unemployment and job offers between seasons, with tests (tests/jobs.test.ts).

@@ -60,8 +60,10 @@ export function prospect(seed: number, clubId: string, year: number, slot: numbe
 }
 
 /** Improve the club's growing players by one summer and decrement what is left of their growth. */
-export function develop(side: ClubSide, roles?: Role[]): ClubSide {
-  const grow = (p: Starter): Starter => (p.growth ? { ...p, ovr: Math.min(99, ovrOf(p) + GROWTH_PER_SEASON), growth: p.growth - 1 } : p);
+export function develop(side: ClubSide, roles?: Role[], assistant = 1): ClubSide {
+  // A better assistant manager coaches the young: +1 rating a summer from level 3, +2 from level 5.
+  const bonus = assistant >= 5 ? 2 : assistant >= 3 ? 1 : 0;
+  const grow = (p: Starter): Starter => (p.growth ? { ...p, ovr: Math.min(99, ovrOf(p) + GROWTH_PER_SEASON + bonus), growth: p.growth - 1 } : p);
   return bestXI({ ...side, starters: side.starters.map(grow), bench: side.bench.map(grow) }, undefined, roles);
 }
 
