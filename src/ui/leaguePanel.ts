@@ -30,7 +30,7 @@ import {
 } from '../game/market';
 import { inbox } from '../game/inbox';
 import { scoutedRating } from '../game/scouting';
-import { MAX_YEARS, renew, renewalCost, yearsLeft } from '../game/contracts';
+import { freeAgents, MAX_YEARS, renew, renewalCost, signFree, signingBonus, yearsLeft } from '../game/contracts';
 import { canMove, changeClub, clubStrength, jobOffers, resign } from '../game/jobs';
 import { conditionOf, isAvailable, MENTALITIES, missingCover } from '../game/condition';
 import { saved, validateSave } from '../game/leagueSave';
@@ -331,6 +331,14 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
         'Renew ' + renewalCost(p) + 'k',
         () => transact((old) => renew(old, p.uid)),
       );
+    const pool = freeAgents(s);
+    if (pool.length) {
+      heading('Free agents');
+      for (const p of pool)
+        line(p.name + ' (' + p.role + ', ' + (p.ovr ?? 50) + ') / wage ' + wageOf(p) + 'k', 'Sign ' + signingBonus(p) + 'k', () =>
+          transact((old) => signFree(old, p.uid)),
+        );
+    }
     heading('Sell');
     const buyer = s.sides[1];
     for (const p of [...squadOf(club)].sort((a, b) => valueOf(a) - valueOf(b)).slice(0, 5))

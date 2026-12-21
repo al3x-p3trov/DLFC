@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { ageContracts, MAX_YEARS, renew, renewalCost, RENEWAL_YEARS, yearsLeft } from '../src/game/contracts';
+import { ageContracts, freeAgents, MAX_YEARS, renew, renewalCost, RENEWAL_YEARS, signFree, signingBonus, yearsLeft } from '../src/game/contracts';
 import { inbox } from '../src/game/inbox';
 import { createSeason, next, record, rollover, type Season } from '../src/game/league';
 import { validateSave } from '../src/game/leagueSave';
@@ -109,5 +109,64 @@ describe('contracts', () => {
         for (const p of squadOf(side)) expect(yearsLeft(p)).toBeGreaterThanOrEqual(0);
       }
     }
+  });
+});
+
+describe('free agents', () => {
+  const expiring = (s: Season): Season => ({
+    ...s,
+    sides: s.sides.map((x, i) =>
+      i === 0 ? { ...x, starters: x.starters.map((p) => ({ ...p, years: 1 })), bench: x.bench.map((p) => ({ ...p, years: 1 })) } : x,
+    ),
+  });
+  it('collect the players the managed club lets go and can be signed until the next summer', () => {
+    const before = fresh();
+    const summer = rollover(play(expiring(before)));
+    const pool = freeAgents(summer);
+    expect(pool.length).toBeGreaterThan(0);
+    const inClub = new Set(summer.sides.flatMap(squadOf).map((p) => p.uid));
+    for (const p of pool) expect(inClub.has(p.uid)).toBe(false);
+    expect(validateSave(JSON.parse(JSON.stringify(summer))).year).toBe(2);
+    const target = pool[0];
+    const signed = signFree(summer, target.uid);
+    if (!signed.ok) throw Error(signed.reason);
+    expect(squadOf(signed.season.sides[0]).find((p) => p.uid === target.uid)?.years).toBe(3);
+    expect(freeAgents(signed.season).some((p) => p.uid === target.uid)).toBe(false);
+    expect(balance(signed.season, summer.sides[0].id)).toBe(balance(summer, summer.sides[0].id) - signingBonus(target));
+    expect(inbox(signed.season).some((m) => m.text.startsWith('Signed free agent ' + target.name))).toBe(true);
+    expect(validateSave(JSON.parse(JSON.stringify(signed.season))).year).toBe(2);
+    expect(signFree(signed.season, target.uid).ok).toBe(false);
+    // Next summer the pool is replaced by that summer's departures.
+    const later = rollover(play(signed.season));
+    expect(freeAgents(later).some((p) => p.uid === pool[1]?.uid)).toBe(false);
+  });
+  it('refuse when unemployed, broke or full', () => {
+    const summer = rollover(play(expiring(fresh())));
+    const uid = freeAgents(summer)[0].uid;
+    expect(signFree({ ...summer, unemployed: true }, uid).ok).toBe(false);
+    expect(signFree({ ...summer, market: { ...summer.market!, budgets: { ...summer.market!.budgets, [summer.sides[0].id]: -1e9 } } }, uid).ok).toBe(false);
+    const full = {
+      ...summer,
+      sides: summer.sides.map((x, i) =>
+        i === 0
+          ? {
+              ...x,
+              bench: [
+                ...x.bench,
+                ...squadOf(summer.sides[1])
+                  .slice(0, 24)
+                  .map((p) => ({ ...p, uid: 'extra' + p.uid })),
+              ],
+            }
+          : x,
+      ),
+    };
+    expect(signFree(full, uid).ok).toBe(false);
+    expect(signFree(summer, 'nobody').ok).toBe(false);
+  });
+  it('are rejected by the save check when they clash with a squad player', () => {
+    const summer = rollover(play(expiring(fresh())));
+    const clash = { ...summer, market: { ...summer.market!, pool: [{ ...freeAgents(summer)[0], uid: summer.sides[0].starters[0].uid }] } };
+    expect(() => validateSave(JSON.parse(JSON.stringify(clash)))).toThrow();
   });
 });

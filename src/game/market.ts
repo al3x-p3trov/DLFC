@@ -55,7 +55,7 @@ export type Staff = Record<StaffRole, number>;
 
 /** One signed deal. `staff` deals use `uid` for the role name and `to` for the club; `from` is the same club. */
 export interface Deal {
-  kind: 'transfer' | 'loan' | 'staff' | 'renewal';
+  kind: 'transfer' | 'loan' | 'staff' | 'renewal' | 'free';
   uid: string;
   from: string;
   to: string;
@@ -65,11 +65,16 @@ export interface Deal {
   round: number;
 }
 
+/** Deal kinds where the club only spends money and nobody else is paid. */
+const SPENDING: Deal['kind'][] = ['staff', 'renewal', 'free'];
+
 /** Starting position of a season's money and staff, by club id. */
 export interface Market {
   budgets: Record<string, number>;
   staff: Record<string, Staff>;
   deals: Deal[];
+  /** Free agents: players whose contracts ended at the managed club last summer. They can be re-signed until the next summer. */
+  pool?: Starter[];
 }
 
 /** Rating used when a squad was saved before ratings existed. */
@@ -156,7 +161,7 @@ export function balance(s: Season, clubId: string): number {
     total += r.money?.[at] ?? fixtureNet(s.sides[idx], staffOf(s, clubId), r.score[at], r.score[1 - at]);
   }
   for (const d of m.deals) {
-    if (d.kind === 'staff' || d.kind === 'renewal') {
+    if (d.kind === 'staff' || d.kind === 'renewal' || d.kind === 'free') {
       if (d.to === clubId) total -= d.fee;
     } else {
       if (d.to === clubId) total -= d.fee;
@@ -168,7 +173,7 @@ export function balance(s: Season, clubId: string): number {
 
 /** Deals a club has completed this season, staff upgrades excluded. */
 export const dealsDone = (s: Season, clubId: string): number =>
-  marketOf(s).deals.filter((d) => d.kind !== 'staff' && d.kind !== 'renewal' && (d.to === clubId || d.from === clubId)).length;
+  marketOf(s).deals.filter((d) => !SPENDING.includes(d.kind) && (d.to === clubId || d.from === clubId)).length;
 
 /** Asking price in k for a transfer: value plus a repeatable 5% to 30% premium per player. */
 export function askingPrice(s: Season, p: Starter): number {
@@ -371,7 +376,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
   }
   for (const d of m.deals) {
     const ok =
-      ['transfer', 'loan', 'staff', 'renewal'].includes(d?.kind) &&
+      ['transfer', 'loan', 'staff', 'renewal', 'free'].includes(d?.kind) &&
       clubIds.has(d.from) &&
       clubIds.has(d.to) &&
       Number.isFinite(d.fee) &&
@@ -380,8 +385,32 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       d.round >= 0 &&
       (d.kind === 'staff'
         ? (STAFF_ROLES as readonly string[]).includes(d.uid) && d.from === d.to
-        : uids.has(d.uid) && (d.kind !== 'renewal' || d.from === d.to));
+        : uids.has(d.uid) && (d.kind === 'transfer' || d.kind === 'loan' || d.from === d.to));
     if (!ok) throw Error('Invalid deal');
+  }
+  if (m.pool !== undefined) {
+    if (!Array.isArray(m.pool) || m.pool.length > 24) throw Error('Invalid market');
+    const seen = new Set<string>();
+    for (const p of m.pool) {
+      if (
+        !p ||
+        typeof p.uid !== 'string' ||
+        !p.uid ||
+        p.uid.length > 64 ||
+        typeof p.name !== 'string' ||
+        !p.name ||
+        p.name.length > 80 ||
+        uids.has(p.uid) ||
+        seen.has(p.uid) ||
+        !['GK', 'DEF', 'MID', 'FWD'].includes(p.role) ||
+        !Number.isInteger(p.ovr) ||
+        p.ovr! < 1 ||
+        p.ovr! > 99 ||
+        ![p.speed, p.drain].every((n) => Number.isFinite(n) && n >= 0.8 && n <= 1.2)
+      )
+        throw Error('Invalid market');
+      seen.add(p.uid);
+    }
   }
   return m;
 }

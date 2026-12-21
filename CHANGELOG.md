@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Free agents.** Players whose contracts end at your club join a free-agent list, and you can sign them back for a small bonus until the next summer.
 - **Contracts.** Players have seasons left on their deals. Renew them in the market panel for a tenth of their value; at the end of a season expired players leave your club unless you cannot do without them.
 - **Assistant manager.** A new department; at levels 3 and 5 your young players grow faster each summer.
 - **Computer-club transfers.** In the summer the other clubs trade players with each other, so rival squads change from season to season. Your own squad only changes when you decide.

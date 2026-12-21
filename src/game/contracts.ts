@@ -55,17 +55,45 @@ export function renew(s: Season, uid: string): BidResult {
   };
 }
 
+/** Players who can be re-signed as free agents. */
+export const freeAgents = (s: Season): Starter[] => marketOf(s).pool ?? [];
+/** Cost in k of signing a free agent: a twentieth of his value. */
+export const signingBonus = (p: Starter): number => Math.max(10, Math.round((valueOf(p) * 0.05) / 10) * 10);
+/** Largest squad the managed club may carry. */
+export const MAX_SQUAD_SIZE = 24;
+
+/** Sign a free agent for the managed club on a three-year deal, paying {@link signingBonus}. */
+export function signFree(s: Season, uid: string): BidResult {
+  if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
+  const market = marketOf(s);
+  const player = (market.pool ?? []).find((p) => p.uid === uid);
+  if (!player) return { ok: false, reason: 'That player is no longer a free agent.' };
+  const club = s.sides[0];
+  if (squadOf(club).length >= MAX_SQUAD_SIZE) return { ok: false, reason: 'Your squad is full.' };
+  const cost = signingBonus(player);
+  if (balance(s, club.id) < cost) return { ok: false, reason: 'Not enough money. It costs ' + cost + 'k.' };
+  const signed: Starter = { ...player, years: 3 };
+  const sides = s.sides.map((x, i) => (i === 0 ? { ...x, bench: [...x.bench, signed] } : x));
+  const deal = { kind: 'free' as const, uid, from: club.id, to: club.id, fee: cost, round: s.log.length };
+  const pool = (market.pool ?? []).filter((p) => p.uid !== uid);
+  return {
+    ok: true,
+    season: { ...s, sides, market: { ...market, pool, deals: [...market.deals, deal] } },
+    message: 'Signed ' + player.name + ' for ' + cost + 'k.',
+  };
+}
+
 /**
  * Take a year off every contract in the summer. `managed` says whether a human decides: if so,
  * expired players leave (never below {@link MIN_SQUAD} or the roles the eleven needs, and not a
  * starter's only cover). Otherwise expired contracts are renewed for three years.
  * Returns the new side and the names of players who left.
  */
-export function ageContracts(side: ClubSide, managed: boolean): { side: ClubSide; left: string[] } {
+export function ageContracts(side: ClubSide, managed: boolean): { side: ClubSide; left: Starter[] } {
   const aged = (p: Starter): Starter => ({ ...p, years: yearsLeft(p) - 1 });
   let starters = side.starters.map(aged),
     bench = side.bench.map(aged);
-  const left: string[] = [];
+  const left: Starter[] = [];
   const keep = (p: Starter): Starter => ({ ...p, years: managed ? 1 : 3 });
   const needs = roleNeeds(side);
   for (const p of [...starters, ...bench]) {
@@ -75,7 +103,7 @@ export function ageContracts(side: ClubSide, managed: boolean): { side: ClubSide
     if (canLeave) {
       starters = starters.filter((q) => q.uid !== p.uid);
       bench = bench.filter((q) => q.uid !== p.uid);
-      left.push(p.name);
+      left.push(p);
     } else {
       starters = starters.map((q) => (q.uid === p.uid ? keep(q) : q));
       bench = bench.map((q) => (q.uid === p.uid ? keep(q) : q));
