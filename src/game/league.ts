@@ -14,6 +14,7 @@ import type { ClubSide, Fixture, Starter } from '../sim/clubs';
 import { schedule } from './fixtures';
 import { develop, intake, INTAKE_SIZE } from './academy';
 import { ageContracts } from './contracts';
+import { regionBonus } from './regions';
 import { advanceYouth, initialYouth, type Youth } from './youth';
 import { bestXI, fixtureNet, createMarket, rolloverMarket, squadOf, staffOf, type Market } from './market';
 import { availableSide, applyReport, reportsFor, FULL_MATCH_MINUTES, type ConditionBook, type Mentality, type PlayerReport } from './condition';
@@ -180,7 +181,7 @@ export function rollover(s: Season): Season {
     if (i === 0 && !s.unemployed) {
       // The managed club's players come up through the youth ladder instead of a direct intake.
       const staff = market.staff[x.id];
-      const step = advanceYouth(youthOf(s), s.seed, x.id, s.year + 1, staff.academy, staff.training);
+      const step = advanceYouth(youthOf(s), s.seed, x.id, s.year + 1, staff.academy, staff.training, regionBonus(x.id));
       youth = step.youth;
       x = { ...x, bench: [...x.bench, ...step.graduates] };
       prospects = 0;
@@ -237,5 +238,5 @@ export function setTaker(s: Season, kind: TakerKind, uid: string | undefined): {
 
 /** The managed club's youth ladder: the saved one, or the starting ladder before the first summer. */
 export function youthOf(s: Season): Youth[] {
-  return s.youth ?? initialYouth(s.seed, s.sides[0].id, s.year, staffOf(s, s.sides[0].id).academy);
+  return s.youth ?? initialYouth(s.seed, s.sides[0].id, s.year, staffOf(s, s.sides[0].id).academy, regionBonus(s.sides[0].id));
 }

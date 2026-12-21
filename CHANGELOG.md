@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Regional youth ratings and stadium building.** Each country has a youth rating from 1 to 5 that shifts the potential of your academy's children. A stadium extension now takes four fixtures to build and earns nothing until it opens.
 - **Youth ladder and training facilities.** Your academy now runs seven age groups, U9 to U21. Children move up a group every summer and the U21s join your first team if good enough. A better academy brings in more children with higher potential, and better training facilities lift the potential they reach.
 - **National-team management.** Pick a nation, choose its 23-player squad from the country's best 45 (at least two goalkeepers) and play the international tournament with it.
 - **Continental league phase.** The continental cup now starts with groups of four, home and away, before the knockout rounds.

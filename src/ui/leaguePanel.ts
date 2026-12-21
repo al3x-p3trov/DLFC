@@ -36,6 +36,7 @@ import {
   sell,
   squadOf,
   staffOf,
+  stadiumWork,
   upgradeCost,
   upgradeStaff,
   valueOf,
@@ -45,6 +46,7 @@ import {
   type BidResult,
 } from '../game/market';
 import { inbox } from '../game/inbox';
+import { youthRating } from '../game/regions';
 import { SCOUT_ERROR, scoutedRating } from '../game/scouting';
 import { ageLabel, BANDS, trainingBonus, youthOvr } from '../game/youth';
 import { freeAgents, MAX_YEARS, renew, renewalCost, signFree, signingBonus, yearsLeft } from '../game/contracts';
@@ -355,9 +357,9 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
     const staff = staffOf(s, club.id);
     for (const role of STAFF_ROLES) {
       const level = staff[role];
-      line(STAFF_LABELS[role] + ' level ' + level, level >= MAX_STAFF_LEVEL ? 'Top level' : 'Upgrade ' + upgradeCost(level + 1) + 'k', () =>
-        transact((old) => upgradeStaff(old, club.id, role)),
-      );
+      const building = role === 'stadium' ? stadiumWork(s, club.id) : 0;
+      const action = building ? 'Building: ' + building + ' fixtures left' : level >= MAX_STAFF_LEVEL ? 'Top level' : 'Upgrade ' + upgradeCost(level + 1) + 'k';
+      line(STAFF_LABELS[role] + ' level ' + level, action, () => transact((old) => upgradeStaff(old, club.id, role)));
     }
     const heading = (text: string) => {
       const h = document.createElement('h4');
@@ -378,7 +380,7 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
         () => transact((old) => bid(old, club.id, p.uid, askingPrice(old, p))),
         ['Loan ' + loanFee(p) + 'k', () => transact((old) => bid(old, club.id, p.uid, 0, 'loan'))],
       );
-    heading('Youth academy');
+    heading('Youth academy (region rating ' + youthRating(club.id) + ' of 5)');
     const training = staffOf(s, club.id).training;
     const range = SCOUT_ERROR[Math.max(0, Math.min(5, staffOf(s, club.id).scout))];
     const ladder = youthOf(s);

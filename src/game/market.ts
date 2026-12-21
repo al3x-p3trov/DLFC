@@ -124,11 +124,29 @@ export function marketOf(s: Season): Market {
   return s.market ?? createMarket(s.sides);
 }
 
-/** Staff of a club now: the starting staff plus every upgrade bought this season. */
-export function staffOf(s: Season, clubId: string): Staff {
+/** Fixtures a stadium extension takes to build; it earns nothing until it is finished. */
+export const BUILD_FIXTURES = 4;
+
+/** Fixtures left before the club's stadium extension opens, or 0 when none is under way. */
+export function stadiumWork(s: Season, clubId: string): number {
+  const m = marketOf(s);
+  let left = 0;
+  for (const d of m.deals) if (d.kind === 'staff' && d.uid === 'stadium' && d.to === clubId) left = Math.max(left, d.round + BUILD_FIXTURES - s.log.length);
+  return Math.max(0, left);
+}
+
+/**
+ * Staff of a club now: the starting staff plus every upgrade bought this season. A stadium
+ * extension only counts once it is built; `settled` counts it anyway (used at the end of the season, when it is done).
+ */
+export function staffOf(s: Season, clubId: string, settled = false): Staff {
   const m = marketOf(s);
   const staff = { ...START_STAFF, ...m.staff[clubId] };
-  for (const d of m.deals) if (d.kind === 'staff' && d.to === clubId) staff[d.uid as StaffRole] = Math.min(MAX_STAFF_LEVEL, staff[d.uid as StaffRole] + 1);
+  for (const d of m.deals) {
+    if (d.kind !== 'staff' || d.to !== clubId) continue;
+    if (d.uid === 'stadium' && !settled && s.log.length < d.round + BUILD_FIXTURES) continue;
+    staff[d.uid as StaffRole] = Math.min(MAX_STAFF_LEVEL, staff[d.uid as StaffRole] + 1);
+  }
   return staff;
 }
 
@@ -277,6 +295,7 @@ export function sell(s: Season, sellerId: string, uid: string, buyerId: string):
 /** Raise a staff department by one level, paying {@link upgradeCost}. */
 export function upgradeStaff(s: Season, clubId: string, role: StaffRole): BidResult {
   if (s.unemployed) return { ok: false, reason: 'You are unemployed.' };
+  if (role === 'stadium' && stadiumWork(s, clubId) > 0) return { ok: false, reason: 'The stadium extension is still being built.' };
   const level = staffOf(s, clubId)[role];
   if (level >= MAX_STAFF_LEVEL) return { ok: false, reason: 'Already at the top level.' };
   const cost = upgradeCost(level + 1);
@@ -312,7 +331,7 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
     staff: Record<string, Staff> = {};
   for (const x of s.sides) {
     budgets[x.id] = balance(s, x.id);
-    staff[x.id] = staffOf(s, x.id);
+    staff[x.id] = staffOf(s, x.id, true);
   }
   const traded = aiTransfers(sides, budgets, s.seed, s.year);
   return { sides: traded.sides, market: { budgets: traded.budgets, staff, deals: [] } };

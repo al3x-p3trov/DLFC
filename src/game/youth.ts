@@ -57,9 +57,9 @@ export function youthOvr(y: Youth, training = 1): number {
   return Math.round(START_RATING + ((target - START_RATING) * y.band) / (BANDS - 1));
 }
 
-function child(seed: number, clubId: string, year: number, slot: number, academy: number, band: number): Youth {
+function child(seed: number, clubId: string, year: number, slot: number, academy: number, band: number, region = 0): Youth {
   const p = prospect(seed, clubId, year, slot, academy);
-  const potential = Math.min(95, 42 + academy * 3 + (hash(seed, clubId, year, slot, 'pot') % 28));
+  const potential = Math.max(20, Math.min(95, 42 + academy * 3 + region + (hash(seed, clubId, year, slot, 'pot') % 28)));
   // The uid is unique per club, year and slot; the year here is when the child joined, not now.
   return { uid: 'u' + p.uid, name: p.name, role: p.role, potential, band };
 }
@@ -68,10 +68,10 @@ function child(seed: number, clubId: string, year: number, slot: number, academy
 export const intakeSize = (academy: number): number => 2 + (academy >= 3 ? 1 : 0) + (academy >= 5 ? 1 : 0);
 
 /** A full ladder for a club that has none yet: three children in every age group. */
-export function initialYouth(seed: number, clubId: string, year: number, academy: number): Youth[] {
+export function initialYouth(seed: number, clubId: string, year: number, academy: number, region = 0): Youth[] {
   const out: Youth[] = [];
   for (let band = 0; band < BANDS; band++)
-    for (let slot = 0; slot < 3; slot++) out.push(child(seed, clubId, year - band, 100 + band * 3 + slot, academy, band));
+    for (let slot = 0; slot < 3; slot++) out.push(child(seed, clubId, year - band, 100 + band * 3 + slot, academy, band, region));
   return out;
 }
 
@@ -93,6 +93,7 @@ export function advanceYouth(
   year: number,
   academy: number,
   training: number,
+  region = 0,
 ): { youth: Youth[]; graduates: Starter[]; released: Youth[] } {
   const graduates: Starter[] = [];
   const released: Youth[] = [];
@@ -102,7 +103,7 @@ export function advanceYouth(
     else if (youthOvr(y, training) >= GRADUATE_MIN) graduates.push(graduate(y, training));
     else released.push(y);
   }
-  const arrivals = Array.from({ length: intakeSize(academy) }, (_, slot) => child(seed, clubId, year, slot, academy, 0));
+  const arrivals = Array.from({ length: intakeSize(academy) }, (_, slot) => child(seed, clubId, year, slot, academy, 0, region));
   let next = [...staying, ...arrivals];
   while (next.length > MAX_YOUTH) {
     const weakest = [...next].filter((y) => y.band === 0).sort((a, b) => a.potential - b.potential || a.uid.localeCompare(b.uid))[0];
