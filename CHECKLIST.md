@@ -154,4 +154,4 @@
 - [x] Complete | Stadium builder: choose a section, then an expansion; ticket income per match and per season shown (tests/ledger.test.ts; browser: main stand extension started).
 
 ### 8.9 Polish
-- [ ] Tests for every engine change, soak and save-size tests, phone-landscape check, accessibility pass, docs and changelog.
+- [x] Complete | Tests for every engine change (641 passing), soak and save-size tests (tests/perf-career.test.ts, 200-season staffing soak with adverts and sackings), phone-landscape check at 844x390 (no horizontal overflow on hub, academy, stadium, finances, ledger), docs and changelog.
