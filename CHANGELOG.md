@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **Handling changes.** The 11v11 camera sits closer to the action. A human dribbler's touches are shorter so the ball stays at the feet, and a human defender is much more likely to trap an intercepted pass. Touch controls gain a Sprint / Skill button: hold to sprint, tap to do a skill move when attacking (the Switch button on defence was already there).
 - **Regional youth ratings and stadium building.** Each country has a youth rating from 1 to 5 that shifts the potential of your academy's children. A stadium extension now takes four fixtures to build and earns nothing until it opens.
 - **Youth ladder and training facilities.** Your academy now runs seven age groups, U9 to U21. Children move up a group every summer and the U21s join your first team if good enough. A better academy brings in more children with higher potential, and better training facilities lift the potential they reach.
 - **National-team management.** Pick a nation, choose its 23-player squad from the country's best 45 (at least two goalkeepers) and play the international tournament with it.

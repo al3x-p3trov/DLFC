@@ -337,7 +337,7 @@ export class InputManager {
         mx += t.move.x;
         my += t.move.y;
       }
-      if (t.sprint) sprint = true;
+      if (t.sprint || t.sprintButton) sprint = true;
     }
     const ml = Math.hypot(mx, my);
     if (ml > 1) {
@@ -374,7 +374,7 @@ export class InputManager {
     }
     for (const a of ACTIONS) {
       let down = any(a) || pb[a as PadAction].some((i) => padDown[i]);
-      if (this.touch && this.touchActive && a !== 'skill' && this.touch.isDown(a as TouchAction)) down = true;
+      if (this.touch && this.touchActive && this.touch.isDown(a as TouchAction)) down = true;
       if (!this.gameplayActive) down = false;
       const b = f.buttons[a];
       const prev = this.prevDown[a];

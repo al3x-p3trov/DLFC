@@ -1679,6 +1679,15 @@ body {
   font-size: 10.5px;
   letter-spacing: -0.02em;
 }
+.tb-d {
+  width: 64px;
+  height: 64px;
+  right: 118px;
+  bottom: 100px;
+  background: rgba(234, 179, 8, 0.75);
+  font-size: 9.5px;
+  letter-spacing: -0.02em;
+}
 .touch-pause {
   position: absolute;
   top: calc(12px + env(safe-area-inset-top, 0px));
@@ -2294,6 +2303,10 @@ a:focus-visible {
 .touch.left-handed .tb-c {
   right: auto;
   left: 26px;
+}
+.touch.left-handed .tb-d {
+  right: auto;
+  left: 118px;
 }
 .touch.left-handed .touch-stick-zone {
   left: 50%;

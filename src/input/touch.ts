@@ -17,7 +17,10 @@
  * - A pause button. Gestures are blocked from scrolling / zooming the page during play.
  * Same game rules as every other device: these only produce the standard InputFrame actions.
  */
-export type TouchAction = 'shoot' | 'pass' | 'through' | 'tackle' | 'switch' | 'lob';
+export type TouchAction = 'shoot' | 'pass' | 'through' | 'tackle' | 'switch' | 'lob' | 'skill';
+
+/** A press of the sprint button shorter than this (s) is a tap: a skill move when attacking. */
+export const SKILL_TAP = 0.22;
 
 const RADIUS = 56; // px: joystick throw
 const DEAD = 0.12;
@@ -28,6 +31,9 @@ export class TouchControls {
   /** Joystick vector in screen space (x right, y up), magnitude 0..1. */
   readonly move = { x: 0, y: 0 };
   sprint = false;
+  /** Held state of the dedicated sprint button (the stick rim also sprints). */
+  private sprintHeld = false;
+  private sprintStart = 0;
   /** Whether the human's team is defending (switches button labels / actions). */
   defending = false;
   private down = new Set<TouchAction>();
@@ -52,6 +58,7 @@ export class TouchControls {
         <button class="tb tb-a" data-slot="0"><span></span></button>
         <button class="tb tb-b" data-slot="1"><span></span></button>
         <button class="tb tb-c" data-slot="2"><span></span></button>
+        <button class="tb tb-d" data-slot="3"><span></span></button>
       </div>
       <button class="touch-pause" aria-label="Pause">❚❚</button>`;
     parent.appendChild(el);
@@ -59,12 +66,14 @@ export class TouchControls {
     this.base = el.querySelector('.touch-base')!;
     this.knob = el.querySelector('.touch-knob')!;
     this.buttons = [...el.querySelectorAll<HTMLButtonElement>('.tb')];
+    const sprintBtn = el.querySelector<HTMLButtonElement>('.tb-d')!;
     const zone = el.querySelector<HTMLElement>('.touch-stick-zone')!;
     zone.addEventListener('pointerdown', (e) => this.stickStart(e));
     zone.addEventListener('pointermove', (e) => this.stickMove(e));
     zone.addEventListener('pointerup', (e) => this.stickEnd(e));
     zone.addEventListener('pointercancel', (e) => this.stickEnd(e));
     for (const b of this.buttons) {
+      if (b === sprintBtn) continue;
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
@@ -82,6 +91,24 @@ export class TouchControls {
       b.addEventListener('pointerup', up);
       b.addEventListener('pointercancel', up);
     }
+    // Sprint / skill: hold to sprint; a quick tap while attacking is a skill move.
+    sprintBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      sprintBtn.setPointerCapture(e.pointerId);
+      this.lastEventT = e.timeStamp || performance.now();
+      this.sprintHeld = true;
+      this.sprintStart = performance.now();
+      sprintBtn.classList.add('on');
+    });
+    const sprintUp = (e: PointerEvent) => {
+      e.preventDefault();
+      if (!this.sprintHeld) return;
+      this.sprintHeld = false;
+      sprintBtn.classList.remove('on');
+      if (!this.defending && performance.now() - this.sprintStart < SKILL_TAP * 1000) this.tapped.add('skill');
+    };
+    sprintBtn.addEventListener('pointerup', sprintUp);
+    sprintBtn.addEventListener('pointercancel', sprintUp);
     el.querySelector('.touch-pause')!.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       this.onPause?.();
@@ -132,6 +159,7 @@ export class TouchControls {
     this.stickId = null;
     this.move.x = this.move.y = 0;
     this.sprint = false;
+    this.sprintHeld = false;
     this.base.classList.remove('active');
     for (const b of this.buttons) b.classList.remove('on');
   }
@@ -154,11 +182,16 @@ export class TouchControls {
   private relabel(): void {
     const labels = this.defending ? ['Tackle', 'Switch', 'Slide'] : ['Shoot', 'Pass', 'Through'];
     this.buttons.forEach((b, i) => {
-      b.querySelector('span')!.textContent = labels[i];
+      b.querySelector('span')!.textContent = i === 3 ? (this.defending ? 'Sprint' : 'Sprint / Skill') : labels[i];
     });
   }
 
   /** Held this frame (or tapped since the last poll). Defending "lob" = slide tackle, per the standard mapping. */
+  /** Whether the sprint button is held (a tap of it is reported as a 'skill' action instead). */
+  get sprintButton(): boolean {
+    return this.sprintHeld;
+  }
+
   isDown(a: TouchAction): boolean {
     return this.down.has(a) || this.tapped.has(a);
   }

@@ -63,6 +63,8 @@ export interface LastKick {
 }
 
 const predBuf = new Float32Array(3 * 200);
+/** Multiplier on how far ahead a human carrier pushes the ball each touch (smaller = the ball sticks to the feet). */
+export const STICKY_DRIBBLE = 0.72;
 
 /** Players, ball and their physical interactions for one match. See the module comment for the step order. */
 export class World {
@@ -598,7 +600,7 @@ export class World {
         if (p.locked && p.anim !== Anim.Skill) continue;
         const d = hyp(ball.pos.x - p.footX(0.25), ball.pos.z - p.footZ(0.25));
         const intended = this.lastKick?.receiver === p.id && this.lastKick.team === p.team;
-        if (d > PLAYER.controlRadius + (intended ? 0.25 : 0)) continue;
+        if (d > PLAYER.controlRadius + (intended ? 0.25 : p.humanControlled ? 0.2 : 0)) continue;
         const rel = hyp(ball.vel.x - p.vel.x, ball.vel.z - p.vel.z);
         // Very fast balls are deflected rather than trapped (handled by body collisions),
         // unless the player is a goalkeeper who can use their hands.
@@ -608,7 +610,8 @@ export class World {
         const lk = this.lastKick;
         if (!intended && lk && !p.isGK && rel > 7 && this.time - lk.time < 2.5 && lk.playerId !== p.id) {
           if (p.interceptRoll === lk.time) continue;
-          const chance = clamp(1.3 - rel / 12, 0.2, 0.92);
+          // A human defender's interception is "sticky": much more likely to be trapped than clipped away.
+          const chance = p.humanControlled ? clamp(1.7 - rel / 13, 0.6, 0.99) : clamp(1.3 - rel / 12, 0.2, 0.92);
           if (this.rng.next() > chance) {
             p.interceptRoll = lk.time;
             // Sometimes it clips the foot on the way past.
@@ -742,7 +745,9 @@ export class World {
     const opp = this.nearestOpponent(p);
     // Under pressure, keep the ball much closer (shorter, more frequent touches).
     const tight = opp.d < 3.5;
-    const lead = tight ? 0.4 + p.speed * 0.05 : 0.55 + p.speed * 0.12;
+    // A human's dribble is "sticky": shorter, more frequent touches keep the ball at the feet.
+    const sticky = p.humanControlled ? STICKY_DRIBBLE : 1;
+    const lead = (tight ? 0.4 + p.speed * 0.05 : 0.55 + p.speed * 0.12) * sticky;
     const shield = ml < 0.25 && opp.o !== null && opp.d < 2.2;
     const stopping = ml < 0.2 && ballSp > 0.45;
     const misaligned = ballSp > 0.8 && (ball.vel.x * dirX + ball.vel.z * dirZ) / ballSp < 0.82;
@@ -773,13 +778,19 @@ export class World {
       // so the ball stays within playing distance; sprinting knocks it further.
       const desired = ml * (p.lastSprint ? PLAYER.sprintSpeed : PLAYER.runSpeed);
       const base = p.speed + Math.max(0, desired - p.speed) * 0.25;
-      const sp = sprinting ? base * 1.4 + 1.0 : tight ? Math.max(base * 1.02 + 0.25, 0.7) : Math.max(base * 1.12 + 0.35, 0.9);
+      const sp = sprinting
+        ? p.humanControlled
+          ? base * 1.32 + 0.85
+          : base * 1.4 + 1.0
+        : tight
+          ? Math.max(base * 1.02 + 0.25, 0.7)
+          : Math.max(base * (p.humanControlled ? 1.05 : 1.12) + 0.35, 0.9);
       vx = Math.cos(a) * sp;
       vz = Math.sin(a) * sp;
     }
     ball.vel.set(vx, 0, vz);
     ball.spin.set(0, 0, 0);
-    p.touchCooldown = sprinting ? 0.36 : shield ? 0.3 : 0.2;
+    p.touchCooldown = sprinting ? (p.humanControlled ? 0.26 : 0.36) : shield ? 0.3 : p.humanControlled ? 0.16 : 0.2;
     p.touchTime = this.time;
     p.touchFoot = Math.sin(p.gaitPhase) >= 0 ? 1 : -1;
     this.markTouch(p);

@@ -111,6 +111,9 @@ export const CAMERA_TUNING_DEFAULTS: CameraTuning = {
   fixed: false,
 };
 
+/** How much closer (multiplier on distance and height) the broadcast camera sits on a full-size pitch. */
+export const LARGE_PITCH_NEARNESS = 0.72;
+
 /** Seconds of the intro spent on the player line-up before the aerial sweep. */
 export const INTRO_LINEUP = 3;
 /** Total intro length. */
@@ -193,8 +196,10 @@ export class CameraRig {
     const L2 = p.length / 2;
     const l = this.layout;
     const scale = clamp(p.length / 66, 0.75, 1.6);
-    const dist = Math.min((p.width / 2 + 17) * scale * 0.95, l.sideBack - 2);
-    const h = Math.min(15 * scale, l.roofY - 1.5);
+    // Full-size pitches sit closer to the action: the 11v11 view was too far away to read the players.
+    const near = p.length > 80 ? LARGE_PITCH_NEARNESS : 1;
+    const dist = Math.min((p.width / 2 + 17) * scale * 0.95 * near, l.sideBack - 2);
+    const h = Math.min(15 * scale * near, l.roofY - 1.5);
     out.set(clamp(this.target.x, -L2 * 0.78, L2 * 0.78), h, dist + this.target.z * 0.2);
     return out;
   }
@@ -431,7 +436,7 @@ export class CameraRig {
           look.set(clamp(this.target.x, -L2 * 0.85, L2 * 0.85), 0, this.target.z * 0.55);
           // Dynamic zoom: tighter when the play is compact around the ball, wider when it opens up
           // or the ball is moving fast (long passes / shots stay in frame).
-          const base = 36 + (p.length > 80 ? 4 : 0);
+          const base = p.length > 80 ? 34 : 36;
           let spread = 10;
           if (inp.players) {
             let lo = inp.ball.x,
