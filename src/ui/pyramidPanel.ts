@@ -19,7 +19,7 @@
  */
 
 import { worldSeason, type WorldSeason } from '../game/cups';
-import { nationalTeams, tournament } from '../game/internationals';
+import { autoPick, candidates, managedTournament, nationalTeams, SQUAD_SIZE, squadProblem, tournament } from '../game/internationals';
 import { clearWorld, honours, loadWorld, saveWorld, type YearRecord } from '../game/worldSave';
 import { buildPyramids, withGeneratedTiers, type Pyramid } from '../game/pyramid';
 import type { Member } from '../sim/clubs';
@@ -71,7 +71,55 @@ export function pyramidPanel(players: Member[]): HTMLElement {
       intl.append(line);
     }
   };
-  box.append(title, note, pick, play, reset, out, cup, intl);
+  const manage = document.createElement('details');
+  const manageTitle = document.createElement('summary');
+  manageTitle.textContent = 'Manage a national team';
+  const country = document.createElement('select');
+  country.style.cssText = pick.style.cssText;
+  const nations = nationalTeams(players);
+  for (const n of nations) country.add(new Option(n.name + ' (' + Math.round(n.strength) + ')', n.name));
+  const squadBox = document.createElement('div');
+  const managed = document.createElement('p');
+  const go = document.createElement('button');
+  go.className = 'btn';
+  go.textContent = 'Play the tournament with this squad';
+  let pool = candidates(players, country.value);
+  const checks = new Map<string, HTMLInputElement>();
+  const picked = () => [...checks].filter(([, c]) => c.checked).map(([uid]) => uid);
+  const count = document.createElement('p');
+  function drawSquad() {
+    pool = candidates(players, country.value);
+    const auto = new Set(autoPick(pool));
+    checks.clear();
+    squadBox.replaceChildren();
+    for (const c of pool) {
+      const label = document.createElement('label');
+      label.style.cssText = 'display:flex;gap:8px;align-items:center;margin:4px 0;font-size:14px';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = auto.has(c.uid);
+      box.onchange = tally;
+      checks.set(c.uid, box);
+      label.append(box, c.name + ' (' + c.position + ', ' + c.club + ') ' + c.rating);
+      squadBox.append(label);
+    }
+    tally();
+  }
+  function tally() {
+    const problem = squadProblem(picked(), pool);
+    count.textContent = picked().length + ' of ' + SQUAD_SIZE + ' picked' + (problem ? '. ' + problem : '.');
+    go.disabled = Boolean(problem);
+  }
+  let managedEdition = 0;
+  go.onclick = () => {
+    const r = managedTournament(nations, country.value, picked(), pool, 1000 + ++managedEdition);
+    managed.textContent =
+      country.value + ': ' + (r.stage === 'champions' ? 'champions!' : 'went out at the ' + r.stage + '.') + ' Winners: ' + r.tournament.winner + '.';
+  };
+  country.onchange = drawSquad;
+  manage.append(manageTitle, country, count, squadBox, go, managed);
+  drawSquad();
+  box.append(title, note, pick, play, reset, out, cup, intl, manage);
 
   /** The headline for a saved year when the full tables were not kept. */
   function lastKnown(country: string): string | undefined {

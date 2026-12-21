@@ -74,3 +74,74 @@ export function tournament(nations: PyramidClub[], seed: number): Tournament {
   );
   return { groups, qualified, cup, winner: byName.get(nations.find((n) => n.id === cup.winner)!.name)!.name };
 }
+
+/** A player a national manager can pick. */
+export interface Candidate {
+  uid: string;
+  name: string;
+  club: string;
+  position: string;
+  rating: number;
+}
+
+/** Most players listed as candidates for a national team. */
+export const CANDIDATES = 45;
+
+/** The best players of a country's clubs, strongest first: the pool a national manager picks from. */
+export function candidates(players: Member[], country: string, limit = CANDIDATES): Candidate[] {
+  return players
+    .filter((p) => p[2] === country)
+    .map((p) => ({ uid: p[0], name: p[1], club: p[4], position: p[5], rating: strength(p) }))
+    .sort((a, b) => b.rating - a.rating || a.uid.localeCompare(b.uid))
+    .slice(0, limit);
+}
+
+/**
+ * Check a picked squad: exactly {@link SQUAD_SIZE} different candidates, at least two goalkeepers.
+ * Returns the problem, or undefined when it is fine.
+ */
+export function squadProblem(picked: string[], pool: Candidate[]): string | undefined {
+  const known = new Map(pool.map((c) => [c.uid, c]));
+  if (new Set(picked).size !== picked.length || picked.some((u) => !known.has(u))) return 'Pick players from the list, once each.';
+  if (picked.length !== SQUAD_SIZE) return 'Pick exactly ' + SQUAD_SIZE + ' players (you have ' + picked.length + ').';
+  if (picked.filter((u) => known.get(u)!.position === 'GK').length < 2) return 'A squad needs at least two goalkeepers.';
+  return undefined;
+}
+
+/**
+ * Play a tournament with one nation run by a manager: that nation's strength comes from the picked
+ * squad (the mean of its ratings, like {@link nationalTeams}) instead of the automatic best 23.
+ * Returns the tournament and the manager's finishing stage: 'champions', 'final', 'semi-final',
+ * 'quarter-final', 'last 16', 'knockout' or 'groups'.
+ */
+export function managedTournament(
+  nations: PyramidClub[],
+  country: string,
+  picked: string[],
+  pool: Candidate[],
+  seed: number,
+): { tournament: Tournament; stage: string } {
+  const known = new Map(pool.map((c) => [c.uid, c.rating]));
+  const strengthOf = picked.reduce((a, u) => a + (known.get(u) ?? 0), 0) / Math.max(1, picked.length);
+  const field = nations
+    .map((n) => (n.name === country ? { ...n, strength: strengthOf } : n))
+    .sort((a, b) => b.strength - a.strength || a.id.localeCompare(b.id));
+  const t = tournament(field, seed);
+  const id = field.find((n) => n.name === country)!.id;
+  if (t.winner === country) return { tournament: t, stage: 'champions' };
+  if (!t.qualified.includes(country)) return { tournament: t, stage: 'groups' };
+  const rounds = t.cup.rounds;
+  let reached = 0;
+  rounds.forEach((r, i) => {
+    if (r.some((tie) => tie.a === id || tie.b === id)) reached = i;
+  });
+  const fromEnd = rounds.length - 1 - reached;
+  return { tournament: t, stage: ['final', 'semi-final', 'quarter-final', 'last 16'][fromEnd] ?? 'knockout' };
+}
+
+/** The automatic squad: the two best goalkeepers and the best outfield players for the rest. */
+export function autoPick(pool: Candidate[]): string[] {
+  const keepers = pool.filter((c) => c.position === 'GK').slice(0, 2);
+  const rest = pool.filter((c) => !keepers.includes(c)).slice(0, SQUAD_SIZE - keepers.length);
+  return [...keepers, ...rest].map((c) => c.uid);
+}

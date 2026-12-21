@@ -13,6 +13,7 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 ## [Unreleased]
 
 ### Added
+- **National-team management.** Pick a nation, choose its 23-player squad from the country's best 45 (at least two goalkeepers) and play the international tournament with it.
 - **Continental league phase.** The continental cup now starts with groups of four, home and away, before the knockout rounds.
 - **Relegation playoffs.** In Germany and France the club just above the drop plays the best club below the promotion places over two legs for a top-flight place.
 - **Country promotion rules.** Belgium sends one club up automatically, Turkey three, and the Netherlands one plus a playoff winner.
