@@ -4293,3 +4293,224 @@ li b.warn {
   border-color: #16a34a;
   background: rgba(22, 163, 74, 0.18);
 }
+
+/* League table: tap a club for its card */
+table.league tr[data-team] {
+  cursor: pointer;
+}
+table.league tr[data-team]:hover td {
+  background: rgba(255, 255, 255, 0.06);
+}
+.team-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgba(2, 6, 14, 0.7);
+}
+.team-card {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: 92vh;
+  overflow: auto;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--panel, #131a2a);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+}
+.team-card header {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.team-card h3,
+.team-card h4,
+.team-card p {
+  margin: 0;
+}
+.team-card h4 {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted, #9aa6bd);
+}
+.team-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 0;
+  font-size: 24px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+}
+.team-card .form-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+.team-card .res {
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.team-card .res.W {
+  background: rgba(34, 197, 94, 0.3);
+}
+.team-card .res.D {
+  background: rgba(234, 179, 8, 0.3);
+}
+.team-card .res.L {
+  background: rgba(239, 68, 68, 0.3);
+}
+.team-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.team-card .xi {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+.team-card .xi li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.team-card .xi b {
+  flex: 1;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-card .ovr {
+  font-style: normal;
+  font-weight: 800;
+}
+.team-card .cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.team-card .card {
+  display: inline-block;
+  width: 10px;
+  height: 14px;
+  border-radius: 2px;
+}
+.team-card .card.yellow {
+  background: #facc15;
+}
+.team-card .card.red {
+  background: #ef4444;
+}
+
+/* Club pictures: stadium, grounds, trophy shelf */
+svg.scene {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  margin: 8px auto;
+}
+svg.scene .stand,
+svg.scene .plot-svg.free {
+  cursor: pointer;
+}
+svg.scene .stand:hover rect:first-child,
+svg.scene .stand:focus-visible rect:first-child {
+  stroke: #fff;
+}
+svg.scene .plot-svg.free:hover rect,
+svg.scene .plot-svg.free:focus-visible rect {
+  stroke: #fff;
+  fill: rgba(255, 255, 255, 0.14);
+}
+.palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.palette .chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 84px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.palette .chip.on {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.16);
+}
+.palette .chip small {
+  color: var(--muted, #9aa6bd);
+}
+
+/* Less text: tiles show a title and an icon; the explanation stays in the tooltip. */
+.tile .tile-text {
+  display: none;
+}
+.goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.goal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  border-radius: 12px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  opacity: 0.7;
+}
+.goal.done {
+  opacity: 1;
+  background: rgba(250, 204, 21, 0.14);
+  border-color: #facc15;
+}
+.goal .medal {
+  font-size: 30px;
+}
+
+/* Touch screens: comfortable tap sizes. */
+@media (pointer: coarse) {
+  .btn,
+  select,
+  dialog.career header button,
+  .team-close,
+  table.grid td button,
+  table.grid tr {
+    min-height: 40px;
+  }
+  .footer-links a,
+  .links a {
+    display: inline-block;
+    padding: 10px 4px;
+  }
+}

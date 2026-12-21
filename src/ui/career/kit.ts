@@ -48,6 +48,13 @@ export function badge(name: string, size = 44): string {
   return `<svg class="badge" width="${size}" height="${Math.round(size * 1.15)}" viewBox="0 0 40 46" role="img" aria-label="${esc(name)} badge"><path d="M20 2 37 8v16c0 11-9 18-17 21C12 42 3 35 3 24V8Z" fill="hsl(${hue} 55% 36%)" stroke="hsl(${(hue + 40) % 360} 70% 72%)" stroke-width="2"/><text x="20" y="28" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">${esc(initials)}</text></svg>`;
 }
 
+/** A colour for a club, the same one its badge uses. */
+export function clubColour(name: string): string {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360} 55% 36%)`;
+}
+
 /** A row of filled and empty dots: a department level out of its maximum. */
 export function pips(level: number, max: number): string {
   return `<span class="pips" role="img" aria-label="Level ${level} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -89,7 +96,7 @@ export class Page {
   tile(title: string, text: string, fn: () => void, extra = ''): string {
     const k = 'a' + this.n++;
     this.acts.set(k, fn);
-    return `<button class="tile" data-k="${k}"><span class="ti">${icon(title, 30)}</span><span class="tile-title">${esc(title)}</span><span class="tile-text">${esc(text)}</span>${extra}</button>`;
+    return `<button class="tile" data-k="${k}" title="${esc(text)}"><span class="ti">${icon(title, 30)}</span><span class="tile-title">${esc(title)}</span><span class="tile-text">${esc(text)}</span>${extra}</button>`;
   }
 
   /** A drop-down; `fn` gets the chosen value. */

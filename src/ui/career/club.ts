@@ -16,7 +16,6 @@
 
 import {
   conditionAt,
-  ordinal,
   formationChoices,
   lineupIssues,
   pickBestXI,
@@ -64,7 +63,6 @@ import {
   type StaffRole,
 } from '../../game/market';
 import { ledgerGroups, ledgerOf, ledgerTotals, openingBalance } from '../../game/ledger';
-import { scheduleOf } from '../../game/fixtures';
 
 const STAND_NAMES: Record<StandSection, string> = { main: 'Main stand', north: 'North end', south: 'South end', east: 'East stand' };
 import { inbox } from '../../game/inbox';
@@ -94,7 +92,8 @@ import {
   SQUAD_RANKS,
   type SquadRank,
 } from '../../game/lineups';
-import { bar, esc, money, pips, ring, roleGroup, Page } from './kit';
+import { bar, clubColour, esc, money, pips, ring, roleGroup, Page } from './kit';
+import { facilityIcon, groundsSvg, stadiumSvg, trophyShelfSvg } from './scene';
 import {
   ADVERT_COST,
   advertise,
@@ -254,23 +253,13 @@ export const trophyView: View = {
     p.mount(
       box,
       `<div class="stats-row"><div class="stat"><span>Seasons</span><b>${honours.length}</b></div><div class="stat"><span>League titles</span><b>${titles}</b></div></div>
-      <h3>Honours</h3>${
-        honours.length
-          ? `<ul class="rows">${[...honours]
-              .reverse()
-              .map(
-                (h) =>
-                  `<li><span>${h.year}: ${esc(h.club)}</span><span class="dim">Tier ${h.tier}</span><b class="${h.finish === 0 ? 'pos' : ''}">${h.finish === 0 ? 'Champions' : ordinal(h.finish + 1) + ' of ' + h.clubs}</b></li>`,
-              )
-              .join('')}</ul>`
-          : '<p class="dim">Finish a season to fill the trophy room.</p>'
-      }
-      <h3>Challenges</h3><ul class="rows">${challengesOf(c.s)
+      ${trophyShelfSvg(honours)}
+      <div class="goals">${challengesOf(c.s)
         .map(
           (x) =>
-            `<li><span>${esc(x.name)}</span><span class="dim">${esc(x.detail)}</span><b class="${x.done ? 'pos' : 'dim'}">${x.done ? 'Done' : 'Open'}</b></li>`,
+            `<div class="goal${x.done ? ' done' : ''}" title="${esc(x.detail)}"><span class="medal">${x.done ? '🏅' : '🔒'}</span><b>${esc(x.name)}</b></div>`,
         )
-        .join('')}</ul>`,
+        .join('')}</div>`,
     );
   },
 };
@@ -283,35 +272,21 @@ export const groundsView: View = {
     const p = new Page();
     const s = c.s;
     const built = new Map(groundsOf(s).map((g) => [g.plot, g.kind]));
-    const cells = Array.from({ length: GROUND_PLOTS }, (_, plot) => {
-      const kind = built.get(plot);
-      return kind
-        ? `<div class="plot built"><b>${esc(FACILITIES[kind].name)}</b><small>${FACILITIES[kind].income ? '+' + FACILITIES[kind].income + 'k a fixture' : '+1 training level'}</small></div>`
-        : c.preview
-          ? '<div class="plot"><small>Free plot</small></div>'
-          : `<div class="plot free">${p.btn('Build here', () => void c.deal((old) => build(old, plot, pickedKind)))}</div>`;
-    });
+    const site = groundsSvg(built, clubColour(s.sides[0].name), c.preview ? null : (plot) => p.open(() => void c.deal((old) => build(old, plot, pickedKind))));
     p.mount(
       box,
       `<div class="stats-row"><div class="stat"><span>Budget</span><b>${money(balance(s, s.sides[0].id))}</b></div><div class="stat"><span>Grounds income</span><b>${money(groundsRate(s))} a fixture</b></div><div class="stat"><span>Plots used</span><b>${built.size} of ${GROUND_PLOTS}</b></div></div>
-      ${p.select(
-        'Facility to build',
-        (Object.keys(FACILITIES) as FacilityKind[]).map((k): [string, string] => [
-          k,
-          FACILITIES[k].name +
-            ' · ' +
-            money(FACILITIES[k].cost) +
-            ' · ' +
-            (FACILITIES[k].income ? '+' + FACILITIES[k].income + 'k a fixture' : '+1 training level'),
-        ]),
-        pickedKind,
-        (v) => {
-          pickedKind = v as FacilityKind;
-          c.refresh();
-        },
-      )}
-      <div class="grounds-grid">${cells.join('')}</div>
-      <p class="dim">Facilities pay for every fixture you play after they open, and stay with the club from season to season.</p>`,
+      <div class="palette">${(Object.keys(FACILITIES) as FacilityKind[])
+        .map(
+          (k) =>
+            `<button class="chip${k === pickedKind ? ' on' : ''}" ${p.open(() => {
+              pickedKind = k;
+              c.refresh();
+            })} aria-pressed="${k === pickedKind}" title="${esc(FACILITIES[k].income ? '+' + FACILITIES[k].income + 'k a fixture' : '+1 training level')}">${facilityIcon(k)}<span>${esc(FACILITIES[k].name)}</span><small>${money(FACILITIES[k].cost)}</small></button>`,
+        )
+        .join('')}</div>
+      ${site}
+      <p class="dim">Tap a dashed plot to build the chosen facility.</p>`,
     );
   },
 };
@@ -505,6 +480,7 @@ const academyTeamView = (band: number): View => ({
 });
 
 /** Stadium: the four stands, the extension in each, and ticket income per match and per season. */
+let pickedStand: StandSection = 'main';
 export const stadiumView: View = {
   title: 'Stadium',
   render(box, c) {
@@ -516,7 +492,6 @@ export const stadiumView: View = {
     const stands = standsOf(s, me.id);
     const planned = standsOf(s, me.id, true);
     const perMatch = (level - 1) * EXTENSION_INCOME;
-    const fixtures = scheduleOf(s).filter((pair) => pair.includes(0)).length;
     const next = level < MAX_STAFF_LEVEL ? upgradeCost(level + 1) : 0;
     const standCard = (k: StandSection) => {
       const built = stands[k];
@@ -531,17 +506,28 @@ export const stadiumView: View = {
             : p.btn(full ? 'Stand complete' : 'Extend ' + money(next), () => void c.deal((old) => upgradeStaff(old, me.id, 'stadium', k)), 'primary', full);
       return `<div class="card dept"><h4>${esc(STAND_NAMES[k])}</h4>${pips(built, MAX_STAND_LEVEL)}<p><b>${(STAND_SEATS + EXTENSION_SEATS * built).toLocaleString('en')}</b> <span class="dim">seats${queued ? ' · +' + EXTENSION_SEATS.toLocaleString('en') + ' when finished' : ''}</span></p>${action}</div>`;
     };
+    const view = Object.fromEntries(STAND_SECTIONS.map((k) => [k, { built: stands[k], planned: planned[k] }])) as Record<
+      StandSection,
+      { built: number; planned: number }
+    >;
+    const picture = stadiumSvg(view, clubColour(me.name), pickedStand, stadiumNameOf(me), (k) =>
+      p.open(() => {
+        pickedStand = k;
+        c.refresh();
+      }),
+    );
     p.mount(
       box,
       `<h3>${esc(stadiumNameOf(me))}</h3>
+      ${picture}
       <div class="stats-row">
         <div class="stat"><span>Capacity</span><b>${seatsOf(stands).toLocaleString('en')}</b></div>
-        <div class="stat"><span>Extra ticket income per match</span><b>${money(perMatch)}</b></div>
-        <div class="stat"><span>Extra ticket income per season</span><b>${money(perMatch * fixtures)}</b></div>
-        <div class="stat"><span>Standard ticket</span><b>${ticketPriceOf(me)}</b></div>
+        <div class="stat"><span>Extra per match</span><b>${money(perMatch)}</b></div>
+        <div class="stat"><span>Ticket</span><b>${ticketPriceOf(me)}</b></div>
       </div>
-      ${building ? `<h3>Extension under way</h3>${bar(((BUILD_MATCHDAYS - building) / BUILD_MATCHDAYS) * 100, 'build')}<p class="dim">${building} matchday${building === 1 ? '' : 's'} left. It earns nothing until it opens.</p>` : `<p class="dim">${level >= MAX_STAFF_LEVEL ? 'Every extension is built.' : 'Choose a stand to extend. Each extension adds ' + EXTENSION_SEATS.toLocaleString('en') + ' seats and ' + money(EXTENSION_INCOME) + ' ticket income per match.'}</p>`}
-      <div class="cards">${STAND_SECTIONS.map(standCard).join('')}</div>`,
+      ${building ? `${bar(((BUILD_MATCHDAYS - building) / BUILD_MATCHDAYS) * 100, 'build')}<p class="dim">🏗️ ${building} matchday${building === 1 ? '' : 's'} left</p>` : ''}
+      <p class="dim">Tap a stand to select it.</p>
+      <div class="cards">${standCard(pickedStand)}</div>`,
     );
   },
 };

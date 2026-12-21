@@ -587,3 +587,23 @@ describe('sell-on clauses, release clauses and classic mode', () => {
     expect(() => validateSave(JSON.parse(JSON.stringify({ ...s, classic: 'yes' })))).toThrow();
   });
 });
+
+describe('team card', () => {
+  it('shows form, last line-up, signings, sales and scorers, and nothing about money', { timeout: 60000 }, async () => {
+    const { teamCard } = await import('../src/game/teamCard');
+    let s: Season = fresh();
+    s = { ...s, market: { ...s.market!, budgets: Object.fromEntries(s.sides.map((x) => [x.id, 1e7])) } };
+    const target = squadOf(s.sides[1])[3];
+    s = ok(bid(s, s.sides[0].id, target.uid, askingPrice(s, target)));
+    for (let i = 0; i < 3; i++) s = record(s, simulate(s, 'sim'));
+    const mine = teamCard(s, 0);
+    expect(mine.name).toBe(s.sides[0].name);
+    expect(mine.signings.map((d) => d.name)).toContain(target.name);
+    const theirs = teamCard(s, 1);
+    expect(theirs.sales.map((d) => d.name)).toContain(target.name);
+    expect(theirs.results.length).toBeGreaterThan(0);
+    expect(theirs.lineup.length).toBeLessThanOrEqual(11);
+    expect(theirs.position).toBeGreaterThan(0);
+    expect(JSON.stringify(theirs)).not.toMatch(/budget|wage|fee/i);
+  });
+});

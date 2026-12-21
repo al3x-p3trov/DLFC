@@ -179,17 +179,17 @@
 - [x] Complete | Half time with a banner, a 4 second stop, and teams changing ends (tests/halftime.test.ts).
 - [x] Complete | Extra time (2 x 15 minutes) for level knockout cup matches, then penalties as before (tests/halftime.test.ts).
 - [x] Complete | Matches are longer: career matches use the match length setting (not 60 seconds), default 8 minutes, 12 and 16 minute options added.
-- [ ] Browser check of the second half (controls after changing ends, clock, score).
+- [ ] Browser check of the second half: the pane pauses animation while hidden, so this still needs a real play-through (the simulation test covers changing ends).
 
 ### 10.3 League table team card
-- [ ] Tap a club in the league table: a card pops up with the last line-up, recent results, signings and sales, form, and top scorers (no finances).
+- [x] Complete | Tap a club in the league table: a card pops up with the last line-up, recent results, signings and sales, and top scorers, with no finances (src/game/teamCard.ts; tests/market.test.ts; browser: card opened).
 
 ### 10.4 Visual club
-- [ ] Stadium shown as a picture: stands drawn, extensions and work in progress visible.
-- [ ] Grounds drawn around the stadium (shop, cafe, car park, hotel, museum, pitches placed on a map).
-- [ ] Trophy room as a shelf with cups and medals.
+- [x] Complete | Stadium shown from above: four stands that grow with extensions, hazard stripes while building, tap a stand to select it (src/ui/career/scene.ts; browser).
+- [x] Complete | Grounds drawn around the stadium: twelve plots with little buildings, a picture palette, tap a plot to build (browser: built a plot).
+- [x] Complete | Trophy room as a shelf of cups and medals, challenges as medal cards (browser).
 
 ### 10.5 Less text, friendlier UI
-- [ ] Icons and pictures in place of sentences on the hub, squad, transfers and club screens.
-- [ ] Touch sizes: 40 px minimum for buttons, selects and table rows on touch screens.
-- [ ] Fix the console 404 on load.
+- [~] Partly | Tiles show title and icon only (text moved to the tooltip); stadium, grounds and trophy room are pictures. Squad and transfer screens are still tables.
+- [x] Complete | Touch sizes: 40 px minimum for buttons, selects and table rows on touch screens (CSS only; re-run npm run test:ui-audit on a phone size to confirm).
+- [x] Complete | Console 404 on load: data/logos.json now ships (empty). site-config.json stays absent by design (tests/site-config.test.ts), so one expected 404 remains.

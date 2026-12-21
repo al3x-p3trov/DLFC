@@ -19,6 +19,7 @@ import { standings, type Season } from '../../game/league';
 import { matchdayAt, scheduleOf } from '../../game/fixtures';
 import { calendarOf, currentWeek } from '../../game/calendar';
 import { playerView } from './player';
+import { teamCard, type CardDeal } from '../../game/teamCard';
 import type { Ctx, View } from './shell';
 
 /** The Statistics menu. */
@@ -50,7 +51,7 @@ export function tableHtml(s: Season): string {
       const form = formOf(s, t.i, schedule)
         .map((x) => `<i class="form ${x}">${x}</i>`)
         .join('');
-      return `<tr class="${t.i === 0 ? 'me' : ''}${i === 0 && s.log.length >= schedule.length ? ' champ' : ''}"><td>${i + 1}</td><td class="club">${badge(t.name, 24)} ${esc(t.name)}</td><td>${t.p}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${t.gf - t.ga}</td><td><b>${t.pts}</b></td><td>${form}</td></tr>`;
+      return `<tr data-team="${t.i}" class="${t.i === 0 ? 'me' : ''}${i === 0 && s.log.length >= schedule.length ? ' champ' : ''}"><td>${i + 1}</td><td class="club">${badge(t.name, 24)} ${esc(t.name)}</td><td>${t.p}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${t.gf - t.ga}</td><td><b>${t.pts}</b></td><td>${form}</td></tr>`;
     })
     .join('');
   return `<table class="league"><thead><tr><th></th><th>Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th><th>Form</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -61,8 +62,41 @@ export const tableView: View = {
   title: 'League table',
   render(box, c) {
     box.innerHTML = tableHtml(c.s);
+    box.onclick = (e) => {
+      const row = (e.target as Element).closest<HTMLElement>('tr[data-team]');
+      if (row) showTeamCard(box, c.s, Number(row.dataset.team));
+    };
   },
 };
+
+/** Open the pop-up card of a club on top of the screen. */
+export function showTeamCard(host: HTMLElement, s: Season, i: number): void {
+  host.querySelector('.team-pop')?.remove();
+  const t = teamCard(s, i);
+  const deal = (d: CardDeal) => `<li><b>${esc(d.name)}</b> <span class="dim">${d.kind === 'loan' ? 'loan · ' : ''}${esc(d.other)}</span></li>`;
+  const pop = document.createElement('div');
+  pop.className = 'team-pop';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', t.name);
+  pop.innerHTML = `<div class="team-card">
+    <button class="team-close" aria-label="Close">×</button>
+    <header>${badge(t.name, 56)}<div><h3>${esc(t.name)}</h3><p class="dim">${t.position}${['th', 'st', 'nd', 'rd'][t.position % 10 > 3 || Math.floor(t.position / 10) === 1 ? 0 : t.position % 10]} · ${t.points} pts · GD ${t.gd > 0 ? '+' : ''}${t.gd}</p></div></header>
+    <div class="form-row">${t.results.map((r) => `<span class="res ${r.result}" title="${r.home ? 'v' : '@'} ${esc(r.opponent)}">${r.score[0]}-${r.score[1]}</span>`).join('') || '<span class="dim">No games yet</span>'}</div>
+    ${t.lineup.length ? `<h4>Last line-up${t.lastOpponent ? ' v ' + esc(t.lastOpponent) : ''}</h4><ul class="xi">${t.lineup.map((p) => `<li><span class="role-label role-${roleGroup(p.role)}">${esc(p.role)}</span><b>${esc(p.name)}</b><i class="ovr">${p.ovr}</i>${p.red ? '<em class="card red"></em>' : p.yellow ? '<em class="card yellow"></em>' : ''}</li>`).join('')}</ul>` : ''}
+    <div class="cols">
+      <div><h4>Signed</h4><ul>${t.signings.map(deal).join('') || '<li class="dim">None</li>'}</ul></div>
+      <div><h4>Sold</h4><ul>${t.sales.map(deal).join('') || '<li class="dim">None</li>'}</ul></div>
+      <div><h4>Top scorers</h4><ul>${t.scorers.map((x) => `<li><b>${esc(x.name)}</b> <span class="dim">${x.goals}</span></li>`).join('') || '<li class="dim">None</li>'}</ul></div>
+    </div>
+  </div>`;
+  const close = () => pop.remove();
+  pop.onclick = (e) => {
+    if (e.target === pop || (e.target as Element).closest('.team-close')) close();
+  };
+  pop.onkeydown = (e) => e.key === 'Escape' && (e.stopPropagation(), close());
+  host.append(pop);
+  pop.querySelector<HTMLElement>('.team-close')!.focus();
+}
 
 /** Every league fixture: played ones show the score and scorers. */
 export const fixturesView: View = {
