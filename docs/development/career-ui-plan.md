@@ -1,5 +1,7 @@
 # Career UI plan: many screens, one hub
 
+> The manager's second brief (full leagues, calendar, new hub layout and more) is planned in `docs/development/career-revamp-plan.md`. Where the two disagree, the revamp plan wins.
+
 ## Why
 
 Today the career is a dialog full of text. The goal is a career that is **visual** and **deep**, in the way club-management modes of console and mobile football games are (Dream League Soccer is the feel reference): a hub, tiles that open their own screens, cards you can look at, and a match flow with a line-up before and a result after. It is also where every feature from the original Dream FC plan (`C:\Users\HP\Downloads\dls\PLAN.md`) lives. We changed engine for good reasons (too much time on 3D animation), not to drop features.

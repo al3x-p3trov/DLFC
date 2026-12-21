@@ -95,3 +95,63 @@
 - [x] Complete | Generated-club careers: pick a country and division level 3, 4 or 5, choose one of six generated clubs (or roll a new set) and start; players rebuild from their uid so saves stay small. Promotion between divisions is not built.
 - [ ] Real club logos for the first division: optional logo files per club (the loader and `docs/governance/club-logos.md` are done; the files are the owner's to supply and clear the rights for).
 - [x] Complete | No limit on seasons: a 200-season career with hires and scouting stays valid and its save stops growing (tests/staffing.test.ts).
+
+## 8. Career revamp (docs/development/career-revamp-plan.md)
+
+### 8.0 Quick fixes and the new career start
+- [ ] Forwards red everywhere; goalkeepers, defenders and midfielders keep distinct colours (audit cards, pitch, badges, roles).
+- [ ] "Matchday N" / "Week N" wording everywhere instead of "fixture N of 12".
+- [ ] Remove the National leagues screen and its tile.
+- [ ] Scouting desk: no speed switch, no "a watch takes", no "rating guesses are off by"; inbox message states the length when scouting starts.
+- [ ] Scouting speed chosen when a career is created, stored in the save, never changeable.
+- [ ] Squad: one screen with Starting line-up and Reserves tables (name, role, years on contract, wage, overall, fitness).
+- [ ] League table moved under Statistics.
+- [ ] Career start: no Real/Generated switch; one Club column; Country, Division and Club default to None; start disabled until a club is chosen; Create a club beside the club selector.
+- [ ] Existing save: its own screen with Continue career and New career.
+- [ ] Preview screen (dim, read-only Club, Squad, Finances, Academy screens) and a bright Start career screen.
+
+### 8.1 Hub in the new layout
+- [ ] Header card: division, matchday, crests, league positions, Kick off.
+- [ ] Six-button grid: Team management, Player development, Statistics, Transfers, My club, My profile, with the sub-menus of the plan.
+- [ ] Ticker strip: fan approval, club value, stadium name, division.
+- [ ] Fan approval and club value as derived numbers (tests); stadium name stored.
+
+### 8.2 Season engine
+- [ ] Full leagues: all clubs of a league, double round robin, `2(N-1)` matchdays.
+- [ ] Calendar: weeks, matchdays, transfer windows, training days; Calendar screen.
+- [ ] Other matches of a matchday played in the background by a fast model (results, scorers, cards, injuries for every club).
+- [ ] Squad limit 40 for every club; the lowest rated above 40 are released to a free-agent pool; AI clubs sign from it.
+- [ ] Save version 2 with compact results and a size test; promotion and relegation between a country's first and second tiers.
+- [ ] Performance budget: a background matchday under 50 ms; 100-season soak test.
+
+### 8.3 Players, ratings and prices
+- [ ] Age, current ability and potential ability for every player (generated, deterministic); potential shown through scouting only.
+- [ ] Weekly progression by age, training and minutes played: young players grow, after about 30 they stall and slowly decline, faster without minutes.
+- [ ] Realistic values and wages on a calibrated curve; budgets scaled by division; tests pin the price bands.
+
+### 8.4 Transfers
+- [ ] Search form (position, age, rating, value, country, league, contract, free agents) before any player is listed.
+- [ ] Results table (name, age, club, value) with sorting; player card on tap with buy, loan and shortlist.
+- [ ] World pool of all players, not only the league clubs; transfer windows from the calendar.
+
+### 8.5 Training
+- [ ] One team training plan applied to the whole squad.
+- [ ] Two individual sessions a week for any player; replaces the three permanent programmes.
+
+### 8.6 Academy
+- [ ] Academy screen of age-group boxes; tap a box for that team's players.
+- [ ] Automatic promotion by age and manual promotion; promotion to U19, U21 or the first team needs age 14 or more.
+- [ ] Large academies (dozens of players) for big clubs; mid clubs run a few groups; small clubs may have none.
+
+### 8.7 Staff
+- [ ] Role screen per role: appointed staff, open slots, place an advertisement.
+- [ ] Applicants arrive over the next days; hire one.
+- [ ] Fire a staff member from the role screen.
+
+### 8.8 Finances and stadium
+- [ ] Ledger of every money movement.
+- [ ] Income screen and Expenditure screen with totals, categories and items.
+- [ ] Stadium builder: choose a section, then an expansion; ticket income per match and per season shown.
+
+### 8.9 Polish
+- [ ] Tests for every engine change, soak and save-size tests, phone-landscape check, accessibility pass, docs and changelog.
