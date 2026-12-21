@@ -12,9 +12,8 @@
  * The Training screen: team schedule, individual programmes and position retraining.
  */
 
-import { ovrOf, squadOf, staffOf } from '../../game/market';
+import { ovrOf, squadOf } from '../../game/market';
 import {
-  FOCUS_CEILING,
   MAX_FOCUS,
   MAX_RETRAIN,
   RETRAIN_SHARE,
@@ -25,14 +24,15 @@ import {
   trainingOf,
   type Intensity,
 } from '../../game/training';
+import { abilityOf } from '../../game/playerAbility';
 import { esc, Page, roleGroup } from './kit';
 import { playerView } from './player';
 import type { View } from './shell';
 
 const TEXT: Record<Intensity, string> = {
-  light: 'Players recover faster after matches and get hurt less. Nobody gains extra.',
+  light: 'Players recover faster after matches and get hurt less. Weekly development is slower.',
   normal: 'The standard schedule.',
-  intense: 'Individual programmes gain one more point each summer, but players recover more slowly and get hurt more often.',
+  intense: 'Weekly development is faster, but players recover more slowly and get hurt more often.',
 };
 
 let picked = '';
@@ -45,13 +45,12 @@ export const trainingView: View = {
     const s = c.s;
     const t = trainingOf(s);
     const squad = squadOf(s.sides[0]).sort((a, b) => ovrOf(b) - ovrOf(a));
-    const coach = staffOf(s, s.sides[0].id).coach;
-    const gain = 1 + (coach >= 4 ? 1 : 0) + (t.intensity === 'intense' ? 1 : 0);
     const name = (uid: string) => squad.find((q) => q.uid === uid)?.name ?? 'Player';
     const card = (q: (typeof squad)[number]) => {
       const on = t.focus.includes(q.uid);
       const re = t.retrain[q.uid];
-      return `<div class="pcard ${roleGroup(q.role)}${on ? ' picked' : ''}" ${p.open(() => c.open(playerView(q.uid)))}><span class="role">${esc(q.role)}${re ? ' · learning' : ''}</span><b>${esc(q.name)}</b><span class="ovr">${ovrOf(q)}</span><small>${on ? 'On a programme' : ovrOf(q) >= FOCUS_CEILING ? 'At his peak' : '+' + gain + ' a summer'}</small><div class="row">${p.btn(on ? 'End programme' : 'Programme', () => void c.deal((old) => toggleFocus(old, q.uid)), on ? '' : 'primary')}${p.btn(
+      const a = abilityOf(q);
+      return `<div class="pcard ${roleGroup(q.role)}${on ? ' picked' : ''}" ${p.open(() => c.open(playerView(q.uid)))}><span class="role">${esc(q.role)}${re ? ' · learning' : ''}</span><b>${esc(q.name)}</b><span class="ovr">${ovrOf(q)}</span><small>${on ? 'On a programme' : a.current >= a.potential ? 'At potential' : 'Weekly development'}</small><div class="row">${p.btn(on ? 'End programme' : 'Programme', () => void c.deal((old) => toggleFocus(old, q.uid)), on ? '' : 'primary')}${p.btn(
         'Retrain',
         () => {
           picked = q.uid;
@@ -92,7 +91,7 @@ export const trainingView: View = {
       `<h3>Schedule</h3><div class="seg" role="group" aria-label="Training schedule">${(['light', 'normal', 'intense'] as Intensity[])
         .map((i) => p.btn(i[0].toUpperCase() + i.slice(1), () => void c.edit((old) => setIntensity(old, i)), i === t.intensity ? 'primary' : ''))
         .join('')}</div><p class="dim">${esc(TEXT[t.intensity])}</p>
-      <h3>Programmes (${t.focus.length} of ${MAX_FOCUS})</h3><p class="dim">Each summer a player on a programme gains ${gain} rating point${gain === 1 ? '' : 's'}${coach >= 4 ? ' (your coach adds one)' : ' (a coach of level 4 would add one)'}.</p>
+      <h3>Programmes (${t.focus.length} of ${MAX_FOCUS})</h3><p class="dim">Individual focus increases weekly development for players who get match minutes. Better coaches and assistants also help.</p>
       ${retrainBox}
       ${learning ? `<h3>Retraining (${Object.keys(t.retrain).length} of ${MAX_RETRAIN})</h3><ul>${learning}</ul>` : ''}
       <h3>Squad</h3><div class="cards">${squad.map(card).join('')}</div>`,

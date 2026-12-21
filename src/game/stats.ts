@@ -14,9 +14,9 @@
  * can never disagree with the results.
  */
 
-import { schedule } from './fixtures';
+import { scheduleOf } from './fixtures';
 import type { Season } from './league';
-import { squadOf } from './market';
+import { ovrOf, squadOf } from './market';
 
 /** One player's season so far. Goals are counted by name for the club the player is at now. */
 export interface PlayerLine {
@@ -34,6 +34,7 @@ export interface PlayerLine {
 
 /** Every player of every club with their season numbers. */
 export function playerLines(s: Season): PlayerLine[] {
+  const schedule = scheduleOf(s);
   const lines = new Map<string, PlayerLine>();
   const byName = new Map<string, PlayerLine>();
   s.sides.forEach((side, i) => {
@@ -43,7 +44,7 @@ export function playerLines(s: Season): PlayerLine[] {
         name: p.name,
         club: side.name,
         role: p.role,
-        ovr: p.ovr ?? 50,
+        ovr: ovrOf(p),
         apps: 0,
         minutes: 0,
         goals: 0,
@@ -107,6 +108,7 @@ export interface TeamLine {
 
 /** Every club's numbers, in side order. */
 export function teamLines(s: Season): TeamLine[] {
+  const schedule = scheduleOf(s);
   const rows: TeamLine[] = s.sides.map((side, i) => ({
     side: i,
     name: side.name,
@@ -167,6 +169,7 @@ export interface Record_ {
 /** League records so far: biggest win, highest-scoring match, best attack and defence, longest unbeaten run. */
 export function records(s: Season): Record_[] {
   if (!s.log.length) return [];
+  const schedule = scheduleOf(s);
   const name = (i: number) => s.sides[i].name;
   const line = (index: number, score: readonly [number, number]) => `${name(schedule[index][0])} ${score[0]}–${score[1]} ${name(schedule[index][1])}`;
   const margin = (r: Season['log'][number]) => Math.abs(r.score[0] - r.score[1]);

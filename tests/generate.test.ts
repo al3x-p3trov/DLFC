@@ -61,10 +61,10 @@ describe('leagues and created clubs', () => {
     expect(new Set([...l.values()].flatMap((s) => s.map((p) => p[0]))).size).toBe(6 * 18);
   });
 
-  it('starts a career with a created club first and three generated rivals, valid to save', () => {
+  it('starts a career with the created club first and fifteen generated rivals, valid to save', () => {
     const { key, clubs } = createdLeague({ name: 'Harbour Town', short: 'hbt', country: 'Wales', tier: 5 }, 3);
     const s = startCareer(clubs.get(key)!, clubs, '11v11', 8);
-    expect(s.sides).toHaveLength(4);
+    expect(s.sides).toHaveLength(16);
     expect(s.sides[0].name).toBe('Harbour Town');
     expect(validateSave(JSON.parse(JSON.stringify(s))).year).toBe(1);
     expect(tierName(5)).toContain('Fifth');

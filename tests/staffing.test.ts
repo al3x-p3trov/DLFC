@@ -27,7 +27,10 @@ import {
   scoutedRating,
   toggleShortlist,
 } from '../src/game/scouting';
-import { scoutMode, setScoutMode } from '../src/game/scouting';
+import { scoutMode, type ScoutMode } from '../src/game/scouting';
+import { inbox } from '../src/game/inbox';
+import { scoutingView } from '../src/ui/career/scout';
+import type { Ctx } from '../src/ui/career/shell';
 import { validateSave } from '../src/game/leagueSave';
 import { selectSide, type Member } from '../src/sim/clubs';
 import { squadOf } from '../src/game/market';
@@ -44,11 +47,12 @@ const club = (name: string, k: number) =>
     [i % 8 === 0 ? 20 : 1, ...Array(14).fill(12)],
     ['123', '0', '', '', 'false', '', '', ''],
   ]);
-const fresh = (): Season =>
+const fresh = (scouting: ScoutMode = 'normal'): Season =>
   createSeason(
     ['East', 'North', 'West', 'South'].map((n, k) => selectSide(club(n, k), '11v11')),
     '11v11',
     21,
+    scouting,
   );
 const play = (s: Season, n: number): Season => {
   for (let i = 0; i < n; i++) {
@@ -129,8 +133,35 @@ describe('scouting', () => {
     const r = assign(s, p.uid);
     if (!r.ok) throw Error(r.reason);
     expect(balance(r.season, id)).toBe(balance(s, id) - ASSIGNMENT_COST);
-    expect(activeAssignment(r.season)).toEqual({ uid: p.uid, left: assignmentLength(staffOf(s, id).scout) });
+    expect(activeAssignment(r.season)).toEqual({ uid: p.uid, left: assignmentLength(staffOf(s, id).scout), length: assignmentLength(staffOf(s, id).scout) });
     expect(assign(r.season, squadOf(s.sides[2])[3].uid)).toMatchObject({ ok: false });
+  });
+
+  it('announces the agreed watch length and keeps it after a scout hire', () => {
+    const s = fresh();
+    const p = target(s);
+    const r = assign(s, p.uid);
+    if (!r.ok) throw Error(r.reason);
+    const length = assignmentLength(staffOf(s, s.sides[0].id).scout);
+    const hired = hire(r.season, s.sides[0].id, candidates(s, 'scout').sort((a, b) => b.level - a.level)[0].id);
+    if (!hired.ok) throw Error(hired.reason);
+    const restored = validateSave(JSON.parse(JSON.stringify(hired.season)));
+    expect(activeAssignment(restored)).toEqual({ uid: p.uid, length, left: length });
+    expect(inbox(restored).map((m) => m.text)).toContain('Your scout is watching ' + p.name + ' for ' + length + ' matchdays.');
+    expect(reportDone(play(restored, (length - 1) * 2), p.uid)).toBe(false);
+    expect(reportDone(play(restored, length * 2), p.uid)).toBe(true);
+    const bad = JSON.parse(JSON.stringify(restored));
+    bad.market.deals.find((d: { kind: string }) => d.kind === 'scout').watchLength = 0;
+    expect(() => validateSave(bad)).toThrow('Invalid deal');
+  });
+
+  it('keeps the scouting desk focused on the assignment and shortlist', () => {
+    const box = { innerHTML: '' } as HTMLElement;
+    scoutingView.render(box, { s: fresh() } as Ctx);
+    expect(box.innerHTML).toContain('Shortlist');
+    expect(box.innerHTML).not.toContain('Scouting mode');
+    expect(box.innerHTML).not.toContain('A watch takes');
+    expect(box.innerHTML).not.toContain('Rating guesses are off by');
   });
 
   it('refuses your own players and strangers', () => {
@@ -146,7 +177,7 @@ describe('scouting', () => {
     if (!r.ok) throw Error(r.reason);
     s = r.season;
     expect(reportDone(s, p.uid)).toBe(false);
-    s = play(s, assignmentLength(staffOf(s, s.sides[0].id).scout));
+    s = play(s, assignmentLength(staffOf(s, s.sides[0].id).scout) * 2);
     expect(reportDone(s, p.uid)).toBe(true);
     expect(scoutedRating(s, p).exact).toBe(true);
     expect(fullReport(s, p).confidence).toBe(1);
@@ -197,30 +228,40 @@ describe('no season cap', () => {
 });
 
 describe('scouting modes', () => {
-  const target = (s: Season) => squadOf(s.sides[1])[3];
-
-  it('defaults to normal and can be switched without cost', () => {
+  it('migrates the former saved scouting setting to the career', () => {
     const s = fresh();
-    expect(scoutMode(s)).toBe('normal');
-    const f = setScoutMode(s, 'fast');
-    expect(scoutMode(f)).toBe('fast');
-    expect(balance(f, f.sides[0].id)).toBe(balance(s, s.sides[0].id));
-    expect(scoutMode(setScoutMode(f, 'normal'))).toBe('normal');
+    const legacy = { ...s, scoutMode: undefined, market: { ...marketOf(s), scoutMode: 'fast' } };
+    const restored = validateSave(JSON.parse(JSON.stringify(legacy)));
+    expect(restored.scoutMode).toBe('fast');
+    expect(restored.market?.scoutMode).toBeUndefined();
+    expect(scoutMode(rollover(play(restored, 12)))).toBe('fast');
   });
 
-  it('fast mode finishes a watch after a single fixture', () => {
-    let s = setScoutMode(fresh(), 'fast');
+  const target = (s: Season) => squadOf(s.sides[1])[3];
+
+  it('chooses scouting speed when the season is created, defaulting to normal', () => {
+    const s = fresh();
+    const f = fresh('fast');
+    expect(scoutMode(s)).toBe('normal');
+    expect(f.scoutMode).toBe('fast');
+    expect(balance(f, f.sides[0].id)).toBe(balance(s, s.sides[0].id));
+  });
+
+  it('fast mode finishes a watch after a single matchday', () => {
+    let s = fresh('fast');
     const p = target(s);
     const r = assign(s, p.uid);
     if (!r.ok) throw Error(r.reason);
     s = r.season;
     expect(activeAssignment(s)?.left).toBe(1);
     s = play(s, 1);
+    expect(reportDone(s, p.uid)).toBe(false);
+    s = play(s, 1);
     expect(reportDone(s, p.uid)).toBe(true);
   });
 
   it('complete mode makes every player exact, including attributes, and needs no assignments', () => {
-    const s = setScoutMode(fresh(), 'complete');
+    const s = fresh('complete');
     const p = target(s);
     expect(reportDone(s, p.uid)).toBe(true);
     expect(scoutedRating(s, p).exact).toBe(true);
@@ -229,10 +270,10 @@ describe('scouting modes', () => {
   });
 
   it('keeps the mode through the summer and in a valid save; rejects a bad mode', () => {
-    const s = setScoutMode(fresh(), 'complete');
+    const s = fresh('complete');
     expect(scoutMode(rollover(play(s, 12)))).toBe('complete');
-    expect(validateSave(JSON.parse(JSON.stringify(s))).market?.scoutMode).toBe('complete');
-    const bad = { ...s, market: { ...marketOf(s), scoutMode: 'psychic' } };
+    expect(validateSave(JSON.parse(JSON.stringify(s))).scoutMode).toBe('complete');
+    const bad = { ...s, scoutMode: 'psychic' };
     expect(() => validateSave(JSON.parse(JSON.stringify(bad)))).toThrow();
   });
 });

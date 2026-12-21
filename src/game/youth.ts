@@ -78,7 +78,19 @@ export function initialYouth(seed: number, clubId: string, year: number, academy
 /** Turn an under-21 into a first-team player on a three-year deal. */
 export function graduate(y: Youth, training: number): Starter {
   const base = prospect(0, y.uid, 0, 0, 1);
-  return { uid: y.uid, name: y.name, role: y.role, speed: base.speed, drain: base.drain, ovr: youthOvr({ ...y, band: BANDS - 1 }, training), years: 3 };
+  const current = youthOvr({ ...y, band: BANDS - 1 }, training);
+  return {
+    uid: y.uid,
+    name: y.name,
+    role: y.role,
+    speed: base.speed,
+    drain: base.drain,
+    age: 21,
+    current,
+    potential: Math.max(current, Math.min(99, y.potential + trainingBonus(training))),
+    ovr: current,
+    years: 3,
+  };
 }
 
 /**

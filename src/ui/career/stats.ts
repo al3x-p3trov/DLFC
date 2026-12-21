@@ -14,18 +14,24 @@
  */
 
 import { compare, leaders, playerLines, records, teamLines, type PlayerLine } from '../../game/stats';
-import { badge, esc, Page, pips } from './kit';
+import { badge, esc, formOf, Page, pips, roleGroup } from './kit';
+import { standings, type Season } from '../../game/league';
+import { matchdayAt, scheduleOf } from '../../game/fixtures';
+import { calendarOf, currentWeek } from '../../game/calendar';
 import { playerView } from './player';
 import type { Ctx, View } from './shell';
 
-/** The Stats menu. */
+/** The Statistics menu. */
 export const statsView: View = {
-  title: 'Stats',
+  title: 'Statistics',
   render(box, c) {
     const p = new Page();
     p.mount(
       box,
       `<div class="tiles three">
+        ${p.tile('League table', 'Standings and form', () => c.open(tableView))}
+        ${p.tile('Fixtures and results', 'Scores and scorers', () => c.open(fixturesView))}
+        ${p.tile('Calendar', 'Matchday schedule', () => c.open(calendarView))}
         ${p.tile('Team stats', 'Every club, side by side', () => c.open(teamStatsView))}
         ${p.tile('Your players', 'Appearances, goals and cards', () => c.open(squadStatsView))}
         ${p.tile('League leaders', 'Scorers, minutes and discipline', () => c.open(leadersView))}
@@ -33,6 +39,65 @@ export const statsView: View = {
         ${p.tile('Compare players', 'Two players head to head', () => c.open(compareView))}
       </div>`,
     );
+  },
+};
+
+/** The full league table with form dots. */
+export function tableHtml(s: Season): string {
+  const schedule = scheduleOf(s);
+  const rows = standings(s)
+    .map((t, i) => {
+      const form = formOf(s, t.i, schedule)
+        .map((x) => `<i class="form ${x}">${x}</i>`)
+        .join('');
+      return `<tr class="${t.i === 0 ? 'me' : ''}${i === 0 && s.log.length >= schedule.length ? ' champ' : ''}"><td>${i + 1}</td><td class="club">${badge(t.name, 24)} ${esc(t.name)}</td><td>${t.p}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${t.gf - t.ga}</td><td><b>${t.pts}</b></td><td>${form}</td></tr>`;
+    })
+    .join('');
+  return `<table class="league"><thead><tr><th></th><th>Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th><th>Form</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/** The full league table with form dots. */
+export const tableView: View = {
+  title: 'League table',
+  render(box, c) {
+    box.innerHTML = tableHtml(c.s);
+  },
+};
+
+/** Every league fixture: played ones show the score and scorers. */
+export const fixturesView: View = {
+  title: 'Fixtures and results',
+  render(box, c) {
+    const s = c.s;
+    box.innerHTML = `<ul class="fixtures">${scheduleOf(s)
+      .map(([h, a], i) => {
+        const r = s.log[i];
+        const scorers = r ? r.goals.map((g) => g.minute + "' " + esc(g.name) + (g.ownGoal ? ' (og)' : '')).join(', ') : '';
+        return `<li class="${r ? 'done' : ''}"><small>Matchday ${matchdayAt(i, s.sides.length)}</small><div class="line"><span>${esc(s.sides[h].name)}</span><b>${r ? r.score[0] + ' – ' + r.score[1] : 'v'}</b><span>${esc(s.sides[a].name)}</span></div>${scorers ? `<small class="dim">${scorers}</small>` : ''}</li>`;
+      })
+      .join('')}</ul>`;
+  },
+};
+
+/** Match dates, training days and transfer windows for every week of the season. */
+export const calendarView: View = {
+  title: 'Calendar',
+  render(box, c) {
+    const s = c.s;
+    const current = currentWeek(s).number;
+    const date = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const weeks = calendarOf(s).map((week) => {
+      const matches = week.fixtures.map(([h, a], i) => {
+        const result = s.log[week.firstFixture + i];
+        return `<li><span>${esc(s.sides[h].name)} v ${esc(s.sides[a].name)}</span><b>${result ? result.score.join(' – ') : 'Upcoming'}</b></li>`;
+      });
+      const complete = s.log.length >= week.firstFixture + week.fixtures.length;
+      const when = complete ? 'Complete' : week.number === current ? 'Current week' : 'Upcoming';
+      const window = week.window ? (week.window === 'summer' ? 'Summer' : 'Winter') + ' transfer window' : 'Transfer window closed';
+      const training = week.trainingDays.map((time) => date.format(time)).join(' · ');
+      return `<div class="card calendar-week${week.number === current && !complete ? ' current' : ''}"><p class="eyebrow">${when}</p><h4>Week ${week.number} · Matchday ${week.matchday}</h4><p><b>${date.format(week.saturday)}</b> · ${window}</p><p class="dim">Training: ${training}</p><ul class="rows">${matches.join('')}</ul></div>`;
+    });
+    box.innerHTML = `<div class="cards two">${weeks.join('')}</div>`;
   },
 };
 
@@ -59,7 +124,7 @@ function playerTable(c: Ctx, p: Page, lines: PlayerLine[]): string {
   return `<div class="scroll-x"><table class="grid"><thead><tr><th>Player</th><th>Pos</th><th>OVR</th><th>Apps</th><th>Min</th><th>Goals</th><th>YC</th><th>RC</th></tr></thead><tbody>${lines
     .map(
       (l) =>
-        `<tr ${p.open(() => c.open(playerView(l.uid)))}><td>${esc(l.name)}</td><td>${esc(l.role)}</td><td>${l.ovr}</td><td>${l.apps}</td><td>${l.minutes}</td><td>${l.goals}</td><td>${l.yellows}</td><td>${l.reds}</td></tr>`,
+        `<tr ${p.open(() => c.open(playerView(l.uid)))}><td>${esc(l.name)}</td><td class="role-label role-${roleGroup(l.role)}">${esc(l.role)}</td><td>${l.ovr}</td><td>${l.apps}</td><td>${l.minutes}</td><td>${l.goals}</td><td>${l.yellows}</td><td>${l.reds}</td></tr>`,
     )
     .join('')}</tbody></table></div>`;
 }

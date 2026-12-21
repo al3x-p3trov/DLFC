@@ -9,11 +9,23 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { ageContracts, aiSignFree, freeAgents, MAX_YEARS, renew, renewalCost, RENEWAL_YEARS, signFree, signingBonus, yearsLeft } from '../src/game/contracts';
+import {
+  ageContracts,
+  aiSignFree,
+  freeAgents,
+  MAX_YEARS,
+  searchFreeAgents,
+  renew,
+  renewalCost,
+  RENEWAL_YEARS,
+  signFree,
+  signingBonus,
+  yearsLeft,
+} from '../src/game/contracts';
 import { inbox } from '../src/game/inbox';
 import { createSeason, next, record, rollover, type Season } from '../src/game/league';
 import { validateSave } from '../src/game/leagueSave';
-import { balance, MIN_SQUAD, squadOf, wageOf } from '../src/game/market';
+import { balance, MAX_SQUAD_SIZE, MIN_SQUAD, squadOf, wageOf } from '../src/game/market';
 import { selectSide, type Member } from '../src/sim/clubs';
 
 const club = (name: string, k: number) =>
@@ -140,30 +152,52 @@ describe('free agents', () => {
     const later = rollover(play(signed.season));
     expect(freeAgents(later).some((p) => p.uid === pool[1]?.uid)).toBe(false);
   });
-  it('refuse when unemployed, broke or full', () => {
+  it('refuses when unemployed, broke or the incoming player is too weak to register', () => {
     const summer = rollover(play(expiring(fresh())));
     const uid = freeAgents(summer)[0].uid;
     expect(signFree({ ...summer, unemployed: true }, uid).ok).toBe(false);
     expect(signFree({ ...summer, market: { ...summer.market!, budgets: { ...summer.market!.budgets, [summer.sides[0].id]: -1e9 } } }, uid).ok).toBe(false);
+    const side = summer.sides[0];
+    const strong = squadOf(side).map((p) => ({ ...p, current: 99, ovr: 99, potential: 99 }));
     const full = {
       ...summer,
-      sides: summer.sides.map((x, i) =>
-        i === 0
-          ? {
-              ...x,
-              bench: [
-                ...x.bench,
-                ...squadOf(summer.sides[1])
-                  .slice(0, 24)
-                  .map((p) => ({ ...p, uid: 'extra' + p.uid })),
-              ],
-            }
-          : x,
-      ),
+      sides: [
+        {
+          ...side,
+          starters: strong.slice(0, side.starters.length),
+          bench: [
+            ...strong.slice(side.starters.length),
+            ...Array.from({ length: MAX_SQUAD_SIZE - strong.length }, (_, i) => ({ ...strong[i % strong.length], uid: 'extra' + i })),
+          ],
+        },
+        ...summer.sides.slice(1),
+      ],
     };
     expect(signFree(full, uid).ok).toBe(false);
     expect(signFree(summer, 'nobody').ok).toBe(false);
   });
+  it('searches and registers released players from any club, replacing a weaker reserve at forty', () => {
+    const s = fresh();
+    const home = s.sides[0];
+    const bench = Array.from({ length: MAX_SQUAD_SIZE - home.starters.length }, (_, i) => ({
+      ...home.bench[i % home.bench.length],
+      uid: 'reserve-' + i,
+      current: 30,
+      ovr: 30,
+    }));
+    const star = { ...home.bench[0], uid: 'free-star', name: 'Searched Star', current: 99, potential: 99, ovr: 99, years: 0 };
+    const pool = { ...s, sides: [{ ...home, bench }, ...s.sides.slice(1)], market: { ...s.market!, pool: [star] } };
+    expect(searchFreeAgents(pool, 'searched', star.role)).toEqual([star]);
+    expect(searchFreeAgents(pool, 'unknown')).toEqual([]);
+    const r = signFree(pool, star.uid);
+    if (!r.ok) throw Error(r.reason);
+    expect(squadOf(r.season.sides[0])).toHaveLength(MAX_SQUAD_SIZE);
+    expect(squadOf(r.season.sides[0]).some((p) => p.uid === star.uid)).toBe(true);
+    expect(freeAgents(r.season)).toHaveLength(1);
+    expect(freeAgents(r.season)[0].ovr).toBe(30);
+    expect(() => validateSave(JSON.parse(JSON.stringify(r.season)))).not.toThrow();
+  });
+
   it('are rejected by the save check when they clash with a squad player', () => {
     const summer = rollover(play(expiring(fresh())));
     const clash = { ...summer, market: { ...summer.market!, pool: [{ ...freeAgents(summer)[0], uid: summer.sides[0].starters[0].uid }] } };
@@ -179,16 +213,17 @@ describe('contract wages and computer free agents', () => {
   });
   it('lets computer clubs sign the best unsigned free agents they need, once each, and pay for them', () => {
     const s = createSeason(['A', 'B', 'C', 'D'].map(club), '11v11', 5);
-    const budgets = Object.fromEntries(s.sides.map((x) => [x.id, 100000]));
     const star = { uid: 'f1', name: 'Star', role: 'MID' as const, speed: 1, drain: 1, ovr: 99 };
+    const budget = 10 * signingBonus(star);
+    const budgets = Object.fromEntries(s.sides.map((x) => [x.id, budget]));
     const dud = { uid: 'f2', name: 'Dud', role: 'MID' as const, speed: 1, drain: 1, ovr: 5 };
     const r = aiSignFree(s.sides, [star, dud], budgets, 0);
     expect(r.signed.length).toBeGreaterThan(0);
     expect(r.signed.every((x) => x.player.uid === 'f1')).toBe(true);
     expect(r.signed).toHaveLength(1);
     expect(r.signed[0].club).not.toBe(s.sides[0].id);
-    expect(r.budgets[r.signed[0].club]).toBe(100000 - signingBonus(star));
-    expect(r.budgets[s.sides[0].id]).toBe(100000);
+    expect(r.budgets[r.signed[0].club]).toBe(budget - signingBonus(star));
+    expect(r.budgets[s.sides[0].id]).toBe(budget);
     expect(squadOf(r.sides[0])).toEqual(squadOf(s.sides[0]));
     expect(squadOf(r.sides.find((x) => x.id === r.signed[0].club)!).find((p) => p.uid === 'f1')!.years).toBe(3);
   });

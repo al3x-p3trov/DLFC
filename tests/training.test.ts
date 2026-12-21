@@ -14,7 +14,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { applyReport } from '../src/game/condition';
-import { createSeason, next, record, rollover, type Season } from '../src/game/league';
+import { createSeason, next, record, recordMatchday, rollover, type Season } from '../src/game/league';
 import { validateSave } from '../src/game/leagueSave';
 import { marketOf, ovrOf, squadOf } from '../src/game/market';
 import { loadOf, MAX_FOCUS, RETRAIN_SHARE, setIntensity, startRetrain, toggleFocus, trainingOf } from '../src/game/training';
@@ -87,13 +87,34 @@ describe('individual focus', () => {
     expect(trainingOf(ok(toggleFocus(s, squad[0].uid)).season).focus).toHaveLength(2);
   });
 
-  it('adds rating each summer: one point, more with an intense schedule', () => {
-    const base = fresh();
-    const who = squadOf(base.sides[0])[3];
-    const rating = (s: Season) => ovrOf(squadOf(s.sides[0]).find((p) => p.uid === who.uid)!);
-    const plain = rating(rollover(play(base)));
-    const focused = rating(rollover(play(ok(toggleFocus(base, who.uid)).season)));
-    const hard = rating(rollover(play(setIntensity(ok(toggleFocus(base, who.uid)).season, 'intense'))));
+  it('increases weekly development with focus and an intense schedule when the player gets minutes', () => {
+    const s = fresh();
+    const who = s.sides[0].starters[3];
+    const base = {
+      ...s,
+      sides: [
+        { ...s.sides[0], starters: s.sides[0].starters.map((p) => (p.uid === who.uid ? { ...p, age: 18, ovr: 40, current: 40, potential: 80 } : p)) },
+        ...s.sides.slice(1),
+      ],
+    };
+    const playWeeks = (season: Season) => {
+      for (let i = 0; i < 6; i++) {
+        const f = next(season);
+        season = recordMatchday(season, {
+          index: f.index,
+          seed: f.seed,
+          mode: 'sim',
+          score: [1, 0],
+          goals: [],
+          reports: [{ uid: who.uid, minutes: 90, yellow: 0, red: false }],
+        });
+      }
+      const p = squadOf(season.sides[0]).find((p) => p.uid === who.uid)!;
+      return ovrOf(p) + (p.development ?? 0);
+    };
+    const plain = playWeeks(base);
+    const focused = playWeeks(ok(toggleFocus(base, who.uid)).season);
+    const hard = playWeeks(setIntensity(ok(toggleFocus(base, who.uid)).season, 'intense'));
     expect(focused).toBeGreaterThan(plain);
     expect(hard).toBeGreaterThan(focused);
   });

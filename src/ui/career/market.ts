@@ -13,78 +13,181 @@
  * filter), Sell, Contracts (renewals) and Free agents.
  */
 
-import { askingPrice, balance, bid, dealsDone, loanFee, MAX_DEALS, sell, squadOf, valueOf, wageOf } from '../../game/market';
+import { askingPrice, balance, dealsDone, marketOf, MAX_DEALS, ovrOf, sell, squadOf, valueOf, wageOf } from '../../game/market';
 import { scoutedRating } from '../../game/scouting';
-import { freeAgents, MAX_YEARS, renew, renewalCost, signFree, signingBonus, yearsLeft } from '../../game/contracts';
+import { searchTransfers, sortTransfers, transferOptions, transferPool, type TransferFilters, type TransferSort } from '../../game/transferSearch';
+import type { Role } from '../../sim/config';
+import { abilityOf } from '../../game/playerAbility';
+import { searchFreeAgents, MAX_YEARS, renew, renewalCost, signFree, signingBonus, yearsLeft } from '../../game/contracts';
 import { esc, money, Page, roleGroup } from './kit';
 import type { Ctx, View } from './shell';
-import { scoutingView } from './scout';
+import { scoutingView, shortlistView } from './scout';
 import { playerView } from './player';
-
-/** Position filter chosen on the Transfers screen. */
-let filter = 'all';
-
-const matches = (role: string) => filter === 'all' || roleGroup(role) === filter;
 
 const header = (c: Ctx) =>
   `<p class="dim">Budget <b>${money(balance(c.s, c.s.sides[0].id))}</b> · deals ${dealsDone(c.s, c.s.sides[0].id)} of ${MAX_DEALS} this season</p>`;
 
 /** The Market menu. */
 export const marketView: View = {
-  title: 'Market',
+  title: 'Transfers',
   render(box, c) {
     const p = new Page();
     p.mount(
       box,
       `${header(c)}<div class="tiles two">
-        ${p.tile('Transfers', 'Buy or loan players from rival clubs', () => c.open(transfersView))}
-        ${p.tile('Scouting', 'Shortlist, assignments and player reports', () => c.open(scoutingView))}
-        ${p.tile('Sell', 'Sell players from your squad', () => c.open(sellView))}
+        ${p.tile('Search', 'Buy or loan players from rival clubs', () => c.open(transfersView()))}
+        ${p.tile('Shortlist', 'Players you are following', () => c.open(shortlistView))}
         ${p.tile('Contracts', 'Renew players before they run out', () => c.open(contractsView))}
         ${p.tile('Free agents', 'Sign players with no club', () => c.open(freeAgentsView))}
+        ${p.tile('Loans', 'Current loans and available players', () => c.open(loansView))}
+        ${p.tile('Scouting', 'Assignments and player reports', () => c.open(scoutingView))}
+        ${p.tile('Sell', 'Sell players from your squad', () => c.open(sellView))}
       </div>`,
     );
   },
 };
 
-/** The best players at the other clubs, with buy and loan buttons. */
-export const transfersView: View = {
-  title: 'Transfers',
+/** Search first, then show a sortable table. The view owns its filters so Back retains the search. */
+export function transfersView(): View {
+  let query: TransferFilters | undefined;
+  let sort: TransferSort = 'value';
+  let descending = true;
+  let shown = 50;
+  let error = '';
+  return {
+    title: 'Search',
+    render(box, c) {
+      const p = new Page();
+      const f = query ?? {};
+      const options = transferOptions(c.s, c.players ?? []);
+      const field = (label: string, name: string, value: string | number | undefined, type: 'text' | 'number' = 'number', limits = '') =>
+        `<label class="pick"><span>${label}</span><input class="dlg-select" type="${type}" name="${name}" value="${esc(value ?? '')}" ${limits}></label>`;
+      const select = (label: string, name: string, choices: [string, string][], value = '') =>
+        `<label class="pick"><span>${label}</span><select name="${name}">${choices.map(([key, text]) => `<option value="${esc(key)}"${key === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+      const roleOptions: [string, string][] = [
+        ['', 'Any role'],
+        ['GK', 'Goalkeepers'],
+        ['DEF', 'Defenders'],
+        ['MID', 'Midfielders'],
+        ['FWD', 'Forwards'],
+      ];
+      const countryOptions: [string, string][] = [['', 'Any country'], ...options.countries.map((n): [string, string] => [n, n])];
+      const divisionOptions: [string, string][] = [['', 'Any league'], ...options.divisions.map((n): [string, string] => [n, n])];
+      const form = `<form class="transfer-search"><div class="pick-grid">
+        ${field('Name', 'name', f.name, 'text', 'maxlength="80"')}
+        ${select('Position', 'role', roleOptions, f.role)}
+        ${field('Min age', 'minAge', f.minAge, 'number', 'min="14" max="60"')}${field('Max age', 'maxAge', f.maxAge, 'number', 'min="14" max="60"')}
+        ${field('Min rating', 'minRating', f.minRating, 'number', 'min="1" max="99"')}${field('Max rating', 'maxRating', f.maxRating, 'number', 'min="1" max="99"')}
+        ${field('Min value (k)', 'minValue', f.minValue, 'number', 'min="0"')}${field('Max value (k)', 'maxValue', f.maxValue, 'number', 'min="0"')}
+        ${select('Country', 'country', countryOptions, f.country)}${select('League', 'division', divisionOptions, f.division)}
+        <label class="pick"><span>Contract running out</span><input type="checkbox" name="expiring"${f.expiring ? ' checked' : ''}></label>
+        <label class="pick"><span>Free agents only</span><input type="checkbox" name="freeOnly"${f.freeOnly ? ' checked' : ''}></label>
+      </div><p class="actions"><button type="submit" class="btn primary">Search players</button><button type="reset" class="btn" data-clear>Clear filters</button></p></form>`;
+      const results = query ? sortTransfers(searchTransfers(c.s, transferPool(c.s, c.players ?? []), query), sort, descending) : undefined;
+      const column = (label: string, key: TransferSort) =>
+        p.btn(
+          label + (sort === key ? (descending ? ' ↓' : ' ↑') : ''),
+          () => {
+            descending = sort === key ? !descending : key === 'value';
+            sort = key;
+            c.refresh();
+          },
+          'sort-key',
+        );
+      const table = results
+        ? `<p class="dim">${results.length.toLocaleString('en')} matching players</p><div class="scroll-x"><table class="grid transfer-results"><thead><tr>
+        <th scope="col">${column('Name', 'name')}</th><th scope="col">${column('Age', 'age')}</th><th scope="col">${column('Club', 'club')}</th><th scope="col">${column('Value', 'value')}</th></tr></thead><tbody>
+        ${
+          results
+            .slice(0, shown)
+            .map(
+              (r) =>
+                `<tr ${p.open(() => c.open(playerView(r.player.uid)))}><td>${esc(r.player.name)}</td><td>${r.age}</td><td>${esc(r.club)}</td><td>${money(r.value)}</td></tr>`,
+            )
+            .join('') || '<tr><td colspan="4">No players match these filters.</td></tr>'
+        }</tbody></table></div>
+        ${
+          results.length > shown
+            ? p.btn('Show more', () => {
+                shown += 50;
+                c.refresh();
+              })
+            : ''
+        }`
+        : '';
+      p.mount(box, `${header(c)}${form}${error ? '<p class="warn">' + esc(error) + '</p>' : ''}${table}`);
+      const search = box.querySelector<HTMLFormElement>('.transfer-search')!;
+      search.onsubmit = (e) => {
+        e.preventDefault();
+        const data = new FormData(search);
+        const text = (name: string) => String(data.get(name) ?? '').trim() || undefined;
+        const num = (name: string) => (text(name) === undefined ? undefined : Number(text(name)));
+        const next: TransferFilters = {
+          name: text('name'),
+          role: text('role') as Role | undefined,
+          minAge: num('minAge'),
+          maxAge: num('maxAge'),
+          minRating: num('minRating'),
+          maxRating: num('maxRating'),
+          minValue: num('minValue'),
+          maxValue: num('maxValue'),
+          country: text('country'),
+          division: text('division'),
+          expiring: data.has('expiring'),
+          freeOnly: data.has('freeOnly'),
+        };
+        if (
+          [
+            [next.minAge, next.maxAge],
+            [next.minRating, next.maxRating],
+            [next.minValue, next.maxValue],
+          ].some(([lo, hi]) => lo !== undefined && hi !== undefined && lo > hi)
+        ) {
+          error = 'Minimum filters must be no greater than their maximum.';
+          query = undefined;
+          c.note(error);
+          return;
+        }
+        error = '';
+        query = next;
+        shown = 50;
+        c.refresh();
+      };
+      search.onreset = (e) => {
+        e.preventDefault();
+        query = undefined;
+        error = '';
+        shown = 50;
+        c.refresh();
+      };
+    },
+  };
+}
+
+/** Loan deals involving the managed club, kept until the season ends. */
+export const loansView: View = {
+  title: 'Loans',
   render(box, c) {
     const p = new Page();
     const s = c.s;
-    const me = s.sides[0];
-    const targets = s.sides
-      .slice(1)
-      .flatMap((x) => squadOf(x).map((q) => ({ q, from: x.name })))
-      .filter(({ q }) => matches(q.role))
-      .sort((a, b) => valueOf(b.q) - valueOf(a.q))
-      .slice(0, 12);
-    const cards = targets
-      .map(({ q, from }) => {
-        const r = scoutedRating(s, q);
-        const rating = r.exact ? String(r.estimate) : r.low + '–' + r.high;
-        return `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${rating}</span><small>${esc(from)} · value ${money(valueOf(q))} · wage ${money(wageOf(q))}</small>
-        <div class="row">${p.btn('Buy ' + money(askingPrice(s, q)), () => void c.deal((old) => bid(old, me.id, q.uid, askingPrice(old, q))), 'primary')}${p.btn('Loan ' + money(loanFee(q)), () => void c.deal((old) => bid(old, me.id, q.uid, 0, 'loan')))}</div></div>`;
-      })
-      .join('');
+    const id = s.sides[0].id;
+    const names = new Map(s.sides.flatMap(squadOf).map((q) => [q.uid, q.name]));
+    const loans = marketOf(s).deals.filter((d) => d.kind === 'loan' && (d.to === id || d.from === id));
     p.mount(
       box,
-      `${header(c)}${p.select(
-        'Position',
-        [
-          ['all', 'All positions'],
-          ['gk', 'Goalkeepers'],
-          ['def', 'Defenders'],
-          ['mid', 'Midfielders'],
-          ['att', 'Attackers'],
-        ],
-        filter,
-        (v) => {
-          filter = v;
-          c.refresh();
-        },
-      )}<div class="cards">${cards || '<p class="dim">Nobody matches.</p>'}</div>`,
+      `<h3>Current loans</h3>${
+        loans.length
+          ? '<ul class="rows">' +
+            loans
+              .map((d) => {
+                const other = s.sides.find((side) => side.id === (d.to === id ? d.from : d.to));
+                return `<li><span>${esc(names.get(d.uid) ?? 'Player')} · ${d.to === id ? 'From' : 'To'} ${esc(other?.name ?? 'another club')}</span><b>${money(d.fee)}</b></li>`;
+              })
+              .join('') +
+            '</ul>'
+          : '<p class="dim">No current loans.</p>'
+      }
+      <p>${p.btn('Find loan players', () => c.open(transfersView()), 'primary')}</p>`,
     );
   },
 };
@@ -104,7 +207,7 @@ export const sellView: View = {
         .slice(0, 12)
         .map(
           (q) =>
-            `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span><small>${yearsLeft(q)} yr · asking ${money(askingPrice(s, q))}</small>${p.btn('Sell', () => void c.deal((old) => sell(old, me.id, q.uid, buyer.id)))}</div>`,
+            `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${ovrOf(q)}</span><small>${yearsLeft(q)} yr · asking ${money(askingPrice(s, q))}</small>${p.btn('Sell', () => void c.deal((old) => sell(old, me.id, q.uid, buyer.id)))}</div>`,
         )
         .join('')}</div>`,
     );
@@ -126,7 +229,7 @@ export const contractsView: View = {
         rows
           .map(
             (q) =>
-              `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span><small>${yearsLeft(q)} ${yearsLeft(q) === 1 ? 'season' : 'seasons'} left · wage ${money(wageOf(q))}</small>${p.btn('Renew ' + money(renewalCost(q)), () => void c.deal((old) => renew(old, q.uid)), 'primary')}</div>`,
+              `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${ovrOf(q)}</span><small>${yearsLeft(q)} ${yearsLeft(q) === 1 ? 'season' : 'seasons'} left · wage ${money(wageOf(q))}</small>${p.btn('Renew ' + money(renewalCost(q)), () => void c.deal((old) => renew(old, q.uid)), 'primary')}</div>`,
           )
           .join('') || '<p class="dim">Every contract is long. Check again as seasons pass.</p>'
       }</div>`,
@@ -134,22 +237,59 @@ export const contractsView: View = {
   },
 };
 
-/** Players without a club. */
+let freeName = '';
+let freeRole = 'all';
+let freeShown = 48;
+
+/** Players without a club, including the league's squad-limit releases. */
 export const freeAgentsView: View = {
   title: 'Free agents',
   render(box, c) {
     const p = new Page();
-    const pool = freeAgents(c.s);
+    const pool = searchFreeAgents(c.s, freeName, freeRole);
     p.mount(
       box,
-      `${header(c)}<div class="cards">${
+      `${header(c)}<form class="free-search"><label class="pick"><span>Name</span><input class="dlg-select" name="name" value="${esc(freeName)}" maxlength="80"></label><button class="btn" type="submit">Search</button></form>
+      ${p.select(
+        'Role',
+        [
+          ['all', 'All positions'],
+          ['GK', 'Goalkeepers'],
+          ['DEF', 'Defenders'],
+          ['MID', 'Midfielders'],
+          ['FWD', 'Forwards'],
+        ],
+        freeRole,
+        (role) => {
+          freeRole = role;
+          freeShown = 48;
+          c.refresh();
+        },
+      )}
+      <p class="dim">${pool.length} matching players</p><div class="cards">${
         pool
+          .slice(0, freeShown)
           .map(
             (q) =>
-              `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span><small>wage ${money(wageOf(q))}</small>${p.btn('Sign ' + money(signingBonus(q)), () => void c.deal((old) => signFree(old, q.uid)), 'primary')}</div>`,
+              `<div ${p.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${scoutedRating(c.s, q).exact ? ovrOf(q) : scoutedRating(c.s, q).low + '–' + scoutedRating(c.s, q).high}</span><small>Age ${abilityOf(q).age} · wage ${money(wageOf({ ...q, years: 3 }))}</small>${p.btn('Sign ' + money(signingBonus(q)), () => void c.deal((old) => signFree(old, q.uid)), 'primary')}</div>`,
           )
-          .join('') || '<p class="dim">No free agents right now. Players appear when contracts expire.</p>'
-      }</div>`,
+          .join('') || '<p class="dim">No free agents match this search.</p>'
+      }
+      </div>${
+        pool.length > freeShown
+          ? p.btn('Show more', () => {
+              freeShown += 48;
+              c.refresh();
+            })
+          : ''
+      }`,
     );
+    const form = box.querySelector<HTMLFormElement>('.free-search')!;
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      freeName = (form.elements.namedItem('name') as HTMLInputElement).value;
+      freeShown = 48;
+      c.refresh();
+    };
   },
 };

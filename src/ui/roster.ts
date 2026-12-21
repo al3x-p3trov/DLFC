@@ -15,13 +15,16 @@
  */
 
 import type { Launch } from './leaguePanel';
-import { saved } from '../game/leagueSave';
+import { replaceSaved, saved } from '../game/leagueSave';
 import type { Season } from '../game/league';
+import { matchdayAt, scheduleOf } from '../game/fixtures';
+import { SCOUT_MODE_LABELS, type ScoutMode } from '../game/scouting';
 import { openCareer } from './career/shell';
 import { hubView } from './career/hub';
-import { startCareer } from './career/start';
-import { cleanShort, createdLeague, generatedLeague, type Tier } from '../game/generate';
-import { badge, esc } from './career/kit';
+import { mountCareerPreview } from './career/preview';
+import { careerDivisions, careerLeague, GENERATED_TIERS, startCareer } from './career/start';
+import { cleanShort, createdLeague, tierName, validClubName, type ClubSpec } from '../game/generate';
+import { badge, esc, roleGroup } from './career/kit';
 import { loadLogos } from './logos';
 import type { MatchFormat } from '../sim/config';
 import { fixture, type Member as Player, type Roster } from '../sim/clubs';
@@ -159,9 +162,12 @@ export function showSquads(format: MatchFormat, start: Launch): void {
       for (const p of clubs.get(home) ?? []) {
         const item = document.createElement('details');
         const name = document.createElement('summary');
-        name.textContent = p[5] + '   ' + p[1];
+        const positionLabel = document.createElement('span');
+        positionLabel.className = 'role-label role-' + roleGroup(p[5]);
+        positionLabel.textContent = p[5];
+        name.append(positionLabel, '   ' + p[1]);
         const fc = roster.fc?.[p[0]];
-        if (fc) name.textContent += '  /  ' + fc[0] + ' OVR';
+        if (fc) name.append('  /  ' + fc[0] + ' OVR');
         const stats = document.createElement('div');
         stats.className = 'dlg-stats';
         if (fc) {
@@ -215,145 +221,222 @@ export function showCareer(format: MatchFormat, start: Launch, resume = false): 
   openDialog('Career', 'Run a club season by season: fixtures, transfers, staff, academy and contracts.', (roster, body, modal) => {
     const clubs = groupClubs(roster.players);
     let chosenFormat: MatchFormat = format;
-    let source: 'real' | 'generated' | 'create' = 'real';
+    let scouting: ScoutMode = 'normal';
     let genSeed = Math.floor(Math.random() * 1e9);
-    const countries = [...new Set([...clubs.keys()].map((k) => k.split(' / ')[0]))].sort();
-    let country = countries[0] ?? 'Country';
-    let tier: Tier = 4;
-    let createName = '';
-    let createShort = '';
+    const countries = [...new Set([...clubs.values()].map((p) => p[0][2]))].sort();
     const enter = (season: Season) => {
       modal.close();
       openCareer(season, roster.players, start, hubView, () => {}, resume);
     };
-    void saved().then((existing) => {
-      if (existing && resume) return enter(existing);
-      const host = document.createElement('div');
-      const picker = document.createElement('div');
-      body.append(host, picker);
-      if (existing) {
-        const card = document.createElement('div');
-        card.className = 'continue-card';
-        card.innerHTML = `${badge(existing.sides[0].name, 56)}<div><b>${esc(existing.sides[0].name)}</b><span>Season ${existing.year} · ${existing.log.length >= 12 ? 'complete' : 'fixture ' + (existing.log.length + 1) + ' of 12'}</span></div>`;
+    let incompatible = '';
+    void saved()
+      .catch((error: unknown) => {
+        incompatible = String(error instanceof Error ? error.message : error);
+        const note = Object.assign(document.createElement('p'), { className: 'warn', textContent: incompatible });
+        note.setAttribute('role', 'status');
+        body.append(note);
+        return undefined;
+      })
+      .then((existing) => {
+        if (existing && resume) return enter(existing);
+        const host = document.createElement('div');
+        const picker = document.createElement('div');
+        const preview = Object.assign(document.createElement('div'), { className: 'career-preview c-view' });
+        preview.hidden = true;
+        body.append(host, picker, preview);
+        host.hidden = !existing;
+        picker.hidden = !!existing;
+        const back = Object.assign(document.createElement('button'), { className: 'btn small', textContent: 'Back to saved career' });
+        back.hidden = !existing;
+        back.onclick = () => {
+          host.hidden = false;
+          picker.hidden = true;
+          host.querySelector('button')?.focus();
+        };
+        if (existing) {
+          const card = document.createElement('div');
+          card.className = 'continue-card';
+          card.innerHTML = `${badge(existing.sides[0].name, 56)}<div><b>${esc(existing.sides[0].name)}</b><span>Season ${existing.year} · ${existing.log.length >= scheduleOf(existing).length ? 'complete' : 'Matchday ' + matchdayAt(existing.log.length, existing.sides.length)}</span></div>`;
+          const go = document.createElement('button');
+          go.className = 'btn primary';
+          go.textContent = 'Continue career';
+          go.onclick = () => enter(existing);
+          const fresh = document.createElement('button');
+          fresh.className = 'btn';
+          fresh.textContent = 'New career';
+          fresh.onclick = () => {
+            host.hidden = true;
+            picker.hidden = false;
+            picker.querySelector('button')?.focus();
+          };
+          card.append(go);
+          host.append(card, fresh);
+        }
+        const country = select(['None', ...countries]);
+        const division = select(['None']);
+        const club = select(['None']);
+        for (const control of [country, division, club]) control.options[0].value = '';
+        division.disabled = club.disabled = true;
+        let league: Clubs = new Map();
+        let custom: { spec: ClubSpec; key: string; clubs: Clubs } | undefined;
+
         const go = document.createElement('button');
         go.className = 'btn primary';
-        go.textContent = 'Continue career';
-        go.onclick = () => enter(existing);
-        card.append(go);
-        host.append(card);
-      }
-      const mount = () => {
-        let key = '';
-        const go = document.createElement('button');
-        go.className = 'btn primary';
-        go.textContent = 'Start a new career';
-        go.onclick = async () => {
-          if (!key && source !== 'create') return;
+        go.textContent = 'Preview career';
+        go.disabled = true;
+        go.onclick = () => {
+          if (!club.value) return;
           try {
-            let season: Season;
-            if (source === 'real') season = startCareer(clubs.get(key)!, clubs, chosenFormat);
-            else if (source === 'generated') {
-              const league = generatedLeague(country, tier, genSeed, 6);
-              season = startCareer(league.get(key)!, league, chosenFormat);
-            } else {
-              const made = createdLeague({ name: createName, short: createShort, country, tier }, genSeed);
-              season = startCareer(made.clubs.get(made.key)!, made.clubs, chosenFormat);
-              season.sides[0].short = cleanShort(createShort, createName);
-            }
-            if (existing && !confirm('Replace the saved career? Use Backup in the Manager screen first to keep it.')) return;
-            await saved(() => season);
-            enter(season);
+            const season = startCareer(league.get(club.value)!, league, chosenFormat, undefined, scouting, clubs);
+            if (custom?.key === club.value) season.sides[0].short = cleanShort(custom.spec.short, custom.spec.name);
+            let saving = false;
+            const returnToPicker = () => {
+              if (saving) return;
+              preview.hidden = true;
+              picker.hidden = false;
+              modal.classList.remove('career-preview-dialog');
+              go.focus();
+            };
+            const begin = async () => {
+              if (saving) return;
+              if ((existing || incompatible) && !confirm('Replace the saved career? Use Backup in My profile first to keep it.')) return;
+              saving = true;
+              try {
+                await replaceSaved(season);
+                enter(season);
+              } catch (e) {
+                alert(String(e instanceof Error ? e.message : e));
+              } finally {
+                saving = false;
+              }
+            };
+            picker.hidden = true;
+            preview.hidden = false;
+            modal.classList.add('career-preview-dialog');
+            mountCareerPreview(preview, season, country.value, division.value, roster.players, returnToPicker, begin);
           } catch (e) {
             alert(String(e instanceof Error ? e.message : e));
           }
         };
         const formats = document.createElement('div');
         formats.className = 'seg';
+        const formatButtons = new Map<MatchFormat, HTMLButtonElement>();
         for (const f of ['5v5', '11v11'] as MatchFormat[]) {
           const b = document.createElement('button');
           b.className = 'btn' + (f === chosenFormat ? ' on' : '');
           b.textContent = f;
+          b.setAttribute('aria-pressed', String(f === chosenFormat));
           b.onclick = () => {
             chosenFormat = f;
-            picker.replaceChildren();
-            mount();
+            for (const [value, button] of formatButtons) {
+              button.classList.toggle('on', value === f);
+              button.setAttribute('aria-pressed', String(value === f));
+            }
           };
+          formatButtons.set(f, b);
           formats.append(b);
         }
-        const sources = document.createElement('div');
-        sources.className = 'seg';
-        for (const [id, text] of [
-          ['real', 'Real clubs'],
-          ['generated', 'Generated clubs'],
-          ['create', 'Create a club'],
-        ] as const) {
-          const b = document.createElement('button');
-          b.className = 'btn' + (id === source ? ' on' : '');
-          b.textContent = text;
-          b.onclick = () => {
-            source = id;
-            picker.replaceChildren();
-            mount();
-          };
-          sources.append(b);
-        }
-        const tierSelect = select(['3', '4', '5'], String(tier));
-        tierSelect.onchange = () => {
-          tier = Number(tierSelect.value) as Tier;
-          picker.replaceChildren();
-          mount();
+        const speed = document.createElement('select');
+        speed.className = 'dlg-select';
+        for (const [mode, label] of Object.entries(SCOUT_MODE_LABELS)) speed.add(new Option(label, mode));
+        speed.value = scouting;
+        speed.onchange = () => (scouting = speed.value as ScoutMode);
+
+        const create = document.createElement('button');
+        create.className = 'btn';
+        create.textContent = 'Create a club';
+        create.setAttribute('aria-expanded', 'false');
+        const reroll = document.createElement('button');
+        reroll.className = 'btn';
+        reroll.textContent = 'New set of clubs';
+        reroll.hidden = true;
+
+        const editor = document.createElement('div');
+        editor.className = 'create-club';
+        editor.hidden = true;
+        const name = Object.assign(document.createElement('input'), { className: 'dlg-select', maxLength: 30, placeholder: 'Club name' });
+        const short = Object.assign(document.createElement('input'), { className: 'dlg-select', maxLength: 3, placeholder: 'ABC' });
+        const hint = Object.assign(document.createElement('p'), { className: 'dlg-note' });
+        hint.setAttribute('role', 'status');
+        const add = Object.assign(document.createElement('button'), { className: 'btn', textContent: 'Add club' });
+        const cancel = Object.assign(document.createElement('button'), { className: 'btn', textContent: 'Cancel' });
+        const fields = Object.assign(document.createElement('div'), { className: 'dlg-row' });
+        fields.append(labelled('Club name', name), labelled('Short name (3 letters)', short));
+        editor.append(hint, fields, add, cancel);
+
+        const tier = () => GENERATED_TIERS.find((t) => tierName(t) === division.value);
+        const syncEditor = () => {
+          const eligible = !!country.value && tier() !== undefined;
+          hint.textContent = eligible ? 'Choose the name and scoreboard code for your club.' : 'Choose a country and a generated division to create a club.';
+          add.disabled = !eligible || !validClubName(name.value);
         };
-        const countrySelect = select(countries, country);
-        countrySelect.onchange = () => {
-          country = countrySelect.value;
-          picker.replaceChildren();
-          mount();
+        const closeEditor = () => {
+          editor.hidden = true;
+          create.setAttribute('aria-expanded', 'false');
         };
-        const tierField = labelled('Division level (3 is strongest, 5 is weakest)', tierSelect);
-        const countryField = labelled('Country', countrySelect);
-        let chooser: HTMLElement;
-        if (source === 'real') {
-          chooser = clubPicker(clubs, (k) => {
-            key = k;
-            go.textContent = 'Start a new career with ' + k.split(' / ').slice(2).join(' / ');
-          });
-        } else if (source === 'generated') {
-          const league = generatedLeague(country, tier, genSeed, 6);
-          const names = [...league.keys()];
-          const clubSelect = select(names.map((k) => k.split(' / ')[2]));
-          clubSelect.onchange = () => {
-            key = names[clubSelect.selectedIndex];
-            go.textContent = 'Start a new career with ' + clubSelect.value;
-          };
-          key = names[0];
-          go.textContent = 'Start a new career with ' + clubSelect.value;
-          const reroll = document.createElement('button');
-          reroll.className = 'btn';
-          reroll.textContent = 'New set of clubs';
-          reroll.onclick = () => {
-            genSeed = Math.floor(Math.random() * 1e9);
-            picker.replaceChildren();
-            mount();
-          };
-          chooser = Object.assign(document.createElement('div'), { className: 'dlg-row' });
-          chooser.append(countryField, tierField, labelled('Club', clubSelect), reroll);
-        } else {
-          const nameInput = Object.assign(document.createElement('input'), {
-            className: 'dlg-select',
-            maxLength: 30,
-            value: createName,
-            placeholder: 'Club name',
-          });
-          const shortInput = Object.assign(document.createElement('input'), { className: 'dlg-select', maxLength: 3, value: createShort, placeholder: 'ABC' });
-          nameInput.oninput = () => (createName = nameInput.value);
-          shortInput.oninput = () => (createShort = shortInput.value);
-          chooser = Object.assign(document.createElement('div'), { className: 'dlg-row' });
-          chooser.append(labelled('Club name', nameInput), labelled('Short name (3 letters)', shortInput), countryField, tierField);
-          go.textContent = 'Create the club and start';
-        }
-        picker.replaceChildren(Object.assign(document.createElement('h3'), { textContent: 'New career' }), formats, sources, chooser, go);
-      };
-      mount();
-    });
+        const syncStart = () => {
+          go.disabled = !club.value;
+          go.textContent = club.value ? 'Preview ' + league.get(club.value)![0][4] : 'Preview career';
+        };
+        const fillClubs = (selected = '') => {
+          league =
+            custom && custom.spec.country === country.value && tierName(custom.spec.tier) === division.value
+              ? custom.clubs
+              : careerLeague(clubs, country.value, division.value, genSeed);
+          club.replaceChildren(new Option('None', ''), ...[...league].map(([key, players]) => new Option(players[0][4], key)));
+          club.disabled = !division.value;
+          club.value = league.has(selected) ? selected : '';
+          reroll.hidden = tier() === undefined;
+          syncStart();
+          syncEditor();
+        };
+        country.onchange = () => {
+          division.replaceChildren(new Option('None', ''), ...careerDivisions(clubs, country.value).map((d) => new Option(d, d)));
+          division.disabled = !country.value;
+          fillClubs();
+        };
+        division.onchange = () => fillClubs();
+        club.onchange = syncStart;
+        name.oninput = syncEditor;
+        create.onclick = () => {
+          editor.hidden = !editor.hidden;
+          create.setAttribute('aria-expanded', String(!editor.hidden));
+          syncEditor();
+          if (!editor.hidden) name.focus();
+        };
+        cancel.onclick = closeEditor;
+        add.onclick = () => {
+          const level = tier();
+          if (!country.value || level === undefined || !validClubName(name.value)) return;
+          const spec = { name: name.value, short: short.value, country: country.value, tier: level };
+          custom = { spec, ...createdLeague(spec, genSeed) };
+          fillClubs(custom.key);
+          closeEditor();
+          club.focus();
+        };
+        reroll.onclick = () => {
+          genSeed = Math.floor(Math.random() * 1e9);
+          if (custom && custom.spec.country === country.value && tierName(custom.spec.tier) === division.value) {
+            custom = { spec: custom.spec, ...createdLeague(custom.spec, genSeed) };
+            fillClubs(custom.key);
+          } else {
+            fillClubs();
+          }
+        };
+        const chooser = Object.assign(document.createElement('div'), { className: 'dlg-row career-pickers' });
+        const clubField = Object.assign(document.createElement('div'), { className: 'career-club-picker' });
+        clubField.append(labelled('Club', club), create);
+        chooser.append(labelled('Country', country), labelled('Division', division), clubField);
+        picker.replaceChildren(
+          back,
+          Object.assign(document.createElement('h3'), { textContent: 'New career' }),
+          formats,
+          chooser,
+          reroll,
+          editor,
+          labelled('Scouting speed', speed),
+          go,
+        );
+      });
   });
 }

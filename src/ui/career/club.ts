@@ -14,12 +14,13 @@
  * functions the old text panel used and changes it through the shell's `edit` and `deal`.
  */
 
-import { conditionAt, formationChoices, setFormation, setTaker, youthOf, TAKER_KINDS, type TakerKind, schedule } from '../../game/league';
+import { conditionAt, formationChoices, setFormation, setTaker, youthOf, TAKER_KINDS, type TakerKind } from '../../game/league';
 import {
   balance,
   fixtureNet,
   loanFee,
   MAX_STAFF_LEVEL,
+  ovrOf,
   squadOf,
   staffOf,
   stadiumWork,
@@ -30,19 +31,22 @@ import {
   marketOf,
   STAFF_LABELS,
   STAFF_ROLES,
-  BUILD_FIXTURES,
+  BUILD_MATCHDAYS,
   type StaffRole,
 } from '../../game/market';
 import { inbox } from '../../game/inbox';
+import { matchdayAt } from '../../game/fixtures';
+import { stadiumNameOf, ticketPriceOf } from '../../game/clubInfo';
 import { youthRating } from '../../game/regions';
 import { SCOUT_ERROR } from '../../game/scouting';
 import { ageLabel, BANDS, trainingBonus, youthOvr } from '../../game/youth';
 import { yearsLeft } from '../../game/contracts';
-import { conditionOf, isAvailable, MENTALITIES, missingCover } from '../../game/condition';
+import { conditionOf, MENTALITIES, missingCover } from '../../game/condition';
 import { bar, esc, money, pips, ring, roleGroup, Page } from './kit';
 import { candidates, headsOf, hire, JOB_TITLES, PEOPLE_ROLES, type PeopleRole } from '../../game/staffing';
 import type { View } from './shell';
 import { trainingView } from './training';
+import { lineupView } from './lineup';
 import { boardView } from './board';
 import { playerView } from './player';
 
@@ -61,20 +65,32 @@ const EFFECTS: Record<StaffRole, string> = {
 
 /** The Club menu. */
 export const clubView: View = {
-  title: 'Club',
+  title: 'My club',
   render(box, c) {
     const p = new Page();
     p.mount(
       box,
       `<div class="tiles three">
         ${p.tile('Finances', 'Budget, wages, income and deals', () => c.open(financesView))}
-        ${p.tile('Academy', 'Youth ladder U9 to U21', () => c.open(academyView))}
         ${p.tile('Stadium', 'Capacity and building work', () => c.open(stadiumView))}
         ${p.tile('Staff', 'Departments and upgrades', () => c.open(staffView))}
         ${p.tile('Board', 'Goals, confidence and the press', () => c.open(boardView))}
-        ${p.tile('Training', 'Schedule, programmes, retraining', () => c.open(trainingView))}
         ${p.tile('Inbox', 'News about your club', () => c.open(inboxView))}
-        ${p.tile('Team management', 'Squad, tactics, set pieces', () => c.open(teamView))}
+      </div>`,
+    );
+  },
+};
+
+/** Training and academy share their own development menu. */
+export const developmentView: View = {
+  title: 'Player development',
+  render(box, c) {
+    const p = new Page();
+    p.mount(
+      box,
+      `<div class="tiles two">
+        ${p.tile('Training', 'Schedule, programmes, retraining', () => c.open(trainingView))}
+        ${p.tile('Academy', 'Youth ladder U9 to U21', () => c.open(academyView))}
       </div>`,
     );
   },
@@ -111,8 +127,10 @@ export const financesView: View = {
       <h3>Deals</h3>
       ${
         mine.length
-          ? `<ul class="rows">${mine.map((d) => `<li><span>${esc(label(d))}</span><span class="dim">after fixture ${d.round}</span><b class="${d.to === me.id ? 'neg' : 'pos'}">${d.to === me.id ? '-' : '+'}${money(d.fee)}</b></li>`).join('')}</ul>`
-          : '<p class="dim">No deals yet. Buy, sell and upgrade from Market and Staff.</p>'
+          ? `<ul class="rows">${mine.map((d) => `<li><span>${esc(label(d))}</span><span class="dim">${d.round ? 'Matchday ' + matchdayAt(d.round - 1, s.sides.length) : 'Pre-season'}</span><b class="${d.to === me.id ? 'neg' : 'pos'}">${d.to === me.id ? '-' : '+'}${money(d.fee)}</b></li>`).join('')}</ul>`
+          : c.preview
+            ? '<p class="dim">No deals yet.</p>'
+            : '<p class="dim">No deals yet. Buy or sell through Transfers and upgrade through Staff.</p>'
       }`,
     );
   },
@@ -145,7 +163,7 @@ export const academyView: View = {
       `<div class="stats-row"><div class="stat"><span>Regional youth rating</span><b>${youthRating(me.id)} of 5</b></div><div class="stat"><span>Academy level</span><b>${staff.academy} of ${MAX_STAFF_LEVEL}</b></div><div class="stat"><span>Training level</span><b>${staff.training} of ${MAX_STAFF_LEVEL}</b></div></div>
       <p class="dim">Players move up a band each summer and join the first team at 21. A better scout narrows the potential range.</p>
       <div class="ladder">${cols.join('')}</div>
-      <p>${p.btn('Upgrade the academy', () => c.open(staffView))}</p>`,
+      ${c.preview ? '' : '<p>' + p.btn('Upgrade the academy', () => c.open(staffView)) + '</p>'}`,
     );
   },
 };
@@ -159,12 +177,12 @@ export const stadiumView: View = {
     const me = s.sides[0];
     const level = staffOf(s, me.id).stadium;
     const building = stadiumWork(s, me.id);
-    const done = BUILD_FIXTURES - building;
+    const done = BUILD_MATCHDAYS - building;
     p.mount(
       box,
-      `<div class="stadium-art" aria-hidden="true"><svg viewBox="0 0 320 120"><ellipse cx="160" cy="70" rx="140" ry="42" fill="#14532d" stroke="#86efac" stroke-width="3"/><rect x="90" y="52" width="140" height="36" fill="none" stroke="#bbf7d0" stroke-width="2"/><circle cx="160" cy="70" r="9" fill="none" stroke="#bbf7d0" stroke-width="2"/>${Array.from({ length: level }, (_, i) => `<path d="M${20 + i * 6} ${70 - 30 - i * 5} Q160 ${4 - i * 2} ${300 - i * 6} ${70 - 30 - i * 5}" fill="none" stroke="#94a3b8" stroke-width="2"/>`).join('')}</svg></div>
-      <div class="stats-row"><div class="stat"><span>Stadium level</span><b>${pips(level, MAX_STAFF_LEVEL)}</b></div><div class="stat"><span>Extra income</span><b>${money((level - 1) * 80)} per fixture</b></div></div>
-      ${building ? `<h3>Extension under way</h3>${bar((done / BUILD_FIXTURES) * 100, 'build')}<p class="dim">${building} fixture${building === 1 ? '' : 's'} left. It earns nothing until it opens.</p>` : ''}
+      `<h3>${esc(stadiumNameOf(me))}</h3><div class="stadium-art" aria-hidden="true"><svg viewBox="0 0 320 120"><ellipse cx="160" cy="70" rx="140" ry="42" fill="#14532d" stroke="#86efac" stroke-width="3"/><rect x="90" y="52" width="140" height="36" fill="none" stroke="#bbf7d0" stroke-width="2"/><circle cx="160" cy="70" r="9" fill="none" stroke="#bbf7d0" stroke-width="2"/>${Array.from({ length: level }, (_, i) => `<path d="M${20 + i * 6} ${70 - 30 - i * 5} Q160 ${4 - i * 2} ${300 - i * 6} ${70 - 30 - i * 5}" fill="none" stroke="#94a3b8" stroke-width="2"/>`).join('')}</svg></div>
+      <div class="stats-row"><div class="stat"><span>Stadium level</span><b>${pips(level, MAX_STAFF_LEVEL)}</b></div><div class="stat"><span>Extra income</span><b>${money((level - 1) * 80)} per fixture</b></div><div class="stat"><span>Standard ticket</span><b>${ticketPriceOf(me)}</b></div></div>
+      ${building ? `<h3>Extension under way</h3>${bar((done / BUILD_MATCHDAYS) * 100, 'build')}<p class="dim">${building} matchday${building === 1 ? '' : 's'} left. It earns nothing until it opens.</p>` : ''}
       <p>${
         building
           ? p.btn('Building…', () => {}, '', true)
@@ -239,7 +257,7 @@ export const inboxView: View = {
           .slice(0, 60)
           .map(
             (m) =>
-              `<li class="${m.kind}"><span class="ic" aria-hidden="true">${icon[m.kind] ?? '•'}</span><div><small>${m.round ? 'After match ' + m.round : 'Pre-season'}</small><p>${esc(m.text)}</p></div></li>`,
+              `<li class="${m.kind}"><span class="ic" aria-hidden="true">${icon[m.kind] ?? '•'}</span><div><small>${m.round ? 'Matchday ' + matchdayAt(m.round - 1, c.s.sides.length) : 'Pre-season'}</small><p>${esc(m.text)}</p></div></li>`,
           )
           .join('')}</ul>`
       : '<p class="dim">Nothing yet. News arrives as the season is played.</p>';
@@ -257,12 +275,13 @@ export const teamView: View = {
         ${p.tile('Squad', 'Players, fitness, contracts', () => c.open(squadView))}
         ${p.tile('Tactics', 'Formation and approach', () => c.open(tacticsView))}
         ${p.tile('Set pieces', 'Penalty, free-kick and corner takers', () => c.open(setPiecesView))}
+        ${p.tile('Line-up', 'Review the next match', () => c.open(lineupView))}
       </div>`,
     );
   },
 };
 
-/** The first team and bench as player cards with fitness rings and availability. */
+/** Starting line-up and reserves, with contract, wages, ratings and match availability. */
 export const squadView: View = {
   title: 'Squad',
   render(box, c) {
@@ -270,17 +289,20 @@ export const squadView: View = {
     const me = s.sides[0];
     const book = conditionAt(s);
     const page = new Page();
-    const card = (q: (typeof me.starters)[number], starter: boolean) => {
+    const row = (q: (typeof me.starters)[number]) => {
       const cond = conditionOf(book, q.uid);
-      const ok = isAvailable(cond);
-      const status =
-        cond.injured > 0 ? `<span class="tag bad">Injured ${cond.injured}</span>` : cond.banned > 0 ? `<span class="tag bad">Banned ${cond.banned}</span>` : '';
-      return `<div ${page.open(() => c.open(playerView(q.uid)))} class="pcard ${roleGroup(q.role)}${ok ? '' : ' out'}"><span class="role">${esc(q.role)}</span><b>${esc(q.name)}</b><span class="ovr">${q.ovr ?? 50}</span>${ring(cond.fitness, 'Fitness')}<small>${yearsLeft(q)} yr · wage ${money(wageOf(q))}${starter ? '' : ' · bench'}</small>${status}</div>`;
+      const status = [
+        cond.injured > 0 ? `<span class="tag bad">Injured ${cond.injured}</span>` : '',
+        cond.banned > 0 ? `<span class="tag bad">Banned ${cond.banned}</span>` : '',
+      ].join('');
+      return `<tr><td>${c.preview ? esc(q.name) : page.btn(q.name, () => c.open(playerView(q.uid)), 'squad-player')}${status}</td><td><span class="role-label role-${roleGroup(q.role)}">${esc(q.role)}</span></td><td>${yearsLeft(q)}</td><td>${money(wageOf(q))}</td><td>${ovrOf(q)}</td><td>${ring(cond.fitness, 'Fitness')}</td></tr>`;
     };
+    const table = (title: string, players: typeof me.starters) =>
+      `<h3>${title}</h3><div class="scroll-x"><table class="grid squad-table" aria-label="${title}"><thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Contract (yr)</th><th scope="col">Weekly wage</th><th scope="col">Overall</th><th scope="col">Fitness</th></tr></thead><tbody>${players.map(row).join('') || '<tr><td colspan="6">No players.</td></tr>'}</tbody></table></div>`;
     const warn = missingCover(me, book);
     page.mount(
       box,
-      `${warn.length ? `<p class="warn">No cover for ${esc(warn.join(', '))}.</p>` : ''}<h3>Starting line-up</h3><div class="cards">${me.starters.map((q) => card(q, true)).join('')}</div><h3>Bench</h3><div class="cards">${me.bench.map((q) => card(q, false)).join('') || '<p class="dim">No bench players.</p>'}</div>`,
+      `${warn.length ? `<p class="warn">No cover for ${esc(warn.join(', '))}.</p>` : ''}${table('Starting line-up', me.starters)}${table('Reserves', me.bench)}`,
     );
   },
 };
@@ -331,5 +353,3 @@ export const setPiecesView: View = {
     );
   },
 };
-
-void schedule;

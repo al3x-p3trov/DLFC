@@ -14,7 +14,7 @@
  * disagree with the season; only the starting values, reputation and press answers are stored.
  */
 
-import { schedule } from './fixtures';
+import { matchesPerClub, scheduleOf } from './fixtures';
 import { standings, type Season } from './league';
 import { ovrOf } from './market';
 
@@ -47,7 +47,7 @@ export function boardOf(s: Season): Board {
 const clamp = (n: number, lo = 0, hi = 100): number => Math.max(lo, Math.min(hi, Math.round(n)));
 const strength = (s: Season, side: number): number => s.sides[side].starters.reduce((n, p) => n + ovrOf(p), 0) / Math.max(1, s.sides[side].starters.length);
 
-/** How strong the managed club is among the four: 1 (strongest) to 4. */
+/** How strong the managed club is among its league rivals, with 1 the strongest. */
 export function strengthRank(s: Season): number {
   const mine = strength(s, 0);
   return 1 + s.sides.slice(1).filter((_, i) => strength(s, i + 1) > mine).length;
@@ -57,19 +57,22 @@ export function strengthRank(s: Season): number {
 export interface Goals {
   /** Finish in this place or higher (1 is champions). */
   place: number;
-  /** Win at least this many of the six matches. */
+  /** Win at least this many of the club's league matches. */
   wins: number;
 }
 
 /** Goals from the club's strength rank: the strongest must win the league, the weakest need only avoid last. */
 export function goalsOf(s: Season): Goals {
   const rank = strengthRank(s);
-  return { place: Math.min(3, rank), wins: [4, 3, 2, 1][rank - 1] };
+  const clubs = s.sides.length;
+  const share = (clubs - rank) / (clubs - 1);
+  return { place: Math.min(clubs - 1, rank), wins: Math.max(1, Math.round(matchesPerClub(clubs) * (1 / 6 + share / 2))) };
 }
 
 /** One match of the managed club, in order, with the fixture index. */
 function matches(s: Season): { index: number; result: 'W' | 'D' | 'L' }[] {
   const out: { index: number; result: 'W' | 'D' | 'L' }[] = [];
+  const schedule = scheduleOf(s);
   for (const r of s.log) {
     const at = (schedule[r.index] as readonly number[]).indexOf(0);
     if (at < 0) continue;
@@ -92,11 +95,12 @@ export function confidenceNow(s: Season): number {
   const b = boardOf(s);
   let c = b.confidence;
   const ms = matches(s);
-  for (const m of ms) c += MATCH_POINTS[m.result === 'W' ? 'win' : m.result === 'D' ? 'draw' : 'loss'];
+  const weight = 6 / matchesPerClub(s.sides.length);
+  for (const m of ms) c += weight * MATCH_POINTS[m.result === 'W' ? 'win' : m.result === 'D' ? 'draw' : 'loss'];
   // A press answer counts against the first match of the club at or after its question.
   for (const [k, answer] of Object.entries(b.press)) {
     const m = ms.find((x) => x.index >= Number(k));
-    if (m) c += pressPoints(answer, m.result);
+    if (m) c += weight * pressPoints(answer, m.result);
   }
   return clamp(c);
 }
@@ -115,16 +119,16 @@ export function goalStatus(s: Season) {
     played,
     placeMet: place <= g.place,
     winsMet: wins >= g.wins,
-    winsPossible: wins + (6 - played) >= g.wins,
+    winsPossible: wins + (matchesPerClub(s.sides.length) - played) >= g.wins,
   };
 }
 
 /** The board's verdict at the end of a season. */
 export type Verdict = 'delighted' | 'satisfied' | 'worried' | 'warning' | 'sacked';
 
-/** Verdict and final confidence for a finished season (twelve matches played); undefined before that. */
+/** Verdict and final confidence for a finished season; undefined before that. */
 export function verdictOf(s: Season): { verdict: Verdict; confidence: number } | undefined {
-  if (s.log.length < 12 || s.unemployed) return undefined;
+  if (s.log.length < scheduleOf(s).length || s.unemployed) return undefined;
   const st = goalStatus(s);
   const confidence = clamp(confidenceNow(s) + (st.placeMet ? 8 : -8) + (st.winsMet ? 4 : -4));
   const b = boardOf(s);
@@ -142,7 +146,7 @@ export interface Question {
 
 /** The question before the next fixture, or undefined when answered, season over or unemployed. */
 export function pressQuestion(s: Season): Question | undefined {
-  if (s.unemployed || s.log.length >= 12) return undefined;
+  if (s.unemployed || s.log.length >= scheduleOf(s).length) return undefined;
   const index = s.log.length;
   if (boardOf(s).press[String(index)] !== undefined) return undefined;
   const last = matches(s).at(-1);
@@ -182,7 +186,7 @@ export function boardSummer(s: Season): { board: Board; sacked: boolean } {
   const v = verdictOf(s);
   if (!v) return { board: { ...b, press: {} }, sacked: false };
   const st = goalStatus(s);
-  const finish = [8, 4, 0, -4][st.place - 1] ?? 0;
+  const finish = Math.round(8 - (12 * (st.place - 1)) / (s.sides.length - 1));
   const reputation = clamp(b.reputation + finish + (st.placeMet ? 2 : 0) + (st.winsMet ? 2 : 0) - (v.verdict === 'sacked' ? 5 : 0));
   const sacked = v.verdict === 'sacked';
   const warnings = sacked

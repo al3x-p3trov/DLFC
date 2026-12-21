@@ -9,9 +9,10 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { SCOUT_ERROR, scoutedRating } from '../src/game/scouting';
+import { assign, SCOUT_ERROR, scoutedPotential, scoutedRating } from '../src/game/scouting';
 import { createSeason, rollover, record, next, type Season } from '../src/game/league';
 import { MAX_STAFF_LEVEL, ovrOf, squadOf, staffOf, upgradeStaff } from '../src/game/market';
+import { abilityOf } from '../src/game/playerAbility';
 import { selectSide, type Member } from '../src/sim/clubs';
 
 const club = (name: string, k: number) =>
@@ -35,6 +36,23 @@ describe('scouting', () => {
   it('shows your own players exactly', () => {
     const s = season();
     for (const p of squadOf(s.sides[0])) expect(scoutedRating(s, p)).toEqual({ estimate: ovrOf(p), low: ovrOf(p), high: ovrOf(p), exact: true });
+  });
+  it('reveals exact potential only when the rival player is fully scouted', () => {
+    let s = season();
+    const p = squadOf(s.sides[1])[0];
+    const truth = abilityOf(p).potential;
+    const fog = scoutedPotential(s, p);
+    expect(fog.exact).toBe(false);
+    expect(fog.low).toBeLessThanOrEqual(truth);
+    expect(fog.high).toBeGreaterThanOrEqual(truth);
+    const started = assign(s, p.uid);
+    if (!started.ok) throw Error(started.reason);
+    s = started.season;
+    for (let i = 0; i < 6; i++) {
+      const f = next(s);
+      s = record(s, { index: f.index, seed: f.seed, mode: 'sim', score: [0, 0], goals: [] });
+    }
+    expect(scoutedPotential(s, p)).toEqual({ estimate: truth, low: truth, high: truth, exact: true });
   });
   it('gives rivals an estimate within the range for the scouting level, repeatably', () => {
     const s = season();

@@ -99,35 +99,35 @@
 ## 8. Career revamp (docs/development/career-revamp-plan.md)
 
 ### 8.0 Quick fixes and the new career start
-- [ ] Forwards red everywhere; goalkeepers, defenders and midfielders keep distinct colours (audit cards, pitch, badges, roles).
-- [ ] "Matchday N" / "Week N" wording everywhere instead of "fixture N of 12".
-- [ ] Remove the National leagues screen and its tile.
-- [ ] Scouting desk: no speed switch, no "a watch takes", no "rating guesses are off by"; inbox message states the length when scouting starts.
-- [ ] Scouting speed chosen when a career is created, stored in the save, never changeable.
-- [ ] Squad: one screen with Starting line-up and Reserves tables (name, role, years on contract, wage, overall, fitness).
-- [ ] League table moved under Statistics.
-- [ ] Career start: no Real/Generated switch; one Club column; Country, Division and Club default to None; start disabled until a club is chosen; Create a club beside the club selector.
-- [ ] Existing save: its own screen with Continue career and New career.
-- [ ] Preview screen (dim, read-only Club, Squad, Finances, Academy screens) and a bright Start career screen.
+- [x] Complete | Forwards red everywhere; goalkeepers, defenders and midfielders keep distinct colours (audit cards, pitch, badges, roles; tests/career-kit.test.ts).
+- [x] Complete | "Matchday N" / "Week N" wording everywhere instead of "fixture N of 12" (tests/career-kit.test.ts).
+- [x] Complete | Remove the National leagues screen and its tile (tests/career-kit.test.ts; pyramid, cups and international tests still pass).
+- [x] Complete | Scouting desk: no speed switch, no "a watch takes", no "rating guesses are off by"; inbox message states the length when scouting starts (tests/staffing.test.ts).
+- [x] Complete | Scouting speed chosen when a career is created, stored in the save, never changeable (tests/staffing.test.ts and tests/career-kit.test.ts).
+- [x] Complete | Squad: one screen with Starting line-up and Reserves tables (name, role, years on contract, wage, overall, fitness; tests/career-kit.test.ts).
+- [x] Complete | League table moved under Statistics (tests/career-kit.test.ts).
+- [x] Complete | Career start: no Real/Generated switch; one Club column; Country, Division and Club default to None; start disabled until a club is chosen; Create a club beside the club selector (tests/career-kit.test.ts and headless Chrome).
+- [x] Complete | Existing save: its own screen with Continue career and New career (headless Chrome, including returning to the same save).
+- [x] Complete | Preview screen (dim, read-only Club, Squad, Finances, Academy screens) and a bright Start career screen (tests/career-kit.test.ts and 844×390 headless Chrome).
 
 ### 8.1 Hub in the new layout
-- [ ] Header card: division, matchday, crests, league positions, Kick off.
-- [ ] Six-button grid: Team management, Player development, Statistics, Transfers, My club, My profile, with the sub-menus of the plan.
-- [ ] Ticker strip: fan approval, club value, stadium name, division.
-- [ ] Fan approval and club value as derived numbers (tests); stadium name stored.
+- [x] Complete | Header card: division, matchday, crests, league positions, Kick off (tests/career-kit.test.ts).
+- [x] Complete | Six-button grid: Team management, Player development, Statistics, Transfers, My club, My profile, with the sub-menus of the plan (tests/career-kit.test.ts).
+- [x] Complete | Ticker strip: fan approval, club value, stadium name, division (tests/career-kit.test.ts and 844×390 headless Chrome).
+- [x] Complete | Fan approval and club value as derived numbers (tests/regions.test.ts); stadium name stored.
 
 ### 8.2 Season engine
-- [ ] Full leagues: all clubs of a league, double round robin, `2(N-1)` matchdays.
-- [ ] Calendar: weeks, matchdays, transfer windows, training days; Calendar screen.
-- [ ] Other matches of a matchday played in the background by a fast model (results, scorers, cards, injuries for every club).
-- [ ] Squad limit 40 for every club; the lowest rated above 40 are released to a free-agent pool; AI clubs sign from it.
-- [ ] Save version 2 with compact results and a size test; promotion and relegation between a country's first and second tiers.
-- [ ] Performance budget: a background matchday under 50 ms; 100-season soak test.
+- [x] Complete | Full leagues: all clubs of a league, double round robin, `2(N-1)` matchdays for even leagues and `2N` with byes for odd leagues (tests/league.test.ts; all 22 roster divisions / 404 clubs verified in Chrome).
+- [x] Complete | Calendar: weeks, matchdays, transfer windows, training days; Calendar screen (tests/league.test.ts and tests/career-kit.test.ts).
+- [x] Complete | Other matches of a matchday played in the background by a fast model (results, scorers, cards, injuries for every club; tests/league.test.ts and headless Chrome 16-club matchday).
+- [x] Complete | Squad limit 40 for every club; the lowest rated above 40 are released to a searchable free-agent pool; AI clubs sign from it (tests/market.test.ts, tests/contracts.test.ts, and real Premier League browser check).
+- [x] Complete | Save version 2 with compact results and a size test; promotion and relegation between a country's first and second tiers, with generated tiers linked (tests/league.test.ts and headless Chrome save/reload).
+- [x] Complete | Performance budget: a background matchday under 50 ms; 100-season soak test (tests/perf-career.test.ts; all measured matchdays and compact save-size bound passed).
 
 ### 8.3 Players, ratings and prices
-- [ ] Age, current ability and potential ability for every player (generated, deterministic); potential shown through scouting only.
-- [ ] Weekly progression by age, training and minutes played: young players grow, after about 30 they stall and slowly decline, faster without minutes.
-- [ ] Realistic values and wages on a calibrated curve; budgets scaled by division; tests pin the price bands.
+- [x] Complete | Age, current ability and potential ability for every player (generated, deterministic); potential shown through scouting only (tests/profile.test.ts and tests/scouting.test.ts).
+- [x] Complete | Weekly progression by age, training and minutes played: young players grow, after about 30 they stall and slowly decline, faster without minutes (tests/profile.test.ts, tests/training.test.ts, 100-season soak).
+- [x] Complete | Realistic values and wages on a calibrated curve; budgets scaled by division; tests pin the price bands (tests/market.test.ts and tests/league.test.ts).
 
 ### 8.4 Transfers
 - [ ] Search form (position, age, rating, value, country, league, contract, free agents) before any player is listed.

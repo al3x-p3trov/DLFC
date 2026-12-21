@@ -13,22 +13,25 @@
  * the season file.
  */
 
-import { saved, validateSave } from '../../game/leagueSave';
+import { validateSave } from '../../game/leagueSave';
+import { encodeSeason } from '../../game/leagueCodec';
 import { canMove, changeClub, clubStrength, jobOffers, resign } from '../../game/jobs';
-import { esc, Page } from './kit';
+import { bar, esc, Page } from './kit';
+import { boardOf } from '../../game/board';
 import type { View } from './shell';
 
 /** The Manager menu. */
 export const managerView: View = {
-  title: 'Manager',
+  title: 'My profile',
   render(box, c) {
     const p = new Page();
     p.mount(
       box,
       `<div class="tiles three">
-        ${p.tile('Jobs', c.s.unemployed ? 'You are unemployed: choose a club' : 'Resign or take an offer', () => c.open(jobsView))}
+        ${p.tile('Manager jobs', c.s.unemployed ? 'You are unemployed: choose a club' : 'Resign or take an offer', () => c.open(jobsView))}
         ${p.tile('Backup and restore', 'Save the season to a file or load one', () => c.open(backupView))}
-        ${p.tile('Leave career', 'Back to the main menu (it stays saved)', () => c.leave())}
+        ${p.tile('Reputation', 'Your standing and career status', () => c.open(reputationView))}
+        ${p.tile('Leave the career', 'Back to the main menu (it stays saved)', () => c.leave())}
       </div>`,
     );
   },
@@ -36,7 +39,7 @@ export const managerView: View = {
 
 /** Resign, and the clubs offering you a job between seasons. */
 export const jobsView: View = {
-  title: 'Jobs',
+  title: 'Manager jobs',
   render(box, c) {
     const p = new Page();
     const s = c.s;
@@ -66,6 +69,15 @@ export const jobsView: View = {
   },
 };
 
+/** The manager's current reputation and employment status. */
+export const reputationView: View = {
+  title: 'Reputation',
+  render(box, c) {
+    const b = boardOf(c.s);
+    box.innerHTML = `<div class="stats-row"><div class="stat"><span>Reputation</span><b>${b.reputation}%</b>${bar(b.reputation)}</div><div class="stat"><span>Season</span><b>${c.s.year}</b></div><div class="stat"><span>Current club</span><b>${c.s.unemployed ? 'Unemployed' : esc(c.s.sides[0].name)}</b></div></div>`;
+  },
+};
+
 /** Save the season as a file, or load one back. */
 export const backupView: View = {
   title: 'Backup and restore',
@@ -76,7 +88,7 @@ export const backupView: View = {
       `<div class="card"><h4>Backup</h4><p class="dim">Download the current season as a file.</p>${p.btn('Download backup', () => {
         const link = document.createElement('a');
         link.download = 'dlfc-season-' + c.s.year + '.json';
-        link.href = URL.createObjectURL(new Blob([JSON.stringify(c.s)], { type: 'application/json' }));
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(encodeSeason(c.s))], { type: 'application/json' }));
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       })}</div>
@@ -91,7 +103,6 @@ export const backupView: View = {
             if (file.size > 5000000) throw Error('Backup too large');
             const restored = validateSave(JSON.parse(await file.text()));
             if (!confirm('Replace the saved season?')) return;
-            await saved(() => restored);
             await c.replace(restored);
             c.note('Season restored.');
           } catch (e) {

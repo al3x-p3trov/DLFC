@@ -15,7 +15,10 @@
 import { describe, expect, it } from 'vitest';
 import { bestPositions, cardOf, fogged, moodOf } from '../src/game/profile';
 import { createSeason, next, record, type Season } from '../src/game/league';
-import { squadOf } from '../src/game/market';
+import { ovrOf, squadOf } from '../src/game/market';
+import { abilityOf, generatedAge, memberAbility, withCurrentAbility } from '../src/game/playerAbility';
+import { validateSave } from '../src/game/leagueSave';
+import { agePlayer, progressPlayer } from '../src/game/playerProgression';
 import { schedule } from '../src/game/fixtures';
 import { selectSide, strength, type Member } from '../src/sim/clubs';
 
@@ -49,6 +52,59 @@ const fresh = (): Season =>
     '11v11',
     4,
   );
+
+describe('career player ability', () => {
+  it('develops young players with minutes, stays flat through thirty and declines faster without minutes later', () => {
+    const base = fresh().sides[0].starters[0];
+    const rate = (age: number, minutes: number, quality = 1) => {
+      let p = { ...base, age, current: 60, ovr: 60, potential: 85 };
+      for (let i = 0; i < 38; i++) p = progressPlayer(p, minutes, quality) as typeof p;
+      return p.current;
+    };
+    expect(rate(18, 90)).toBeGreaterThan(rate(24, 90));
+    expect(rate(18, 0)).toBe(60);
+    expect(rate(29, 90)).toBe(60);
+    expect(rate(32, 90)).toBeLessThan(60);
+    expect(rate(35, 90)).toBeLessThan(rate(32, 90));
+    expect(rate(35, 0)).toBeLessThan(rate(35, 90));
+    expect(rate(18, 90, 1.5)).toBeGreaterThan(rate(18, 90));
+    let veteran = { ...base, age: 35, current: 60, potential: 60, ovr: 60 };
+    for (let i = 0; i < 38; i++) veteran = progressPlayer(veteran, 90) as typeof veteran;
+    expect(veteran.current).toBeLessThan(60);
+    expect(agePlayer({ ...base, age: 20 })?.age).toBe(21);
+    expect(agePlayer({ ...base, age: 43 })).toBeUndefined();
+  });
+
+  it('generates stable realistic ages and ratings with headroom for young players', () => {
+    const ages = Array.from({ length: 1000 }, (_, i) => generatedAge(String(i)));
+    expect(Math.min(...ages)).toBe(16);
+    expect(Math.max(...ages)).toBe(38);
+    expect(ages.filter((age) => age >= 20 && age <= 29).length).toBeGreaterThan(500);
+    const m = member('10');
+    expect(memberAbility(m)).toEqual(memberAbility(m));
+    const s = fresh();
+    for (const side of s.sides)
+      for (const p of squadOf(side)) {
+        expect(p.age).toBe(generatedAge(p.uid));
+        expect(p.current).toBe(p.ovr);
+        expect(p.potential).toBeGreaterThanOrEqual(p.current!);
+        expect(p.potential).toBeLessThanOrEqual(99);
+      }
+    const p = s.sides[0].starters[0];
+    const changed = withCurrentAbility(p, 75);
+    expect(ovrOf(changed)).toBe(75);
+    expect(changed.ovr).toBe(75);
+    expect(abilityOf(changed).potential).toBeGreaterThanOrEqual(75);
+    const old = JSON.parse(JSON.stringify(s));
+    delete old.sides[0].starters[0].age;
+    delete old.sides[0].starters[0].current;
+    delete old.sides[0].starters[0].potential;
+    expect(abilityOf(validateSave(old).sides[0].starters[0])).toEqual(abilityOf(p));
+    const bad = JSON.parse(JSON.stringify(s));
+    bad.sides[0].starters[0].potential = 1;
+    expect(() => validateSave(bad)).toThrow('Invalid player');
+  });
+});
 
 describe('player card', () => {
   it('uses the roster ratings when present', () => {

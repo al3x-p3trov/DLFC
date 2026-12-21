@@ -35,16 +35,22 @@ export const YOUTH_RATING: Readonly<Record<string, number>> = {
 /** Rating used for a country not listed. */
 export const DEFAULT_YOUTH_RATING = 3;
 
-/** The country a club belongs to, read from its id; undefined for ids that do not name one. */
-export function regionOf(clubId: string): string | undefined {
+/** Read one part of the roster's country, division and club identity. */
+function clubIdPart(clubId: string, part: number): string | undefined {
   if (!clubId.startsWith('club-')) return undefined;
   try {
     const parsed: unknown = JSON.parse(clubId.slice(5));
-    return Array.isArray(parsed) && typeof parsed[0] === 'string' ? parsed[0] : undefined;
+    return Array.isArray(parsed) && typeof parsed[part] === 'string' ? parsed[part] : undefined;
   } catch {
     return undefined;
   }
 }
+
+/** The country a club belongs to, read from its id; undefined for ids that do not name one. */
+export const regionOf = (clubId: string): string | undefined => clubIdPart(clubId, 0);
+
+/** The roster division of a club, or undefined for a synthetic identity without one. */
+export const divisionOf = (clubId: string): string | undefined => clubIdPart(clubId, 1);
 
 /** The youth rating of a club's country, 1 to 5. */
 export const youthRating = (clubId: string): number => {

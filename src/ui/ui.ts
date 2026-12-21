@@ -9,6 +9,7 @@
  */
 
 import { showCareer, showSquads } from './roster';
+import { roleGroup } from './career/kit';
 import { icon } from './icons';
 import { BRAND, REPOS } from '../brand';
 import { SQUAD_LABELS, SquadMix } from '../render/characters/squad';
@@ -483,6 +484,7 @@ export class UI {
       el(`<div class="screen dim about"><div class="panel about-panel compact">
       <div class="hub-head"><h2>About ${escapeHtml(BRAND.name)}</h2><button class="btn small" data-action="back">Back</button></div>
       <p>${escapeHtml(BRAND.name)} is a free, open-source 3D football game for the browser: quick matches, cups, and a club career with real squads.</p>
+      <p>Career ages, current ability and potential are generated gameplay values.</p>
       <p>It is built on <b>${escapeHtml(REPOS.original.name)}</b> by ${link(BRAND.maintainerUrl, REPOS.original.author)}, the original game and engine this one grows from. Huge thanks to ${escapeHtml(REPOS.original.author)} for the amazing work and for sharing it openly.</p>
       <ul class="repo-links">
         <li>${link(REPOS.original.url, REPOS.original.name + ' (the original)')}</li>
@@ -1503,7 +1505,10 @@ export class UI {
     this.setHidden('mini', r.mini, d.replay || !this.minimapWanted);
     if (d.player) {
       this.setText('pname', r.pname, d.player.name);
-      this.setText('prole', r.prole, d.player.role);
+      if (this.hudCache.get('prole') !== d.player.role) {
+        this.setText('prole', r.prole, d.player.role);
+        r.prole.className = 'prole role-label role-' + roleGroup(d.player.role);
+      }
       this.setStyle('stam', r.stam, 'width', `${Math.round(d.player.stamina * 50) * 2}%`);
     }
     this.setHidden('power', r.power, !d.power || d.replay);
@@ -1632,7 +1637,10 @@ export class UI {
       const c = clubs[t];
       const rows = m.world.players
         .filter((p) => p.team === t)
-        .map((p, i) => `<li style="animation-delay:${0.15 + i * 0.07}s"><b>${p.number}</b><span>${escapeHtml(p.name)}</span><em>${p.role}</em></li>`)
+        .map(
+          (p, i) =>
+            `<li style="animation-delay:${0.15 + i * 0.07}s"><b>${p.number}</b><span>${escapeHtml(p.name)}</span><em class="role-label role-${roleGroup(p.role)}">${p.role}</em></li>`,
+        )
         .join('');
       return `<div class="lineup ${t ? 'away' : 'home'}" style="--club:${c.primary};--club2:${c.secondary}">
         <header><i></i><span>${escapeHtml(c.name)}</span></header><ol>${rows}</ol></div>`;

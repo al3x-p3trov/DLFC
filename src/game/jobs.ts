@@ -42,8 +42,9 @@ export const canMove = (s: Season): boolean => s.log.length === 0;
  */
 export function jobOffers(s: Season): ClubSide[] {
   if (!canMove(s)) return [];
-  const rank = s.lastFinish ?? 3;
-  const reach = clubStrength(s.sides[0]) + TITLE_PULL * (1 - rank / 3);
+  const last = (s.lastLeagueSize ?? s.sides.length) - 1;
+  const rank = s.lastFinish ?? last;
+  const reach = clubStrength(s.sides[0]) + TITLE_PULL * (1 - rank / last);
   return s.sides
     .slice(1)
     .filter((x) => clubStrength(x) <= reach)
@@ -68,7 +69,9 @@ export function changeClub(s: Season, clubId: string): Season {
     sides: [chosen, ...s.sides.filter((x) => x.id !== clubId)],
     unemployed: false,
     mentality: 'balanced',
-    lastFinish: 3,
+    lastFinish: s.sides.length - 1,
+    lastLeagueSize: s.sides.length,
+    lastTier: s.pyramid?.activeTier,
     youth: undefined,
     board: freshBoard(s),
   };

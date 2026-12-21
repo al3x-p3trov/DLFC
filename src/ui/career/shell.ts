@@ -14,9 +14,10 @@
  * top whenever the saved season changes, so each screen is always up to date.
  */
 
-import { next, record, schedule, standings, type Result, type Season } from '../../game/league';
+import { next, ordinal, recordMatchday, standings, type Result, type Season } from '../../game/league';
+import { matchdayAt, scheduleOf } from '../../game/fixtures';
 import { balance, type BidResult } from '../../game/market';
-import { saved } from '../../game/leagueSave';
+import { replaceSaved, saved } from '../../game/leagueSave';
 import { rollover } from '../../game/league';
 import type { Member, Fixture } from '../../sim/clubs';
 import { badge, esc, money } from './kit';
@@ -25,7 +26,9 @@ import { badge, esc, money } from './kit';
 export interface Ctx {
   /** The saved season as it is right now. */
   s: Season;
-  /** Every player in the bundled database (for national leagues and tournaments). */
+  /** Whether the screens are viewing an unsaved career before it starts. */
+  preview?: boolean;
+  /** Every player in the bundled database, for player profiles and recruitment. */
   players: Member[];
   /** Open a screen on top of the current one. */
   open(view: View): void;
@@ -114,7 +117,7 @@ export function openCareer(
             .slice(1)
             .join(' / ')
         : 'Career hub';
-    club.innerHTML = `${badge(s.sides[0].name, 28)}<span>${esc(s.sides[0].name)}<small>Season ${s.year} · ${s.unemployed ? 'Unemployed' : fixture >= 12 ? 'Complete' : 'Fixture ' + (fixture + 1) + ' of 12'}</small></span>`;
+    club.innerHTML = `${badge(s.sides[0].name, 28)}<span>${esc(s.sides[0].name)}<small>Season ${s.year} · ${s.unemployed ? 'Unemployed' : fixture >= scheduleOf(s).length ? 'Complete' : 'Matchday ' + matchdayAt(fixture, s.sides.length)}</small></span>`;
     cash.textContent = s.unemployed ? '' : 'Budget ' + money(balance(s, s.sides[0].id));
     top.querySelector<HTMLButtonElement>('[data-nav=back]')!.hidden = stack.length < 2;
     top.querySelector<HTMLButtonElement>('[data-nav=home]')!.hidden = stack.length < 2;
@@ -172,22 +175,23 @@ export function openCareer(
       wait.hidden = false;
       worker = new Worker(new URL('../../game/leagueWorker.ts', import.meta.url), { type: 'module' });
       try {
+        let primary = s.log.length;
         do {
-          wait.querySelector('p')!.textContent = 'Simulating fixture ' + (s.log.length + 1) + ' of 12…';
+          wait.querySelector('p')!.textContent = 'Simulating matchday ' + matchdayAt(s.log.length, s.sides.length) + '…';
           const result = await new Promise<Result>((resolve, reject) => {
             worker!.onmessage = (e) => resolve(e.data);
             worker!.onerror = () => reject(Error('Simulation stopped'));
             worker!.postMessage({ season: s, mode: all ? 'holiday' : 'sim' });
           });
-          s = (await saved((old) => record(old!, result)))!;
-        } while (all && s.log.length < 12 && dlg.open);
+          primary = result.index;
+          s = (await saved((old) => recordMatchday(old!, result)))!;
+        } while (all && s.log.length < scheduleOf(s).length && dlg.open);
         busy = false;
         wait.hidden = true;
         if (all) ctxHome();
         else {
-          const last = s.log.length - 1;
-          animate = last;
-          ctxOpen(resultOf(last));
+          animate = primary;
+          ctxOpen(resultOf(primary));
         }
       } catch (e) {
         fail(e);
@@ -197,7 +201,7 @@ export function openCareer(
       }
     },
     play() {
-      if (busy || s.log.length >= 12) return;
+      if (busy || s.log.length >= scheduleOf(s).length) return;
       const f = next(s);
       const keep = s;
       dlg.close();
@@ -218,7 +222,7 @@ export function openCareer(
       dlg.close();
     },
     async replace(season) {
-      s = (await saved(() => season))!;
+      s = await replaceSaved(season);
       stack.length = 1;
       paint();
     },
@@ -255,7 +259,8 @@ export function openCareer(
       if (!dlg.open) return;
       // Coming back from a played match: open on its result.
       if (showLast && s.log.length) {
-        animate = s.log.length - 1;
+        const played = s.log.filter((r) => r.mode === 'play').at(-1);
+        animate = played?.index ?? s.log.length - 1;
         stack.push(resultOf(animate));
       }
       paint();
@@ -271,7 +276,7 @@ export function resultScreen(box: HTMLElement, c: Ctx, index: number, animate = 
     box.textContent = 'No result yet.';
     return;
   }
-  const [h, a] = schedule[r.index];
+  const [h, a] = scheduleOf(c.s)[r.index];
   const sides = c.s.sides;
   const scorers = (team: number) =>
     r.goals
@@ -284,7 +289,7 @@ export function resultScreen(box: HTMLElement, c: Ctx, index: number, animate = 
     <div class="rs-board"><div class="rs-team">${badge(sides[h].name, 64)}<b>${esc(sides[h].name)}</b></div><div class="rs-score"><span data-s="0">${r.score[0]}</span><i>–</i><span data-s="1">${r.score[1]}</span></div><div class="rs-team">${badge(sides[a].name, 64)}<b>${esc(sides[a].name)}</b></div></div>
     <div class="rs-scorers"><ul>${scorers(0) || '<li class="dim">No goals</li>'}</ul><ul>${scorers(1) || '<li class="dim">No goals</li>'}</ul></div>
     <p class="clock" aria-hidden="true"></p>
-    <p class="dim">You are ${['1st', '2nd', '3rd', '4th'][mine]} in the table.</p>
+    <p class="dim">You are ${ordinal(mine + 1)} in the table.</p>
     <p><button class="btn primary" data-go>Continue</button></p></div>`;
   box.querySelector<HTMLButtonElement>('[data-go]')!.onclick = () => c.home();
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

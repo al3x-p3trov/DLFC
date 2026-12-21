@@ -15,7 +15,7 @@
  * they can never disagree with the saved log. "Today's rating" is the overall adjusted by both.
  */
 
-import { schedule } from './fixtures';
+import { scheduleOf } from './fixtures';
 import type { Season } from './league';
 import { squadOf } from './market';
 import { strength, type Member } from '../sim/clubs';
@@ -80,6 +80,7 @@ export function moodOf(s: Season, uid: string, overall: number): Mood {
   const side = s.sides.findIndex((x) => squadOf(x).some((p) => p.uid === uid));
   if (side < 0) return { form: 60, morale: 65, today: overall };
   const name = squadOf(s.sides[side]).find((p) => p.uid === uid)!.name;
+  const schedule = scheduleOf(s);
   const mine = s.log.filter((r) => (schedule[r.index] as readonly number[]).includes(side)).slice(-5);
   let morale = 65;
   let goals = 0;
@@ -89,7 +90,7 @@ export function moodOf(s: Season, uid: string, overall: number): Mood {
     morale += f > a ? 7 : f < a ? -7 : 0;
     if (i >= mine.length - 3) goals += r.goals.filter((g) => g.team === at && !g.ownGoal && g.name === name).length;
   });
-  const recent = s.log.slice(-3).map((r) => r.reports?.find((x) => x.uid === uid)?.minutes);
+  const recent = mine.slice(-3).map((r) => r.reports?.find((x) => x.uid === uid)?.minutes);
   const played = recent.filter((m) => (m ?? 0) >= 45).length;
   if (recent.some((m) => m !== undefined)) morale += played >= 2 ? 5 : played === 0 ? -8 : 0;
   const form = clamp(60 + goals * 12, 0, 100);

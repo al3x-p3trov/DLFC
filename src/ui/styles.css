@@ -750,7 +750,7 @@ kbd,
   letter-spacing: 0.03em;
 }
 .player-card .prole {
-  color: var(--muted);
+  color: var(--role-colour, var(--muted));
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.2em;
@@ -1246,7 +1246,7 @@ kbd,
 .lineup li em {
   font-style: normal;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--role-colour, var(--muted));
   letter-spacing: 0.12em;
 }
 @keyframes lineupIn {
@@ -2899,6 +2899,69 @@ a:focus-visible {
   border-radius: 8px;
   width: 100%;
 }
+.career-club-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+.career-club-picker .btn {
+  padding: 9px;
+  white-space: nowrap;
+}
+.create-club {
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.create-club .btn {
+  margin-top: 8px;
+  margin-right: 6px;
+}
+.dlg.career-preview-dialog {
+  width: min(940px, 95vw);
+}
+.career-preview {
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+}
+.preview-head,
+.preview-club {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.preview-head h2,
+.preview-club h3,
+.preview-club p {
+  margin: 0;
+}
+.preview-club {
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.preview-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--highlight);
+  border-radius: 12px;
+  background: rgba(37, 99, 235, 0.13);
+}
+.preview-start p {
+  margin: 0;
+}
+.preview-start .btn.primary {
+  margin: 0;
+}
 .dlg-note {
   color: var(--muted);
   margin: 6px 0;
@@ -3087,6 +3150,35 @@ dialog.career::backdrop {
   margin-bottom: 14px;
   background: linear-gradient(180deg, rgba(37, 99, 235, 0.22), var(--panel));
 }
+.hub-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 12px;
+}
+.hub-match-info {
+  text-align: left;
+}
+.hub-match-info .actions {
+  justify-content: flex-start;
+  margin-bottom: 0;
+}
+.hub-match .versus {
+  gap: 12px;
+}
+.hub-match .versus > div {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.hub-match small {
+  color: var(--muted);
+}
+@media (max-width: 560px) {
+  .hub-match {
+    grid-template-columns: 1fr;
+  }
+}
 .next-card h2 {
   margin: 4px 0;
 }
@@ -3138,6 +3230,75 @@ dialog.career::backdrop {
 }
 .tiles.four {
   grid-template-columns: repeat(4, 1fr);
+}
+.tiles.hub-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.c-view .hub-grid .tile {
+  min-height: 64px;
+  padding: 10px 12px;
+}
+.calendar-week.current {
+  border-color: var(--highlight);
+}
+.transfer-search .pick-grid {
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+}
+.transfer-search input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+}
+.transfer-results .sort-key {
+  padding: 6px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+  white-space: nowrap;
+}
+.transfer-results .sort-key:focus-visible {
+  border-color: var(--highlight);
+}
+.transfer-results td:nth-child(3),
+.transfer-results th:nth-child(3) {
+  text-align: left;
+}
+.free-search {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.free-search .pick {
+  flex: 1;
+}
+.hub-ticker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--line);
+}
+.hub-ticker > div {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  background: var(--surface);
+}
+.hub-ticker span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.hub-ticker strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .hub-ticker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .tiles.two {
   grid-template-columns: repeat(2, 1fr);
@@ -3261,17 +3422,41 @@ dialog.career::backdrop {
   border-left: 5px solid var(--dim);
   overflow: hidden;
 }
-.pcard.gk {
-  border-left-color: #f59e0b;
+.pcard.gk,
+.role-gk {
+  --role-colour: #fbbf24;
 }
-.pcard.def {
-  border-left-color: #3b82f6;
+.pcard.def,
+.role-def {
+  --role-colour: #60a5fa;
 }
-.pcard.mid {
-  border-left-color: #22c55e;
+.pcard.mid,
+.role-mid {
+  --role-colour: #4ade80;
 }
-.pcard.att {
-  border-left-color: #ef4444;
+.pcard.att,
+.role-att {
+  --role-colour: #f87171;
+}
+.pcard {
+  border-left-color: var(--role-colour, var(--dim));
+}
+.role-label,
+.position-key span {
+  color: var(--role-colour, var(--muted));
+}
+.position-marker {
+  fill: var(--role-colour);
+}
+.grade.position-badge {
+  background: var(--role-colour);
+}
+.position-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  font-size: 12px;
 }
 .pcard.out {
   opacity: 0.6;
@@ -3280,7 +3465,7 @@ dialog.career::backdrop {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: var(--muted);
+  color: var(--role-colour, var(--muted));
 }
 .pcard b {
   padding-right: 52px;
@@ -3930,6 +4115,23 @@ table.grid td:first-child {
 }
 table.grid tr.me td {
   background: rgba(59, 130, 246, 0.14);
+}
+.squad-table .squad-player {
+  background: transparent;
+  border-color: transparent;
+  min-height: 44px;
+  padding: 6px 8px;
+}
+.squad-table .squad-player:hover,
+.squad-table .squad-player:focus-visible {
+  border-color: var(--highlight);
+  transform: none;
+}
+.squad-table .ring {
+  margin-left: auto;
+}
+.squad-table .tag {
+  margin-left: 4px;
 }
 table.grid tr[role='button'] {
   cursor: pointer;

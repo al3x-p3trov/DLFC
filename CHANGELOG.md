@@ -12,7 +12,35 @@ Add entries under **Unreleased** as part of your pull request. The maintainer mo
 
 ## [Unreleased]
 
+### Removed
+- **National leagues preview.** The separate career screen and its tile have been removed ahead of full seasons. The XI Nations Cup remains available under Play.
+
+### Fixed
+- **Scouting desk.** The current assignment and shortlist take priority. The inbox gives the promised length of every watch, which stays fixed if a new scout is hired.
+- **Matchdays.** Career progress, fixtures and dated club messages now display the round of the league season, with both matches in a round sharing a matchday number.
+- **Position colours.** Forwards use red on career cards, player badges, pre-match line-ups and match role labels. Goalkeepers are amber, defenders blue and midfielders green.
+
 ### Added
+- **Transfer search and results.** Filter candidates by position, age, scouted rating, value, country, league, expiring contracts or free agency. Search results come in a sortable table, and each player profile offers recruitment actions.
+- **Calibrated player values and wages.** Transfer values now reflect current and potential ability, age, position and division tier. Club starting budgets follow the strength and tier of their squad.
+- **Weekly player development.** Young players gain ability through match minutes, coaching and training. Growth slows in the twenties, and older players decline more quickly without minutes. Players age and eventually retire at season rollover.
+- **Ages and abilities.** Career players receive repeatable generated ages, current ability and potential ability. Current ability drives selection and match strength, while potential is shown as a scouting range until the player is known. The About screen identifies the generated game values.
+- **Career performance checks.** Isolated tests cover the background-matchday budget and 100 seasons across all five divisions, including promotion/relegation and bounded compact saves.
+- **Promotion and relegation.** The country’s divisions retain their squads as the managed club moves between levels according to league results. The other divisions use the same seeded league and playoff rules.
+- **Compact career saves (version 2).** Match logs use numeric records and a shared player-ID list on disk, keeping full-season backups smaller. Version 1 careers require a new career.
+- **Squad registration limit.** Every club registers up to forty players. Overflow at career creation, signing or rollover releases the weakest players with sufficient role cover into the free-agent pool. Computer clubs may recruit free agents, and borrowed players remain protected for their parent club.
+- **Matchday results.** Playing or simulating a match now resolves every other match of that round using a seeded statistical model. Rival scores, goals, cards, fitness, injuries and income are recorded in the same season log. Scouting and stadium building count completed matchdays.
+- **Season calendar.** Each week lists its Saturday matchday and Monday-to-Friday training days. The calendar marks the summer and January transfer windows and the current week.
+- **Full divisions.** A new career includes every club in the chosen division, with home-and-away rounds and byes in odd-sized leagues. Generated divisions contain sixteen clubs, and short real squads receive deterministic cover players to field a legal line-up. The league table, statistics and season objectives use the actual league size.
+- **Club ticker.** Fan approval responds to results, the board and ticket prices. Club value includes the squad, stadium and facilities; the name of the stadium and the division stay visible on the hub.
+- **Career hub menus.** Six panels lead to Team management, Player development, Statistics, Transfers, My club and My profile. The existing features now sit under these menus, with dedicated shortlist, loans, reputation and matchday-calendar screens.
+- **Match header.** The career hub now shows the division, matchday, both crests and the current league positions, with Kick off for your club’s match.
+- **Career preview.** Inspect the club, squad, finances and academy on read-only screens before starting. The save is created only when you confirm Start career.
+- **Saved career entry.** Opening Career with a save shows Continue career and New career on their own screen. Returning from the new-career form keeps the saved career available.
+- **New career selection.** Country, division and club begin unselected. The club selector includes both real and generated divisions, plus an option to create a club in the lower tiers.
+- **Statistics navigation.** The league table now opens from Statistics, alongside the team and player numbers. The season summary keeps the final table.
+- **Squad tables.** Starting line-up and Reserves appear together with role, contract years, weekly wage, overall rating and fitness. Player names open profiles; injuries and suspensions are visible in the list.
+- **Career scouting setting.** Choose Normal, Faster or Already scouted before starting a save. The setting is stored on the career and applies throughout all seasons.
 - **Board and press.** Club → Board shows the season's goals, board confidence, your reputation and warnings. A press question before each match can win the board over or cost you; a second bad season gets you sacked.
 - **Training.** Club → Training sets a light, normal or intense schedule, up to three individual programmes, and position retraining (50%, 75% then 90% of a player's rating over two summers).
 - **Stats screens.** Competitions → Stats shows every club's numbers, your players' appearances, goals and cards, league leaders, season records and a head-to-head comparison of any two players.

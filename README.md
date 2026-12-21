@@ -12,22 +12,23 @@ The menu has four entries:
 
 - **Play**: Kick Off (5v5 or 11v11, against the computer), the **XI Nations Cup** (groups, knockouts, a trophy), **Penalty shootout**, **Practice**, **Tutorial**, **Squads** (browse every club and player), Teams & options, and Records.
 - **Career**: pick any club from the bundled database and run it season by season:
-  - a four-club season with a fixed fixture list, results and tables;
+  - a full league season with double round-robin fixtures, results, tables, promotion and relegation across the country’s divisions;
   - fitness, injuries and suspensions;
   - transfers, loans and a budget, plus staff: physio, coach, academy, stadium, scout, assistant manager and training facilities;
   - contracts, renewals, free agents and contract-based wages;
   - an academy youth ladder from U9 to U21, shaped by a regional youth rating;
   - formations, set-piece takers and a match approach (defensive, balanced, attacking);
   - manager jobs and an inbox of messages;
-  - national league pyramids with promotion and relegation (and playoffs), domestic cups, a continental league phase, and international tournaments with national-team management.
 - **Settings**: game, graphics, audio, controls and saved data, plus **How to play**.
 - **About**: credits and links to both repositories.
+
+The league, cup and international tournament models are tested separately while the career season is being expanded.
 
 It works with a keyboard, a controller or a touch screen (with a Sprint / Skill button: hold to sprint, tap for a skill move).
 
 ## The player database
 
-The game ships with a database of about 20,000 players in about 400 clubs across the top European leagues and Bulgaria (`public/data/players.json`). It loads the first time you open Squads, Career or the national leagues, and the offline cache keeps it for later. It is built by [`scripts/build_roster.py`](scripts/build_roster.py); the format is described in [the player database](docs/governance/player-database.md).
+The game ships with a database of about 20,000 players in about 400 clubs across the top European leagues and Bulgaria (`public/data/players.json`). It loads the first time you open Squads or Career, and the offline cache keeps it for later. It is built by [`scripts/build_roster.py`](scripts/build_roster.py); the format is described in [the player database](docs/governance/player-database.md).
 
 > **Rights note.** The database holds real player and club names with ratings. Real names, ratings and club names can be protected by rights that this repository does not grant. See [the player database](docs/governance/player-database.md) before you reuse, fork or redistribute it. Real crests, kits and likenesses are not included.
 

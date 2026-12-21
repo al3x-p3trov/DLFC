@@ -14,7 +14,7 @@
  * Idea: the roster ships with the game as `data/players.json` (built by `scripts/build_roster.py`)
  * and is fetched once, on first use, then kept in memory. The service worker caches it with the rest
  * of the build, so it also loads offline. One shared {@link RosterStore} serves the squad browser,
- * the career screen and the national-league previews. Nothing here touches the simulation.
+ * the career screen. Nothing here touches the simulation.
  *
  * Read next: {@link loadRoster}.
  */

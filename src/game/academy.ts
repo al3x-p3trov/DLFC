@@ -9,31 +9,23 @@
  */
 
 /**
- * Youth development: every summer each club's academy produces new prospects, and young
- * players already in the squad grow.
+ * Every summer the academy delivers young prospects. Their weekly development is handled
+ * in playerProgression.ts. Fictional names and initial abilities come from a repeatable hash
+ * of the club, season and slot. The intake maintains legal role cover and registration limits.
  *
- * Idea: a better academy makes better prospects, not more of them. Prospects are invented
- * (fictional names built from syllables), so the feature adds no real-person data. Young
- * players carry `growth`, the number of seasons of improvement left; clubs also release their
- * weakest reserves so squads stay a sensible size. Everything is deterministic: names and
- * ratings come from a hash of the season seed, club and slot.
- *
- * Read next: {@link intake}, {@link develop}.
+ * Read next: {@link intake}.
  */
 
 import type { ClubSide, Starter } from '../sim/clubs';
 import { hash } from './condition';
-import { bestXI, ovrOf, squadOf } from './market';
+import { withClubTier } from './playerAbility';
+import { limitSquad, bestXI, MIN_SQUAD, squadOf } from './market';
 import type { Role } from '../sim/config';
 
 /** Prospects each academy delivers every summer. */
 export const INTAKE_SIZE = 2;
-/** Seasons a prospect keeps improving. */
-export const GROWTH_SEASONS = 3;
-/** Rating points a growing player gains each summer. */
-export const GROWTH_PER_SEASON = 3;
 /** Clubs release their weakest reserves above this squad size. */
-export const MAX_SQUAD = 24;
+export { MAX_SQUAD_SIZE as MAX_SQUAD } from './market';
 
 const FIRST = ['Ar', 'Bel', 'Cor', 'Dan', 'El', 'Fen', 'Gar', 'Hal', 'Il', 'Jor', 'Kal', 'Lun', 'Mar', 'Nor', 'Ost', 'Pen', 'Ral', 'Sev', 'Tor', 'Vel'];
 const LAST = ['an', 'ek', 'ia', 'or', 'us', 'ard', 'ell', 'ion', 'ova', 'ský', 'ez', 'ini'];
@@ -49,26 +41,20 @@ export function prospect(seed: number, clubId: string, year: number, slot: numbe
   const name = FIRST[h('a') % FIRST.length] + LAST[h('b') % LAST.length] + ' ' + FAMILY[h('c') % FAMILY.length];
   const ovr = 28 + level * 4 + (h('ovr') % 8);
   return {
-    uid: 'y' + year + '-' + (hash(clubId) % 100000) + '-' + slot,
+    uid: 'y' + year + '-' + hash(clubId) + '-' + slot,
     name,
     role,
     speed: 1 + ((h('speed') % 7) - 3) * 0.005,
     drain: 1 + ((h('drain') % 7) - 3) * 0.01,
+    age: 16 + (h('age') % 3),
+    current: ovr,
+    potential: Math.min(99, ovr + 12 + level + (h('potential') % 8)),
     ovr,
-    growth: GROWTH_SEASONS,
   };
 }
 
-/** Improve the club's growing players by one summer and decrement what is left of their growth. */
-export function develop(side: ClubSide, roles?: Role[], assistant = 1): ClubSide {
-  // A better assistant manager coaches the young: +1 rating a summer from level 3, +2 from level 5.
-  const bonus = assistant >= 5 ? 2 : assistant >= 3 ? 1 : 0;
-  const grow = (p: Starter): Starter => (p.growth ? { ...p, ovr: Math.min(99, ovrOf(p) + GROWTH_PER_SEASON + bonus), growth: p.growth - 1 } : p);
-  return bestXI({ ...side, starters: side.starters.map(grow), bench: side.bench.map(grow) }, undefined, roles);
-}
-
 /**
- * Add this summer's prospects and release the weakest reserves above {@link MAX_SQUAD}.
+ * Add this summer's prospects and return the weakest players released above the squad limit.
  * A player is never released if he is the club's only one of his role.
  */
 export function intake(
@@ -78,22 +64,15 @@ export function intake(
   academyLevel: number,
   roles: Role[] = side.starters.map((p) => p.role),
   prospects = INTAKE_SIZE,
-): ClubSide {
+): { side: ClubSide; released: Starter[] } {
   const added = Array.from({ length: prospects }, (_, slot) => prospect(seed, side.id, year, slot, academyLevel));
-  let squad = [...squadOf(side), ...added];
+  const squad = [...squadOf(side), ...added];
   const need = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
   for (const r of roles) need[r]++;
   // A club short in a role (a loan went home, a starter left) promotes an extra youngster to cover it.
+  let slot = prospects;
   for (const role of Object.keys(need) as Role[])
-    for (let k = 0; squad.filter((p) => p.role === role).length < need[role]; k++)
-      squad.push(prospect(seed, side.id, year, INTAKE_SIZE + k, academyLevel, role));
-  const starting = new Set(side.starters.map((p) => p.uid));
-  while (squad.length > MAX_SQUAD) {
-    const releasable = squad
-      .filter((p) => !starting.has(p.uid) && squad.filter((q) => q.role === p.role).length > need[p.role])
-      .sort((a, b) => ovrOf(a) - ovrOf(b))[0];
-    if (!releasable) break;
-    squad = squad.filter((p) => p !== releasable);
-  }
-  return bestXI(side, squad, roles);
+    while (squad.filter((p) => p.role === role).length < need[role]) squad.push(prospect(seed, side.id, year, slot++, academyLevel, role));
+  while (squad.length < MIN_SQUAD) squad.push(prospect(seed, side.id, year, slot++, academyLevel));
+  return limitSquad(withClubTier(bestXI(side, squad, roles), side.leagueTier ?? 1));
 }

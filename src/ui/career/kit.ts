@@ -23,7 +23,7 @@ export function esc(text: unknown): string {
 }
 
 /** Game money in thousands, for display. */
-export const money = (k: number): string => (k < 0 ? '-' : '') + Math.abs(Math.round(k)).toLocaleString('en') + 'k';
+export const money = (k: number): string => (k < 0 ? '-' : '') + Math.abs(k).toLocaleString('en', { maximumFractionDigits: 1 }) + 'k';
 
 /** A club badge drawn from the club's name (no real crests): a shield with a colour and initials. */
 export function badge(name: string, size = 44): string {
@@ -60,9 +60,9 @@ export const bar = (value: number, tone = ''): string =>
 
 /** Position colour group for a role label, used to tint player cards. */
 export function roleGroup(role: string): 'gk' | 'def' | 'mid' | 'att' {
-  if (role === 'GK') return 'gk';
-  if (/^(SW|D|WB)/.test(role)) return 'def';
-  if (/^(AM|ST)/.test(role)) return 'att';
+  if (role === 'GK' || role === 'Goalkeeper') return 'gk';
+  if (/^(SW|DL|DC|DR|DEF|Defender|WB)/.test(role)) return 'def';
+  if (/^(FWD|Forward|AM|ST)/.test(role)) return 'att';
   return 'mid';
 }
 

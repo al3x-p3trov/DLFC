@@ -10,9 +10,11 @@
 
 import { describe, expect, it } from 'vitest';
 import { createSeason, next, record, type Season } from '../src/game/league';
-import { BUILD_FIXTURES, staffOf, stadiumWork, upgradeStaff } from '../src/game/market';
+import { BUILD_MATCHDAYS, staffOf, stadiumWork, upgradeStaff, valueOf, squadOf } from '../src/game/market';
 import { DEFAULT_YOUTH_RATING, regionBonus, regionOf, youthRating } from '../src/game/regions';
 import { initialYouth } from '../src/game/youth';
+import { clubValue, fanApproval, stadiumNameOf } from '../src/game/clubInfo';
+import { validateSave } from '../src/game/leagueSave';
 import { selectSide, type Member } from '../src/sim/clubs';
 
 const club = (name: string, k: number) =>
@@ -44,6 +46,34 @@ const play = (s: Season, n: number): Season => {
   return t;
 };
 
+describe('club ticker', () => {
+  it('derives supporter approval from results, board confidence and ticket price', () => {
+    const s = rich();
+    expect(fanApproval(s)).toBe(50);
+    const f = next(s);
+    const win = record(s, { index: f.index, seed: f.seed, mode: 'sim', score: [3, 0], goals: [] });
+    const loss = record(s, { index: f.index, seed: f.seed, mode: 'sim', score: [0, 3], goals: [] });
+    expect(fanApproval(win)).toBeGreaterThan(fanApproval(s));
+    expect(fanApproval(loss)).toBeLessThan(fanApproval(s));
+    const dear = { ...s, sides: [{ ...s.sides[0], ticketPrice: 500 }, ...s.sides.slice(1)] };
+    expect(fanApproval(dear)).toBe(0);
+    expect(fanApproval({ ...s, board: { confidence: 90, reputation: 50, warnings: 0, press: {} } })).toBeGreaterThan(50);
+  });
+
+  it('includes the squad and facilities in its assets, and persists the stadium name', () => {
+    const s = rich();
+    expect(clubValue(s)).toBe(squadOf(s.sides[0]).reduce((sum, p) => sum + valueOf(p), 0) + 4500);
+    const r = upgradeStaff(s, s.sides[0].id, 'academy');
+    if (!r.ok) throw Error(r.reason);
+    expect(clubValue(r.season)).toBeGreaterThan(clubValue(s));
+    expect(stadiumNameOf(s.sides[0])).toBe('A Stadium');
+    const named = { ...s, sides: [{ ...s.sides[0], stadiumName: 'Harbour Ground' }, ...s.sides.slice(1)] };
+    expect(validateSave(JSON.parse(JSON.stringify(named))).sides[0].stadiumName).toBe('Harbour Ground');
+    const bad = { ...s, sides: [{ ...s.sides[0], stadiumName: '<script>' }, ...s.sides.slice(1)] };
+    expect(() => validateSave(bad)).toThrow('Invalid squad');
+  });
+});
+
 describe('regional youth ratings', () => {
   it('reads the country from a club id and rates it 1 to 5', () => {
     expect(regionOf('club-["Spain","La Liga","X"]')).toBe('Spain');
@@ -70,15 +100,15 @@ describe('stadium building', () => {
     const id = s.sides[0].id;
     const r = upgradeStaff(s, id, 'stadium');
     if (!r.ok) throw Error(r.reason);
-    expect(stadiumWork(r.season, id)).toBe(BUILD_FIXTURES);
+    expect(stadiumWork(r.season, id)).toBe(BUILD_MATCHDAYS);
     expect(staffOf(r.season, id).stadium).toBe(1);
     expect(staffOf(r.season, id, true).stadium).toBe(2);
     const again = upgradeStaff(r.season, id, 'stadium');
     expect(again.ok).toBe(false);
-    const half = play(r.season, 2);
-    expect(stadiumWork(half, id)).toBe(BUILD_FIXTURES - 2);
+    const half = play(r.season, 4);
+    expect(stadiumWork(half, id)).toBe(BUILD_MATCHDAYS - 2);
     expect(staffOf(half, id).stadium).toBe(1);
-    const done = play(r.season, BUILD_FIXTURES);
+    const done = play(r.season, BUILD_MATCHDAYS * 2);
     expect(stadiumWork(done, id)).toBe(0);
     expect(staffOf(done, id).stadium).toBe(2);
     expect(upgradeStaff(done, id, 'stadium').ok).toBe(true);

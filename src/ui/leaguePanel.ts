@@ -9,13 +9,11 @@
  */
 
 import {
-  createSeason,
   formationChoices,
   standings,
-  record,
+  recordMatchday,
   rollover,
   next,
-  schedule,
   setFormation,
   setTaker,
   youthOf,
@@ -33,6 +31,7 @@ import {
   loanFee,
   MAX_DEALS,
   MAX_STAFF_LEVEL,
+  ovrOf,
   sell,
   squadOf,
   staffOf,
@@ -46,14 +45,17 @@ import {
   type BidResult,
 } from '../game/market';
 import { inbox } from '../game/inbox';
+import { matchdayAt, scheduleOf } from '../game/fixtures';
+import { startCareer } from './career/start';
 import { youthRating } from '../game/regions';
 import { SCOUT_ERROR, scoutedRating } from '../game/scouting';
 import { ageLabel, BANDS, trainingBonus, youthOvr } from '../game/youth';
 import { freeAgents, MAX_YEARS, renew, renewalCost, signFree, signingBonus, yearsLeft } from '../game/contracts';
 import { canMove, changeClub, clubStrength, jobOffers, resign } from '../game/jobs';
 import { conditionOf, isAvailable, MENTALITIES, missingCover } from '../game/condition';
-import { saved, validateSave } from '../game/leagueSave';
-import { selectSide, type Member, type Fixture } from '../sim/clubs';
+import { replaceSaved, saved, validateSave } from '../game/leagueSave';
+import { encodeSeason } from '../game/leagueCodec';
+import { type Member, type Fixture } from '../sim/clubs';
 import type { MatchFormat } from '../sim/config';
 export type Launch = (teams: Fixture, season?: Season) => void;
 export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launch: Launch) {
@@ -98,7 +100,8 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
     message.textContent = '';
     const s = current;
     if (s) {
-      const complete = s.log.length === 12;
+      const schedule = scheduleOf(s);
+      const complete = s.log.length === schedule.length;
       message.textContent =
         'Season ' +
         s.year +
@@ -107,7 +110,7 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
         ' / ' +
         s.format +
         ' / ' +
-        (complete ? 'Champions: ' + standings(s)[0].name : 'Fixture ' + (s.log.length + 1) + ' of 12') +
+        (complete ? 'Champions: ' + standings(s)[0].name : 'Matchday ' + matchdayAt(s.log.length, s.sides.length)) +
         (s.unemployed ? ' / Unemployed' : '');
       if (!complete) {
         const f = next(s);
@@ -127,7 +130,7 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
       button('Backup', () => {
         const link = document.createElement('a');
         link.download = 'dlfc-season-' + s.year + '.json';
-        link.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(encodeSeason(s))], { type: 'application/json' }));
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       });
@@ -246,7 +249,7 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
           if (file.size > 5000000) throw Error('Backup too large');
           const restored = validateSave(JSON.parse(await file.text()));
           if (current && !confirm('Replace the saved season?')) return;
-          await saved(() => restored);
+          await replaceSaved(restored);
           await refresh();
         } catch (e) {
           fail(e);
@@ -302,7 +305,7 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
     for (const m of messages.slice(0, 30)) {
       const p = document.createElement('p');
       p.style.cssText = 'margin:6px 0;font-size:14px';
-      p.textContent = (m.round ? 'After match ' + m.round : 'Pre-season') + ': ' + m.text;
+      p.textContent = (m.round ? 'Matchday ' + matchdayAt(m.round - 1, s.sides.length) : 'Pre-season') + ': ' + m.text;
       box.append(p);
     }
     return box;
@@ -358,7 +361,11 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
     for (const role of STAFF_ROLES) {
       const level = staff[role];
       const building = role === 'stadium' ? stadiumWork(s, club.id) : 0;
-      const action = building ? 'Building: ' + building + ' fixtures left' : level >= MAX_STAFF_LEVEL ? 'Top level' : 'Upgrade ' + upgradeCost(level + 1) + 'k';
+      const action = building
+        ? 'Building: ' + building + ' matchdays left'
+        : level >= MAX_STAFF_LEVEL
+          ? 'Top level'
+          : 'Upgrade ' + upgradeCost(level + 1) + 'k';
       line(STAFF_LABELS[role] + ' level ' + level, action, () => transact((old) => upgradeStaff(old, club.id, role)));
     }
     const heading = (text: string) => {
@@ -406,7 +413,7 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
       .slice(0, 5);
     for (const p of expiring)
       line(
-        p.name + ' (' + p.role + ', ' + (p.ovr ?? 50) + ') / ' + yearsLeft(p) + (yearsLeft(p) === 1 ? ' season left' : ' seasons left'),
+        p.name + ' (' + p.role + ', ' + ovrOf(p) + ') / ' + yearsLeft(p) + (yearsLeft(p) === 1 ? ' season left' : ' seasons left'),
         'Renew ' + renewalCost(p) + 'k',
         () => transact((old) => renew(old, p.uid)),
       );
@@ -414,14 +421,14 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
     if (pool.length) {
       heading('Free agents');
       for (const p of pool)
-        line(p.name + ' (' + p.role + ', ' + (p.ovr ?? 50) + ') / wage ' + wageOf(p) + 'k', 'Sign ' + signingBonus(p) + 'k', () =>
+        line(p.name + ' (' + p.role + ', ' + ovrOf(p) + ') / wage ' + wageOf(p) + 'k', 'Sign ' + signingBonus(p) + 'k', () =>
           transact((old) => signFree(old, p.uid)),
         );
     }
     heading('Sell');
     const buyer = s.sides[1];
     for (const p of [...squadOf(club)].sort((a, b) => valueOf(a) - valueOf(b)).slice(0, 5))
-      line(p.name + ' (' + p.role + ', ' + (p.ovr ?? 50) + ') / ' + askingPrice(s, p) + 'k to ' + buyer.name, 'Sell', () =>
+      line(p.name + ' (' + p.role + ', ' + ovrOf(p) + ') / ' + askingPrice(s, p) + 'k to ' + buyer.name, 'Sell', () =>
         transact((old) => sell(old, club.id, p.uid, buyer.id)),
       );
     return box;
@@ -433,14 +440,14 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
     try {
       let s = current!;
       do {
-        message.textContent = 'Simulating fixture ' + (s.log.length + 1) + ' of 12. Close to stop after the last saved result.';
+        message.textContent = 'Simulating matchday ' + matchdayAt(s.log.length, s.sides.length) + '. Close to stop after the last saved result.';
         const result = await new Promise<Result>((resolve, reject) => {
           worker!.onmessage = (e) => resolve(e.data);
           worker!.onerror = () => reject(Error('Simulation stopped'));
           worker!.postMessage({ season: s, mode: all ? 'holiday' : 'sim' });
         });
-        s = (await saved((old) => record(old!, result)))!;
-      } while (all && s.log.length < 12 && modal.open);
+        s = (await saved((old) => recordMatchday(old!, result)))!;
+      } while (all && s.log.length < scheduleOf(s).length && modal.open);
       await refresh();
     } finally {
       worker.terminate();
@@ -449,19 +456,9 @@ export function leaguePanel(modal: HTMLDialogElement, format: MatchFormat, launc
   async function begin(home: Member[], clubs: Map<string, Member[]>) {
     if (busy) return;
     try {
-      const sides = [selectSide(home, format)];
-      for (const pool of clubs.values()) {
-        if (pool === home || pool[0][2] !== home[0][2] || pool[0][3] !== home[0][3]) continue;
-        try {
-          sides.push(selectSide(pool, format));
-        } catch {
-          continue;
-        }
-        if (sides.length === 4) break;
-      }
-      const season = createSeason(sides, format, Math.floor(Math.random() * 1e9));
-      if ((await saved()) && !confirm('Replace the current season? Use Backup first to keep it.')) return;
-      await saved(() => season);
+      const season = startCareer(home, clubs, format, undefined, 'normal', clubs);
+      if ((await saved().catch(() => true)) && !confirm('Replace the current season? Use Backup first to keep it.')) return;
+      await replaceSaved(season);
       await refresh();
       modal.scrollTop = 0;
     } catch (e) {

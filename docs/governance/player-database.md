@@ -8,6 +8,10 @@ DLFC bundles one data file, `public/data/players.json` (about 5.6 MB, about 20,0
 
 Rebuild it with `python scripts/build_roster.py` from the combined source CSV.
 
+## Career ability
+
+Career age, current ability (CA) and potential ability (PA) are generated for gameplay from the player ID and attribute-derived rating. Initial ages range from 16 to 38, and both ratings use a scale of 1 to 99. These generated fields are fictional game values. Potential is shown as a scouting range until the player is fully known.
+
 ## Rights
 
 This is real-world data: real names, club names and attribute ratings. Such data can be covered by database rights, trademarks, publicity rights or the terms of wherever it was collected, and the EPL-2.0 licence of the code does **not** grant any of them. The repository owner decided to bundle it. Before you reuse, fork, redistribute or monetise it:

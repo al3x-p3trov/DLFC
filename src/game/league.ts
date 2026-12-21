@@ -11,15 +11,22 @@
 import { Match } from '../sim/match';
 import { FORMATIONS, SIM_DT, type MatchFormat } from '../sim/config';
 import type { ClubSide, Fixture, Starter } from '../sim/clubs';
-import { schedule } from './fixtures';
-import { develop, intake, INTAKE_SIZE } from './academy';
+import { fixturesPerMatchday, matchdayCount, MAX_LEAGUE_CLUBS, MIN_LEAGUE_CLUBS, scheduleOf } from './fixtures';
+import { scoutMode, type ScoutMode } from './scouting';
+import { stadiumNameOf, ticketPriceOf } from './clubInfo';
+import { initializeAbility, withClubTier } from './playerAbility';
+import { agePlayer, ageSide, progressInactiveWeek, progressMatchday } from './playerProgression';
+import { advanceCareerPyramid, type CareerPyramid } from './careerPyramid';
+import { intake, INTAKE_SIZE } from './academy';
 import { ageContracts, aiSignFree } from './contracts';
 import { regionBonus } from './regions';
 import { advanceYouth, initialYouth, type Youth } from './youth';
-import { bestXI, fixtureNet, createMarket, rolloverMarket, squadOf, staffOf, type Market } from './market';
+import { bestXI, fixtureNet, createMarket, rolloverMarket, squadOf, staffOf, limitSquad, type Market } from './market';
 import { boardSummer, type Board } from './board';
 import { loadOf, trainingOf, trainingSummer } from './training';
-import { availableSide, applyReport, reportsFor, FULL_MATCH_MINUTES, type ConditionBook, type Mentality, type PlayerReport } from './condition';
+import { availableSide, updateCondition, reportsFor, FULL_MATCH_MINUTES, type ConditionBook, type Mentality, type PlayerReport } from './condition';
+
+import { quickResult } from './quickMatch';
 
 export { schedule } from './fixtures';
 export type Result = {
@@ -39,17 +46,25 @@ export type Result = {
  * never disagree with the recorded results.
  */
 export type Season = {
-  version: 1;
+  version: 2;
   year: number;
   seed: number;
   format: MatchFormat;
   sides: ClubSide[];
   log: Result[];
+  /** Scouting speed selected at career creation, fixed for the lifetime of the save. */
+  readonly scoutMode?: ScoutMode;
   start?: ConditionBook;
   mentality?: Mentality;
   /** Budgets, staff and deals; derived totals live in `market.ts`. Absent in older saves. */
   market?: Market;
-  /** Finishing position of the managed club last season, 0 (champions) to 3; absent before the first season ends. */
+  /** The country's league ladder, including inactive divisions. */
+  pyramid?: CareerPyramid;
+  /** Number of clubs in the division in which the manager last finished. */
+  lastLeagueSize?: number;
+  /** Tier the managed club finished in last season, before promotion or relegation. */
+  lastTier?: number;
+  /** Zero-based finishing position of the managed club last season; absent before the first season ends. */
   lastFinish?: number;
   /** The managed club's youth ladder, U9 to U21; absent until the first summer (see {@link youthOf}). */
   youth?: Youth[];
@@ -60,13 +75,52 @@ export type Season = {
 };
 /** Squad condition after the results recorded so far. */
 export function conditionAt(s: Season): ConditionBook {
-  return s.log.reduce((book, r) => applyReport(book, r.reports ?? [], r.seed), s.start ?? {});
+  const book: ConditionBook = { ...s.start };
+  for (const r of s.log) updateCondition(book, r.reports ?? [], r.seed);
+  return book;
 }
-export function createSeason(sides: ClubSide[], format: MatchFormat, seed: number): Season {
-  if (sides.length !== 4 || new Set(sides.map((s) => s.id)).size !== 4) throw Error('Four different clubs required');
-  return { version: 1, year: 1, seed, format, sides, log: [], market: createMarket(sides) };
+export function createSeason(sides: ClubSide[], format: MatchFormat, seed: number, scouting: ScoutMode = 'normal', tier = 1): Season {
+  if (sides.length < MIN_LEAGUE_CLUBS || sides.length > MAX_LEAGUE_CLUBS || new Set(sides.map((s) => s.id)).size !== sides.length) {
+    throw Error('A league needs 2 to 32 different clubs.');
+  }
+  const players = sides.flatMap(squadOf);
+  if (new Set(players.map((p) => p.uid)).size !== players.length) throw Error('A player belongs to more than one club.');
+  const limited = sides.map((side) =>
+    limitSquad(
+      withClubTier(
+        {
+          ...side,
+          starters: side.starters.map(initializeAbility),
+          bench: side.bench.map(initializeAbility),
+          stadiumName: stadiumNameOf(side),
+          ticketPrice: ticketPriceOf(side),
+        },
+        side.leagueTier ?? tier,
+      ),
+    ),
+  );
+  const clubs = limited.map((entry) => entry.side);
+  const pool = limited.flatMap((entry) => entry.released);
+  return {
+    version: 2,
+    year: 1,
+    seed,
+    format,
+    sides: clubs,
+    log: [],
+    scoutMode: scouting,
+    market: { ...createMarket(clubs), ...(pool.length ? { pool } : {}) },
+  };
 }
+/** Format a one-based league position, including teens and places above fourth. */
+export function ordinal(place: number): string {
+  const teens = place % 100 >= 11 && place % 100 <= 13;
+  return place + (teens ? 'th' : (['th', 'st', 'nd', 'rd'][place % 10] ?? 'th'));
+}
+
+/** League standings in points, goal difference, goals scored and stable club order. */
 export function standings(s: Season) {
+  const schedule = scheduleOf(s);
   const table = s.sides.map((side, i) => ({ i, name: side.name, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 }));
   for (const r of s.log) {
     const teams = schedule[r.index];
@@ -89,6 +143,7 @@ export function standings(s: Season) {
   return table.sort((a, b) => b.pts - a.pts || b.gf - b.ga - (a.gf - a.ga) || b.gf - a.gf || a.i - b.i);
 }
 export function next(s: Season) {
+  const schedule = scheduleOf(s);
   const i = s.log.length;
   if (i >= schedule.length) throw Error('Season complete');
   const [h, a] = schedule[i];
@@ -100,11 +155,50 @@ export function next(s: Season) {
   return { teams, reverse, index: i, seed: s.seed + i, managed: h === 0 || a === 0 };
 }
 export function record(s: Season, result: Result): Season {
-  const f = next(s);
-  if (f.index !== result.index || result.seed !== f.seed || result.score.length !== 2 || !result.score.every((v) => Number.isSafeInteger(v) && v >= 0))
+  const index = s.log.length;
+  if (index >= scheduleOf(s).length) throw Error('Season complete');
+  if (index !== result.index || result.seed !== s.seed + index || result.score.length !== 2 || !result.score.every((v) => Number.isSafeInteger(v) && v >= 0))
     throw Error('Stale or invalid result');
   return { ...s, log: [...s.log, result] };
 }
+/** A prepared background fixture using the same event, money and condition data as a played match. */
+function quickFixture(s: Season, index: number, book: ConditionBook, mode: 'sim' | 'holiday'): Result {
+  const [h, a] = scheduleOf(s)[index];
+  const home = availableSide(s.sides[h], book);
+  const away = availableSide(s.sides[a], book);
+  const seed = s.seed + index;
+  const result = quickResult(home, away, seed);
+  const staff = [staffOf(s, home.id), staffOf(s, away.id)];
+  const reports = result.reports.flatMap((entries, i) => entries.map((r) => ({ ...r, care: { physio: staff[i].physio, coach: staff[i].coach } })));
+  return {
+    index,
+    seed,
+    mode,
+    score: result.score,
+    goals: result.goals,
+    reports,
+    money: [fixtureNet(home, staff[0], result.score[0], result.score[1]), fixtureNet(away, staff[1], result.score[1], result.score[0])],
+  };
+}
+
+/**
+ * Commit the match the manager played or simulated, then resolve the rest of the same matchday.
+ * A bye starts with a quick fixture and uses the same path for all the other clubs.
+ */
+export function recordMatchday(s: Season, result: Result): Season {
+  let after = record(s, result);
+  const book = conditionAt(s);
+  updateCondition(book, result.reports ?? [], result.seed);
+  const perDay = fixturesPerMatchday(s.sides.length);
+  const end = Math.min(scheduleOf(s).length, (Math.floor(result.index / perDay) + 1) * perDay);
+  for (let index = result.index + 1; index < end; index++) {
+    const background = quickFixture(after, index, book, result.mode === 'holiday' ? 'holiday' : 'sim');
+    after = record(after, background);
+    updateCondition(book, background.reports ?? [], background.seed);
+  }
+  return progressMatchday(after, result.index);
+}
+
 export function finish(s: Season, m: Match, mode: Result['mode']): Result {
   const { index, seed, reverse } = next(s);
   if (m.phase !== 'fullTime' || m.options.seed !== seed) throw Error('Unfinished fixture');
@@ -152,6 +246,9 @@ function matchReports(m: Match, team: 0 | 1, s: Season): PlayerReport[] {
   return reportsFor(side, played).map((r) => ({ ...r, care: { physio: staff.physio, coach: staff.coach, ...(load ? { load } : {}) } }));
 }
 export function simulate(s: Season, mode: 'sim' | 'holiday') {
+  const pair = scheduleOf(s)[s.log.length];
+  if (!pair) throw Error('Season complete');
+  if (!pair.includes(0)) return quickFixture(s, s.log.length, conditionAt(s), mode);
   const f = next(s);
   const m = new Match({
     mode: 'match',
@@ -168,23 +265,24 @@ export function simulate(s: Season, mode: 'sim' | 'holiday') {
   return finish(s, m, mode);
 }
 export function rollover(old: Season): Season {
-  if (old.log.length !== 12) throw Error('Finish this season first');
-  // Training first: focused players improve and retrained players step up before the summer's other changes.
+  if (old.log.length !== scheduleOf(old).length) throw Error('Finish this season first');
+  // Retraining steps up before the summer's other changes; ability growth happened each week.
   const s = trainingSummer(old);
   // The summer break heals knocks and fitness and clears card counts; suspensions still carry over.
   const start: ConditionBook = {};
   for (const [uid, c] of Object.entries(conditionAt(s))) if (c.banned > 0) start[uid] = { fitness: 100, injured: 0, banned: c.banned, yellows: 0 };
   const verdict = boardSummer(old);
   const { sides: home, market } = rolloverMarket(s);
-  // Summer: young players grow, then each academy delivers its prospects.
+  // Summer: players get older or retire, then each academy delivers its prospects.
   // Players the managed club lets go become free agents until next summer.
-  let pool: Starter[] = [];
+  const pool: Starter[] = [];
+  const rivalReleases: Starter[] = [];
   let youth = s.youth;
   const sides = home.map((side, i) => {
     // Contracts run down first: the managed club can lose players, the computer clubs renew.
     const aged = ageContracts(side, i === 0 && !s.unemployed);
-    if (i === 0) pool = aged.left;
-    let x = aged.side;
+    if (i === 0) pool.push(...aged.left.map(agePlayer).filter((p): p is Starter => p !== undefined));
+    let x = ageSide(aged.side);
     let prospects = INTAKE_SIZE;
     if (i === 0 && !s.unemployed) {
       // The managed club's players come up through the youth ladder instead of a direct intake.
@@ -196,21 +294,57 @@ export function rollover(old: Season): Season {
     }
     // The formation's roles come from the club's lineup before the summer, which a loan return may have shortened.
     const roles = s.sides.find((o) => o.id === x.id)!.starters.map((p) => p.role);
-    return intake(develop(x, roles, market.staff[x.id].assistant), s.seed, s.year + 1, market.staff[x.id].academy, roles, prospects);
+    const intakeResult = intake(x, s.seed, s.year + 1, market.staff[x.id].academy, roles, prospects);
+    (i === 0 ? pool : rivalReleases).push(...intakeResult.released);
+    return intakeResult.side;
   });
-  // Computer clubs pick up last summer's unsigned free agents; whoever is left is gone for good.
-  const signed = aiSignFree(sides, s.market?.pool ?? [], market.budgets, 0);
-  const lastFinish = standings(s).findIndex((row) => row.i === 0);
+  // Inactive divisions keep their squad identities and get a summer intake as well.
+  const inactive = (s.pyramid?.divisions ?? []).map((division) => {
+    let played = division;
+    for (let week = matchdayCount(s.sides.length); division.clubs.length && week < matchdayCount(division.clubs.length); week++) {
+      played = progressInactiveWeek(s, played, week);
+    }
+    return {
+      ...played,
+      clubs: played.clubs.map((side) => {
+        const staff = market.staff[side.id];
+        const roles = side.starters.map((p) => p.role);
+        const aged = ageSide(ageContracts(side, false).side);
+        const next = intake(aged, s.seed, s.year + 1, staff.academy, roles);
+        rivalReleases.push(...next.released);
+        return next.side;
+      }),
+    };
+  });
+  // Computer clubs can sign the old pool and newly released rivals. Managed-club departures
+  // remain available to the manager through the coming season.
+  const oldPool = (s.market?.pool ?? []).map(agePlayer).filter((p): p is Starter => p !== undefined);
+  const signed = aiSignFree(sides, [...oldPool, ...rivalReleases], market.budgets, 0);
+  const hired = new Set(signed.signed.map((entry) => entry.player.uid));
+  pool.push(...rivalReleases.filter((p) => !hired.has(p.uid)));
+  const table = standings(s);
+  const placement = advanceCareerPyramid(
+    s,
+    signed.sides,
+    inactive,
+    table.map((row) => ({ ...row, id: s.sides[row.i].id })),
+  );
+  const remaining = new Set([...placement.sides.flatMap(squadOf), ...pool].map((p) => p.uid));
+  for (const uid of Object.keys(start)) if (!remaining.has(uid)) delete start[uid];
+  const lastFinish = table.findIndex((row) => row.i === 0);
   return {
     ...s,
-    sides: signed.sides,
+    sides: placement.sides,
+    ...(placement.pyramid ? { pyramid: placement.pyramid, lastTier: s.pyramid!.activeTier } : {}),
+    lastLeagueSize: s.sides.length,
     youth,
     market: { ...market, budgets: signed.budgets, pool },
+    scoutMode: scoutMode(s),
     lastFinish,
     board: verdict.board,
     ...(verdict.sacked ? { unemployed: true, mentality: 'balanced' as const } : {}),
     year: s.year + 1,
-    seed: s.seed + 12,
+    seed: s.seed + scheduleOf(s).length,
     log: [],
     start,
   };

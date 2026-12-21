@@ -13,13 +13,14 @@
  * positions, form and morale, contract and value, and a link to scouting.
  */
 
-import { yearsLeft } from '../../game/contracts';
-import { balance, squadOf, valueOf, wageOf } from '../../game/market';
+import { freeAgents, signFree, signingBonus, yearsLeft } from '../../game/contracts';
+import { askingPrice, balance, bid, loanFee, ovrOf, squadOf, valueOf, wageOf } from '../../game/market';
 import { conditionAt } from '../../game/league';
 import { conditionOf } from '../../game/condition';
 import { ATTRIBUTE_GROUPS, SIX, bestPositions, cardOf, fogged, moodOf } from '../../game/profile';
-import { reportDone, SCOUT_ERROR, toggleShortlist } from '../../game/scouting';
+import { scoutedPotential, scoutedRating, SCOUT_ERROR, toggleShortlist } from '../../game/scouting';
 import { staffOf } from '../../game/market';
+import { abilityOf } from '../../game/playerAbility';
 import { generatedPlayer } from '../../game/generate';
 import { rosterNow } from '../../game/rosterData';
 import { bar, esc, money, Page, ring, roleGroup } from './kit';
@@ -35,19 +36,25 @@ export const playerView = (uid: string): View => ({
   render(box, c) {
     const s = c.s;
     const sideIndex = s.sides.findIndex((x) => squadOf(x).some((p) => p.uid === uid));
-    const p = sideIndex >= 0 ? squadOf(s.sides[sideIndex]).find((q) => q.uid === uid) : undefined;
+    const p = sideIndex >= 0 ? squadOf(s.sides[sideIndex]).find((q) => q.uid === uid) : freeAgents(s).find((q) => q.uid === uid);
     if (!p) {
-      box.textContent = 'This player is no longer at a club in your league.';
+      box.textContent = 'This player is no longer available in your league.';
       return;
     }
     const page = new Page();
     const roster = rosterNow();
-    const member = roster?.players.find((m) => m[0] === uid) ?? c.players.find((m) => m[0] === uid) ?? generatedPlayer(uid, s.sides[sideIndex].name);
+    const free = sideIndex < 0;
+    const club = free ? 'Free agent' : s.sides[sideIndex].name;
+    const member = roster?.players.find((m) => m[0] === uid) ?? c.players.find((m) => m[0] === uid) ?? generatedPlayer(uid, club);
     const own = sideIndex === 0;
-    const scouted = own || reportDone(s, uid);
+    const current = scoutedRating(s, p);
+    const potential = scoutedPotential(s, p);
+    const scouted = current.exact;
+    const age = abilityOf(p).age;
+    const ratingText = (r: typeof current) => (r.exact ? String(r.estimate) : r.low + '–' + r.high);
     const fog = scouted ? 0 : Math.ceil(SCOUT_ERROR[Math.max(0, Math.min(5, staffOf(s, s.sides[0].id).scout))] / 4);
     const card = member ? cardOf(member, roster?.fc?.[uid]) : undefined;
-    const overall = p.ovr ?? card?.overall ?? 50;
+    const overall = ovrOf(p);
     const mood = moodOf(s, uid, overall);
     const cond = conditionOf(conditionAt(s), uid);
     const six = card
@@ -75,21 +82,22 @@ export const playerView = (uid: string): View => ({
     const positions =
       member && roster
         ? bestPositions(member, roster.positions)
-            .map((x) => `<span class="tag">${esc(x.label)} ${x.rating}</span>`)
+            .map((x) => `<span class="tag role-label role-${roleGroup(x.label)}">${esc(x.label)} ${x.rating}</span>`)
             .join(' ')
         : '';
     const listed = (s.market?.shortlist ?? []).includes(uid);
+    const buy = page.btn('Buy ' + money(askingPrice(s, p)), () => void c.deal((old) => bid(old, old.sides[0].id, uid, askingPrice(old, p))), 'primary');
+    const loan = page.btn('Loan ' + money(loanFee(p)), () => void c.deal((old) => bid(old, old.sides[0].id, uid, 0, 'loan')));
     page.mount(
       box,
-      `<div class="report"><div class="grade g${overall >= 80 ? 'A' : overall >= 70 ? 'B' : overall >= 60 ? 'C' : overall >= 50 ? 'D' : 'E'}">${esc(p.role)}</div><div><h2>${esc(p.name)}</h2><p class="dim">${esc(member?.[4] ?? s.sides[sideIndex].name)}${member ? ' · ' + esc(member[2]) : ''} ${positions}</p></div><div class="ovr big">${scouted ? overall : '~' + overall}</div></div>
+      `<div class="report"><div class="grade position-badge role-${roleGroup(p.role)}">${esc(p.role)}</div><div><h2>${esc(p.name)}</h2><p class="dim">${esc(free ? 'Free agent' : (member?.[4] ?? club))}${member ? ' · ' + esc(member[2]) : ''} ${positions}</p></div><div class="ovr big">${ratingText(current)}</div></div>
+      <div class="stats-row"><div class="stat"><span>Age</span><b>${age}</b></div><div class="stat"><span>Current ability</span><b>${ratingText(current)}</b></div><div class="stat"><span>Potential ability</span><b>${ratingText(potential)}</b></div></div>
       ${six}
-      <div class="stats-row"><div class="stat"><span>Today's rating</span><b>${mood.today}</b></div><div class="stat"><span>Form</span><b>${mood.form}</b>${bar(mood.form)}</div><div class="stat"><span>Morale</span><b>${mood.morale}</b>${bar(mood.morale)}</div><div class="stat"><span>Fitness</span>${ring(cond.fitness, 'Fitness')}</div></div>
-      <div class="stats-row"><div class="stat"><span>Value</span><b>${money(valueOf(p))}</b></div><div class="stat"><span>Wage</span><b>${money(wageOf(p))}</b></div><div class="stat"><span>Contract</span><b>${yearsLeft(p)} yr</b></div>${own ? `<div class="stat"><span>Budget</span><b>${money(balance(s, s.sides[0].id))}</b></div>` : ''}</div>
+      <div class="stats-row"><div class="stat"><span>Today's rating</span><b>${scouted ? mood.today : fogged(mood.today, Math.max(1, current.high - current.low), 99).low + '–' + fogged(mood.today, Math.max(1, current.high - current.low), 99).high}</b></div><div class="stat"><span>Form</span><b>${mood.form}</b>${bar(mood.form)}</div><div class="stat"><span>Morale</span><b>${mood.morale}</b>${bar(mood.morale)}</div><div class="stat"><span>Fitness</span>${ring(cond.fitness, 'Fitness')}</div></div>
+      <div class="stats-row"><div class="stat"><span>Value</span><b>${money(valueOf(p))}</b></div><div class="stat"><span>Wage</span><b>${money(wageOf(free ? { ...p, years: 3 } : p))}</b></div><div class="stat"><span>Contract</span><b>${free ? 'Free agent' : yearsLeft(p) + ' yr'}</b></div>${own ? `<div class="stat"><span>Budget</span><b>${money(balance(s, s.sides[0].id))}</b></div>` : ''}</div>
       ${fog ? '<p class="dim">Attributes are shown as ranges because this player has not been scouted yet.</p>' : ''}
       <div class="attr-grid">${attrs}</div>
-      <p class="actions">${own ? '' : page.btn('Scout report', () => c.open(reportView(uid)), 'primary')}${own ? '' : page.btn(listed ? 'Take off shortlist' : 'Add to shortlist', () => void c.edit((old) => toggleShortlist(old, uid)))}</p>`,
+      <p class="actions">${free ? page.btn('Sign ' + money(signingBonus(p)), () => void c.deal((old) => signFree(old, uid)), 'primary') : own ? '' : buy + loan + page.btn('Scout report', () => c.open(reportView(uid))) + page.btn(listed ? 'Take off shortlist' : 'Add to shortlist', () => void c.edit((old) => toggleShortlist(old, uid)))}</p>`,
     );
   },
 });
-
-void roleGroup;

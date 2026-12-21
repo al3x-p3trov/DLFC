@@ -145,7 +145,7 @@ export function generatedName(seed: number, taken: ReadonlySet<string>): string 
 }
 
 /** `count` generated clubs of one tier in a country, keyed like roster clubs: `country / division / club`. */
-export function generatedLeague(country: string, tier: Tier, seed: number, count = 6, taken: ReadonlySet<string> = new Set()): Map<string, Member[]> {
+export function generatedLeague(country: string, tier: Tier, seed: number, count = 16, taken: ReadonlySet<string> = new Set()): Map<string, Member[]> {
   const out = new Map<string, Member[]>();
   const names = new Set(taken);
   for (let i = 0; i < count; i++) {
@@ -172,7 +172,7 @@ export function createdLeague(spec: ClubSpec, seed: number): { key: string; club
   const homeSeed = hash(seed, name, 'home') % 1_000_000_000;
   const key = `${spec.country} / ${tierName(spec.tier)} / ${name}`;
   const clubs = new Map<string, Member[]>([[key, generatedSquad(name, spec.country, spec.tier, homeSeed)]]);
-  for (const [k, v] of generatedLeague(spec.country, spec.tier, seed, 5, new Set([name]))) clubs.set(k, v);
+  for (const [k, v] of generatedLeague(spec.country, spec.tier, seed, 15, new Set([name]))) clubs.set(k, v);
   return { key, clubs };
 }
 

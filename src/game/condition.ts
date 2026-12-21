@@ -108,9 +108,13 @@ export function fitnessAfter(fitness: number, minutes: number): number {
  * @returns a new book; the input is not changed
  */
 export function applyReport(book: ConditionBook, reports: PlayerReport[], seed: number): ConditionBook {
-  const out: ConditionBook = { ...book };
+  return updateCondition({ ...book }, reports, seed);
+}
+
+/** Advance a condition book owned by the caller, avoiding a full league-wide copy for each fixture. */
+export function updateCondition(out: ConditionBook, reports: PlayerReport[], seed: number): ConditionBook {
   for (const r of reports) {
-    const before = conditionOf(book, r.uid);
+    const before = conditionOf(out, r.uid);
     const after: Condition = { ...before };
     const physio = Math.max(0, Math.min(5, r.care?.physio ?? 0)),
       coach = Math.max(0, Math.min(5, r.care?.coach ?? 0)),
@@ -169,7 +173,9 @@ const clampRange = (n: number) => Math.max(0.8, Math.min(1.2, n));
 export function adjust(p: Starter, c: Condition, mentality: Mentality): Starter {
   const f = fitnessEffect(c.fitness),
     m = mentalityEffect(mentality, p.role);
-  return { ...p, speed: clampRange(p.speed * f.speed * m.speed), drain: clampRange(p.drain * f.drain * m.drain) };
+  // Current ability gives a small, bounded live-match effect alongside the roster's pace and stamina.
+  const ability = ((p.current ?? p.ovr ?? 50) - 50) / 100;
+  return { ...p, speed: clampRange(p.speed * f.speed * m.speed * (1 + ability * 0.08)), drain: clampRange(p.drain * f.drain * m.drain * (1 - ability * 0.1)) };
 }
 
 /**

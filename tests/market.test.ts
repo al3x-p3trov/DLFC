@@ -18,9 +18,12 @@ import {
   dealsDone,
   loanFee,
   MAX_DEALS,
+  MAX_SQUAD_SIZE,
+  limitSquad,
   sell,
   squadOf,
   staffOf,
+  startingBudget,
   upgradeCost,
   upgradeStaff,
   valueOf,
@@ -29,6 +32,7 @@ import {
   type Market,
   aiTransfers,
 } from '../src/game/market';
+import { withClubTier } from '../src/game/playerAbility';
 import { applyReport } from '../src/game/condition';
 import { createSeason, next, record, rollover, simulate, type Season } from '../src/game/league';
 import { validateSave } from '../src/game/leagueSave';
@@ -67,7 +71,76 @@ const ok = (r: BidResult) => {
   return r.season;
 };
 
+describe('registration limit', () => {
+  it('caps every starting squad, retains role cover and puts the lowest players into the free-agent pool', () => {
+    const big = club('Big', 0, 10, 48);
+    const all = [big, club('Another', 1, 12, 45), club('Third', 2, 14), club('Fourth', 3, 10)];
+    const s = createSeason(all, '11v11', 9);
+    expect(s.sides.map((side) => squadOf(side).length)).toEqual([40, 40, 18, 18]);
+    expect(s.market?.pool).toHaveLength(13);
+    const limited = limitSquad(big);
+    expect(limited.side.starters.map((p) => p.role)).toEqual(big.starters.map((p) => p.role));
+    expect(Math.max(...limited.released.map((p) => p.ovr!))).toBeLessThanOrEqual(Math.min(...limited.side.bench.map((p) => p.ovr!)));
+    expect(() => validateSave(JSON.parse(JSON.stringify(s)))).not.toThrow();
+  });
+
+  it('recruits released players into computer clubs at rollover without overfilling their squads', () => {
+    let s = createSeason([club('Big', 0, 17, 48), club('Another', 1, 7), club('Third', 2, 8), club('Fourth', 3, 6)], '11v11', 9);
+    const released = new Set(s.market!.pool!.map((p) => p.uid));
+    s = { ...s, market: { ...s.market!, budgets: Object.fromEntries(s.sides.map((side) => [side.id, 500_000])) } };
+    for (let i = 0; i < 12; i++) s = record(s, { index: i, seed: s.seed + i, mode: 'sim', score: [0, 0], goals: [] });
+    const after = rollover(s);
+    expect(after.sides.slice(1).some((side) => squadOf(side).some((p) => released.has(p.uid)))).toBe(true);
+    expect(after.sides.every((side) => squadOf(side).length <= MAX_SQUAD_SIZE)).toBe(true);
+    expect(() => validateSave(JSON.parse(JSON.stringify(after)))).not.toThrow();
+  });
+
+  it('releases the weakest reserve after a signing and retains his earlier match reports', () => {
+    let s = createSeason([club('Big', 0, 10, 40), club('Another', 1, 15, 20), club('Third', 2, 14), club('Fourth', 3, 10)], '11v11', 9);
+    const candidate = s.sides[1].bench.find((p) => p.role === 'MID')!;
+    const before = limitSquad({ ...s.sides[0], bench: [...s.sides[0].bench, candidate] }).released[0];
+    const f = next(s);
+    s = record(s, { index: f.index, seed: f.seed, mode: 'sim', score: [0, 0], goals: [], reports: [{ uid: before.uid, minutes: 0, yellow: 0, red: false }] });
+    s = { ...s, market: { ...s.market!, budgets: { ...s.market!.budgets, [s.sides[0].id]: askingPrice(s, candidate) + 10_000 } } };
+    const signed = ok(bid(s, s.sides[0].id, candidate.uid, askingPrice(s, candidate)));
+    expect(squadOf(signed.sides[0])).toHaveLength(MAX_SQUAD_SIZE);
+    expect(signed.market?.pool?.some((p) => p.uid === before.uid)).toBe(true);
+    expect(() => validateSave(JSON.parse(JSON.stringify(signed)))).not.toThrow();
+  });
+});
+
 describe('prices', () => {
+  it('pins the realistic top-flight value bands and adjusts wages, age, potential and tier', () => {
+    const player = (current: number, age = 24, potential = current, leagueTier = 1): Starter => ({
+      uid: 'price',
+      name: 'Price',
+      role: 'MID',
+      speed: 1,
+      drain: 1,
+      current,
+      ovr: current,
+      age,
+      potential,
+      leagueTier,
+      years: 3,
+    });
+    const good = valueOf(player(65));
+    const elite = valueOf(player(80));
+    const star = valueOf(player(90));
+    expect(good).toBeGreaterThanOrEqual(3000);
+    expect(good).toBeLessThanOrEqual(8000);
+    expect(elite).toBeGreaterThanOrEqual(40000);
+    expect(elite).toBeLessThanOrEqual(70000);
+    expect(star).toBeGreaterThan(120000);
+    expect(valueOf(player(65, 20, 85))).toBeGreaterThan(valueOf(player(65, 20, 65)));
+    expect(valueOf(player(65, 35))).toBeLessThan(good);
+    expect(valueOf({ ...player(65), role: 'GK' })).toBeLessThan(good);
+    expect(valueOf(player(65, 24, 65, 3))).toBeLessThan(good);
+    expect(wageOf(player(80))).toBeGreaterThan(wageOf(player(65)));
+    const side = fresh().sides[0];
+    expect(startingBudget(withClubTier(side, 1))).toBeGreaterThan(startingBudget(withClubTier(side, 5)));
+  });
+
   it('rise steeply with rating and are repeatable', () => {
     const s = fresh();
     const [weak, strong] = [squadOf(s.sides[3])[1], squadOf(s.sides[2])[1]];
@@ -98,6 +171,7 @@ describe('transfers', () => {
   it('puts a better signing straight into the XI and replaces a sold starter', () => {
     let s: Season = fresh();
     const star = s.sides[2].starters.find((p) => p.role === 'FWD')!;
+    s = { ...s, market: { ...s.market!, budgets: { ...s.market!.budgets, [buyer()]: askingPrice(s, star) + 10_000 } } };
     s = ok(bid(s, buyer(), star.uid, askingPrice(s, star)));
     expect(s.sides[0].starters.map((p) => p.uid)).toContain(star.uid);
     expect(s.sides[2].starters.some((p) => p.uid === star.uid)).toBe(false);

@@ -75,6 +75,10 @@ Achievements (`src/game/achievements.ts`) are pure conditions over the record, a
 
 Covered by `tests/progress.test.ts` (round trip, every rejection case, both resets, blocked storage, damaged data) and `tests/storage.test.ts`.
 
+## Club career
+
+The career is held separately in IndexedDB (`dreamfc-league`, object store `seasons`, record `active`). Version 2 saves use a compact result log and one dictionary of player IDs; the game reconstructs the readable result objects on load. The backup file from My profile uses the same representation. Version 1 careers are refused with a message, and the player must explicitly confirm replacing the old save.
+
 ## Planned additions
 
 - **Tournament record** `tournament-v1` ([tournament plan](../gameplay/tournament-plan.md)), following the same rules and included in export and reset automatically once it's in `STORAGE_KEYS` and the save file.

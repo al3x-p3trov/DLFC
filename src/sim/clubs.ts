@@ -68,7 +68,26 @@ export class RosterStore {
 /** `ovr` is the club-game strength, 20 to 99, from the player's best attributes; saves from before the market lack it. */
 /** `years` is the seasons left on the contract; absent in saves from before contracts. */
 /** `growth` is the number of summers a young player has left to improve; absent for established players. */
-export type Starter = { uid: string; name: string; role: Role; speed: number; drain: number; ovr?: number; growth?: number; years?: number };
+export type Starter = {
+  uid: string;
+  name: string;
+  role: Role;
+  speed: number;
+  drain: number;
+  ovr?: number;
+  growth?: number;
+  years?: number;
+  /** Generated career age in years. */
+  age?: number;
+  /** Current career ability, 1 to 99; ovr is retained as a compatible mirror. */
+  current?: number;
+  /** Generated potential ceiling, at least current ability, at most 99. */
+  potential?: number;
+  /** Fractional progress towards the next ability point, between -1 and 1. */
+  development?: number;
+  /** Division tier used to value the player's registration; free agents keep their previous tier. */
+  leagueTier?: number;
+};
 /** Strength from the mean of the player's fifteen best attributes (1 to 20 each), scaled to 20 to 99. */
 export function strength(p: Member): number {
   const best = [...p[6]].sort((a, b) => b - a).slice(0, 15);
@@ -81,7 +100,23 @@ export function profile(p: Member) {
 /** `formation` indexes `FORMATIONS[format]`; absent means the default (index 1, 4-4-2 in 11v11). */
 /** Players a manager has named for set pieces, by uid. A named player who is not on the pitch is ignored. */
 export type Takers = { penalty?: string; freeKick?: string; corner?: string };
-export type ClubSide = { name: string; id: string; short: string; bench: Starter[]; starters: Starter[]; formation?: number; takers?: Takers };
+export type ClubSide = {
+  name: string;
+  id: string;
+  short: string;
+  bench: Starter[];
+  starters: Starter[];
+  formation?: number;
+  takers?: Takers;
+  /** Name of the ground, set when a career starts. */
+  stadiumName?: string;
+  /** Whether this is an affiliated reserve side, ineligible for promotion to the top flight. */
+  reserve?: boolean;
+  /** Price of a standard ticket in game currency units. */
+  ticketPrice?: number;
+  /** Current division tier, independent of the original club ID. */
+  leagueTier?: number;
+};
 export type Fixture = [ClubSide, ClubSide];
 const lanes: Record<Role, number[]> = { GK: [0], DEF: [1, 2, 3, 4, 13, 14], MID: [5, 6, 7, 8, 9, 10, 11], FWD: [12, 9, 11] };
 export function selectSide(pool: Member[], format: MatchFormat): ClubSide {
@@ -100,6 +135,7 @@ export function selectSide(pool: Member[], format: MatchFormat): ClubSide {
   const name = pool[0][4];
   return {
     name,
+    ...(pool.every((p) => p[8][1] !== '0') ? { reserve: true } : {}),
     short:
       name
         .toUpperCase()

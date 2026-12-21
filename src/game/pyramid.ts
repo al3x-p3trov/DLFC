@@ -18,7 +18,7 @@
  * is an assumption that the stronger division sits higher), and runs a whole season of league
  * matches that the player is not playing. Results come from a seeded Poisson goal model of
  * club strength, so a season is repeatable. The 3D match engine is only used for matches the
- * player plays or simulates in the four-club season.
+ * player plays or simulates in the managed league season.
  *
  * Read next: {@link buildPyramids}, {@link playSeason}, {@link promoteAndRelegate}.
  */
@@ -62,7 +62,7 @@ function clubStrength(players: Member[]): number {
 
 /**
  * Group a roster into one pyramid per country. Club ids match `selectSide`, so a club picked in the
- * pyramid is the same club the four-club season builds. Divisions with a single club are dropped:
+ * pyramid is the same club the managed league season builds. Divisions with a single club are dropped:
  * a league needs rivals. Returns the pyramids and the names of clubs left out for short squads.
  */
 export function buildPyramids(players: Member[]): { pyramids: Pyramid[]; excluded: string[] } {
@@ -259,15 +259,18 @@ export function promoteAndRelegate(
 ): { pyramid: Pyramid; promoted: CountrySeason['promoted']; relegated: CountrySeason['relegated'] } {
   const order = pyramid.divisions.map((d) => tables[d.name].map((r) => d.clubs.find((c) => c.id === r.id)!));
   // k[t] clubs swap between tier t and tier t + 1 (0-based), decided before anything moves.
-  const k = pyramid.divisions
-    .slice(0, -1)
-    .map((d, t) => movers(d, pyramid.divisions[t + 1], t === 0 ? pyramid.country : undefined) + (t === 0 && hasPlayoff(pyramid) ? 1 : 0));
+  const automatic = pyramid.divisions.slice(0, -1).map((d, t) => movers(d, pyramid.divisions[t + 1], t === 0 ? pyramid.country : undefined));
+  // A reserve-heavy second tier must not promote a side that is simultaneously being relegated.
+  const secondTierEligible = (pyramid.divisions.length > 1 ? order[1].slice(0, order[1].length - (automatic[1] ?? 0)) : []).filter((c) => !c.reserve);
+  if (automatic.length) automatic[0] = Math.min(automatic[0], secondTierEligible.length);
+  const playoffAvailable = hasPlayoff(pyramid) && secondTierEligible.length >= automatic[0] + PLAYOFF_SIZE;
+  const k = automatic.map((n, t) => n + (t === 0 && playoffAvailable ? 1 : 0));
   const promoted: CountrySeason['promoted'] = [],
     relegated: CountrySeason['relegated'] = [];
   // Promotion goes to the best clubs of the lower tier that are allowed in: reserve sides cannot enter the top flight.
   const ups = k.map((n, t) => {
-    const eligible = order[t + 1].filter((c) => !(t === 0 && c.reserve));
-    if (t === 0 && hasPlayoff(pyramid))
+    const eligible = t === 0 ? secondTierEligible : order[t + 1];
+    if (t === 0 && playoffAvailable)
       return [...eligible.slice(0, n - 1), playoff(eligible.slice(n - 1, n - 1 + PLAYOFF_SIZE), hash(seed, pyramid.country, 'playoff'))];
     return eligible.slice(0, n);
   });
@@ -275,7 +278,7 @@ export function promoteAndRelegate(
   // Relegation playoff: the club just above the drop meets the best eligible club left below the promotion places.
   if (hasRelegationPlayoff(pyramid)) {
     const defender = order[0][order[0].length - k[0] - 1];
-    const challenger = order[1].filter((c) => !c.reserve && !ups[0].includes(c))[0];
+    const challenger = secondTierEligible.find((c) => !ups[0].includes(c));
     if (defender && challenger && meetOver(defender, challenger, hash(seed, pyramid.country, 'relegation'), 'tie', 2) === challenger) {
       ups[0] = [...ups[0], challenger];
       downs[0] = [defender, ...downs[0]];

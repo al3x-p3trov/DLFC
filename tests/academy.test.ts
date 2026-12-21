@@ -10,7 +10,8 @@
 
 import { describe, it, expect } from 'vitest';
 import { intakeSize } from '../src/game/youth';
-import { develop, GROWTH_PER_SEASON, GROWTH_SEASONS, intake, INTAKE_SIZE, MAX_SQUAD, prospect } from '../src/game/academy';
+import { progressPlayer, trainingQuality } from '../src/game/playerProgression';
+import { intake, INTAKE_SIZE, MAX_SQUAD, prospect } from '../src/game/academy';
 import { askingPrice, balance, bid, fixtureNet, squadOf, staffOf, upgradeStaff } from '../src/game/market';
 import { changeClub, jobOffers, resign } from '../src/game/jobs';
 import { createSeason, next, record, rollover, type Season } from '../src/game/league';
@@ -43,26 +44,28 @@ describe('prospects', () => {
     expect(prospect(1, 'c', 2, 0, 3).uid).toMatch(/^y2-\d+-0$/);
   });
   it('join the squad, with unique ids, and old squads are released down to the maximum', () => {
-    const side = club('Big', 9, 24);
-    const after = intake(side, 7, 2, 2);
+    const side = club('Big', 9, 40);
+    const { side: after, released } = intake(side, 7, 2, 2);
+    expect(released).toHaveLength(INTAKE_SIZE);
     expect(squadOf(after)).toHaveLength(MAX_SQUAD);
     expect(new Set(squadOf(after).map((p) => p.uid)).size).toBe(MAX_SQUAD);
-    expect(squadOf(after).filter((p) => p.growth).length).toBeLessThanOrEqual(INTAKE_SIZE);
-    const small = intake(club('Small', 8, 16), 7, 2, 2);
+    expect(squadOf(after).filter((p) => p.uid.startsWith('y2-')).length).toBeLessThanOrEqual(INTAKE_SIZE);
+    const small = intake(club('Small', 8, 16), 7, 2, 2).side;
     expect(squadOf(small)).toHaveLength(16 + INTAKE_SIZE);
     expect(after.starters.map((p) => p.role)).toEqual(side.starters.map((p) => p.role));
   });
 });
 
 describe('growth', () => {
-  it('improves young players for three summers and then stops', () => {
-    let side = intake(club('A', 1), 1, 2, 3);
-    const youth = squadOf(side).find((p) => p.growth)!;
+  it('develops a young academy player each week without exceeding his potential', () => {
+    const side = intake(club('A', 1), 1, 2, 3).side;
+    const youth = squadOf(side).find((p) => p.uid.startsWith('y2-'))!;
     const start = youth.ovr!;
-    for (let i = 0; i < GROWTH_SEASONS + 2; i++) side = develop(side);
-    const grown = squadOf(side).find((p) => p.uid === youth.uid)!;
-    expect(grown.ovr).toBe(start + GROWTH_SEASONS * GROWTH_PER_SEASON);
-    expect(grown.growth).toBe(0);
+    let grown = youth;
+    for (let i = 0; i < 160; i++) grown = progressPlayer(grown, 90);
+    expect(grown.ovr).toBeGreaterThan(start);
+    expect(grown.current).toBe(youth.potential);
+    expect(grown.ovr).toBe(grown.current);
   });
 });
 
@@ -136,15 +139,16 @@ describe('long careers', () => {
 });
 
 describe('assistant manager', () => {
-  it('adds growth to young players from level 3 and level 5', () => {
-    const young = { ...season().sides[0] };
-    const starters = young.starters.map((p, i) => (i === 3 ? { ...p, ovr: 40, growth: 3 } : p));
-    const side = { ...young, starters };
-    const uid = starters[3].uid;
-    const at = (level: number) => squadOf(develop(side, undefined, level)).find((p) => p.uid === uid)!.ovr;
-    expect(at(1)).toBe(40 + GROWTH_PER_SEASON);
-    expect(at(2)).toBe(40 + GROWTH_PER_SEASON);
-    expect(at(3)).toBe(40 + GROWTH_PER_SEASON + 1);
-    expect(at(5)).toBe(40 + GROWTH_PER_SEASON + 2);
+  it('increases weekly development from level 3 and level 5', () => {
+    const base = season().sides[0].starters[3];
+    const player = { ...base, age: 18, current: 40, ovr: 40, potential: 80 };
+    const at = (level: number) => {
+      let trained: typeof base = player;
+      for (let i = 0; i < 30; i++) trained = progressPlayer(trained, 90, trainingQuality(1, level));
+      return trained.current! + (trained.development ?? 0);
+    };
+    expect(at(1)).toBe(at(2));
+    expect(at(3)).toBeGreaterThan(at(1));
+    expect(at(5)).toBeGreaterThan(at(3));
   });
 });

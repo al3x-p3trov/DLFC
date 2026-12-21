@@ -26,7 +26,8 @@
 
 import type { ClubSide, Starter } from '../sim/clubs';
 import { hash } from './condition';
-import { schedule } from './fixtures';
+import { abilityOf, currentAbility, initializeAbility, validAbility } from './playerAbility';
+import { elapsedMatchdays, scheduleOf } from './fixtures';
 import type { Season } from './league';
 import type { Training } from './training';
 
@@ -34,6 +35,10 @@ import type { Training } from './training';
 export const MAX_DEALS = 4;
 /** A club must keep at least this many players. */
 export const MIN_SQUAD = 14;
+/** Every club may register at most forty players. */
+export const MAX_SQUAD_SIZE = 40;
+/** Safety bound covering the bundled roster and generated free agents. */
+const MAX_FREE_AGENTS = 25_000;
 /** Highest staff level. */
 export const MAX_STAFF_LEVEL = 5;
 
@@ -65,6 +70,8 @@ export interface Deal {
   fee: number;
   /** Fixtures already played when the deal was struck. */
   round: number;
+  /** Matchdays promised at the start of a scouting assignment. Absent in older saves. */
+  watchLength?: number;
 }
 
 /** Deal kinds where the club only spends money and nobody else is paid. */
@@ -97,21 +104,36 @@ export interface Market {
   heads?: Partial<Record<StaffRole, Head>>;
   /** Players the manager is watching, as uids (see `scouting.ts`). */
   shortlist?: string[];
-  /** How scouting works: normal (default), fast (one fixture per watch) or complete (every player already scouted). */
+  /** Legacy scouting setting; new saves store it on Season. */
   scoutMode?: 'normal' | 'fast' | 'complete';
   /** The managed club's training plan (see `training.ts`). */
   training?: Training;
-  /** Free agents: players whose contracts ended at the managed club last summer. They can be re-signed until the next summer. */
+  /** Free agents from expired contracts and squad-limit releases across the league. */
   pool?: Starter[];
 }
 
-/** Rating used when a squad was saved before ratings existed. */
-const DEFAULT_OVR = 50;
-export const ovrOf = (p: Starter): number => p.ovr ?? DEFAULT_OVR;
+/** Current ability under the existing overall-rating API. */
+export const ovrOf = currentAbility;
 
-/** Market value in k: about 5m at 40, 26m at 60 and 82m at 80, rising steeply for stars. */
+/** Market value in k, calibrated around 5m at 65 CA, 50m at 80 CA and 150m at 90 CA. */
 export function valueOf(p: Starter): number {
-  return Math.round(((ovrOf(p) / 10) ** 4 * 20) / 10) * 10;
+  const a = abilityOf(p);
+  // Elite values still rise steeply, but the rate eases above 80 to stay within realistic game prices.
+  const base = 5000 * Math.exp((Math.min(15, a.current - 65) * Math.log(10)) / 15 + (Math.max(0, a.current - 80) * Math.log(3)) / 10);
+  const age =
+    a.age < 20
+      ? 0.72 + (a.age - 16) * 0.07
+      : a.age <= 27
+        ? 1
+        : a.age <= 30
+          ? 1 - (a.age - 27) * 0.12
+          : a.age <= 34
+            ? 0.64 - (a.age - 30) * 0.09
+            : Math.max(0.08, 0.28 - (a.age - 34) * 0.04);
+  const potential = 1 + Math.max(0, a.potential - a.current) * (a.age < 23 ? 0.015 : a.age <= 27 ? 0.008 : 0);
+  const position = { GK: 0.8, DEF: 0.95, MID: 1, FWD: 1.1 }[p.role];
+  const tier = [1, 0.65, 0.42, 0.28, 0.18][(p.leagueTier ?? 1) - 1] ?? 1;
+  return Math.max(1, Math.round(base * age * potential * position * tier));
 }
 /** Seasons left on a player's contract. Players without a stored value get a repeatable 1 to 4. */
 export const yearsLeft = (p: Starter): number => p.years ?? 1 + (hash(0, p.uid, 'years') % 4);
@@ -120,7 +142,7 @@ export const yearsLeft = (p: Starter): number => p.years ?? 1 + (hash(0, p.uid, 
  * Weekly wage in k: a small fraction of value, scaled by the contract. Security costs money, so a
  * player on a five-year deal earns about 21% more than one in his last year (0.95 to 1.15 of the base).
  */
-export const wageOf = (p: Starter): number => Math.max(1, Math.round((valueOf(p) / 400) * (0.9 + 0.05 * yearsLeft(p))));
+export const wageOf = (p: Starter): number => Math.max(0.1, Math.round((valueOf(p) / 400) * (0.9 + 0.05 * yearsLeft(p)) * 10) / 10);
 /** Weekly cost in k of a staff member of this level. */
 export const staffWage = (level: number): number => level * 40;
 /** Fee in k to raise a department to `level`. */
@@ -136,9 +158,12 @@ export function roleNeeds(side: ClubSide): Record<Starter['role'], number> {
 /** Everyone a club has, starters first. */
 export const squadOf = (side: ClubSide): Starter[] => [...side.starters, ...side.bench];
 
-/** Starting budget: a quarter of the squad's value, so deals are meaningful but bounded. */
+/** Starting budget in k, scaled to the club's division and the value of its registered squad. */
 export function startingBudget(side: ClubSide): number {
-  return Math.round(squadOf(side).reduce((sum, p) => sum + valueOf(p), 0) * 0.25);
+  const tier = Math.max(1, Math.min(5, side.leagueTier ?? 1));
+  const share = [0.25, 0.22, 0.2, 0.18, 0.15][tier - 1];
+  const floor = [1000, 500, 300, 150, 100][tier - 1];
+  return Math.max(floor, Math.round(squadOf(side).reduce((sum, p) => sum + valueOf(p), 0) * share));
 }
 
 /** A fresh market for the season's clubs. */
@@ -157,14 +182,15 @@ export function marketOf(s: Season): Market {
   return s.market ?? createMarket(s.sides);
 }
 
-/** Fixtures a stadium extension takes to build; it earns nothing until it is finished. */
-export const BUILD_FIXTURES = 4;
+/** Matchdays a stadium extension takes to build; it earns nothing until it is finished. */
+export const BUILD_MATCHDAYS = 4;
 
-/** Fixtures left before the club's stadium extension opens, or 0 when none is under way. */
+/** Matchdays left before the club's stadium extension opens, or 0 when none is under way. */
 export function stadiumWork(s: Season, clubId: string): number {
   const m = marketOf(s);
   let left = 0;
-  for (const d of m.deals) if (d.kind === 'staff' && d.uid === 'stadium' && d.to === clubId) left = Math.max(left, d.round + BUILD_FIXTURES - s.log.length);
+  for (const d of m.deals)
+    if (d.kind === 'staff' && d.uid === 'stadium' && d.to === clubId) left = Math.max(left, BUILD_MATCHDAYS - elapsedMatchdays(s, d.round));
   return Math.max(0, left);
 }
 
@@ -182,7 +208,7 @@ export function staffOf(s: Season, clubId: string, settled = false): Staff {
       continue;
     }
     if (d.kind !== 'staff' || d.to !== clubId) continue;
-    if (d.uid === 'stadium' && !settled && s.log.length < d.round + BUILD_FIXTURES) continue;
+    if (d.uid === 'stadium' && !settled && elapsedMatchdays(s, d.round) < BUILD_MATCHDAYS) continue;
     staff[d.uid as StaffRole] = Math.min(MAX_STAFF_LEVEL, staff[d.uid as StaffRole] + 1);
   }
   return staff;
@@ -210,6 +236,7 @@ export function balance(s: Season, clubId: string): number {
   const idx = s.sides.findIndex((x) => x.id === clubId);
   if (idx < 0) throw Error('Unknown club');
   let total = m.budgets[clubId] ?? 0;
+  const schedule = scheduleOf(s);
   for (const r of s.log) {
     const pair: readonly number[] = schedule[r.index];
     const at = pair.indexOf(idx);
@@ -259,6 +286,45 @@ export function bestXI(side: ClubSide, squad: Starter[] = squadOf(side), roles: 
   return tidyTakers({ ...side, starters, bench: pool.sort((a, b) => ovrOf(b) - ovrOf(a)) });
 }
 
+/** Free-agent representation, without a running club contract. */
+export const freeAgentOf = (p: Starter): Starter => ({ ...initializeAbility(p), years: 0 });
+
+/**
+ * Release the weakest players above the registration limit, preserving the current formation's
+ * role cover and any borrowed players who must return to their parent clubs.
+ */
+export function limitSquad(side: ClubSide, protectedUids: ReadonlySet<string> = new Set()): { side: ClubSide; released: Starter[] } {
+  const squad = squadOf(side);
+  if (squad.length <= MAX_SQUAD_SIZE) return { side, released: [] };
+  const needs = roleNeeds(side);
+  const counts = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+  for (const p of squad) counts[p.role]++;
+  const released: Starter[] = [];
+  for (const p of [...squad].sort((a, b) => ovrOf(a) - ovrOf(b) || a.uid.localeCompare(b.uid))) {
+    if (squad.length - released.length <= MAX_SQUAD_SIZE) break;
+    if (protectedUids.has(p.uid) || counts[p.role] <= needs[p.role]) continue;
+    counts[p.role]--;
+    released.push(freeAgentOf(p));
+  }
+  if (squad.length - released.length > MAX_SQUAD_SIZE) throw Error('Cannot register this squad within the 40-player limit.');
+  const removed = new Set(released.map((p) => p.uid));
+  return {
+    side: bestXI(
+      side,
+      squad.filter((p) => !removed.has(p.uid)),
+    ),
+    released,
+  };
+}
+
+/** Borrowed players may only leave when their loan returns to its owner at rollover. */
+export const borrowedUids = (s: Season, clubId: string): Set<string> =>
+  new Set(
+    marketOf(s)
+      .deals.filter((d) => d.kind === 'loan' && d.to === clubId)
+      .map((d) => d.uid),
+  );
+
 /** Drop set-piece takers who are no longer at the club, so a sale or release never leaves a dangling choice. */
 export function tidyTakers(side: ClubSide): ClubSide {
   if (!side.takers) return side;
@@ -292,6 +358,8 @@ export function bid(s: Season, buyerId: string, uid: string, fee: number, kind: 
   if (buyer < 0 || seller < 0) return { ok: false, reason: 'Unknown club or player.' };
   if (buyer === seller) return { ok: false, reason: 'The player is already at your club.' };
   const player = squadOf(s.sides[seller]).find((p) => p.uid === uid)!;
+  const market = marketOf(s);
+  if (borrowedUids(s, s.sides[seller].id).has(uid)) return { ok: false, reason: 'A borrowed player must return to his parent club.' };
   const price = kind === 'loan' ? loanFee(player) : Math.round(fee);
   if (!Number.isFinite(price) || price < 0) return { ok: false, reason: 'Enter a valid fee.' };
   if (dealsDone(s, buyerId) >= MAX_DEALS || dealsDone(s, s.sides[seller].id) >= MAX_DEALS)
@@ -307,17 +375,27 @@ export function bid(s: Season, buyerId: string, uid: string, fee: number, kind: 
     if (price < ask * 0.9) return { ok: false, reason: 'Offer rejected.' };
     if (price < ask) return { ok: false, reason: 'They want ' + ask + 'k.', counter: ask };
   }
+  const protectedUids = borrowedUids(s, buyerId);
+  if (kind === 'loan') protectedUids.add(uid);
+  const limited = limitSquad(bestXI(s.sides[buyer], [...squadOf(s.sides[buyer]), { ...player, leagueTier: s.sides[buyer].leagueTier ?? 1 }]), protectedUids);
+  if (limited.released.some((p) => p.uid === uid)) return { ok: false, reason: 'The squad is full and this player would be released.' };
   const sides = s.sides.map((x, i) => {
     if (i === seller) return without(x, uid);
-    if (i === buyer) return bestXI(x, [...squadOf(x), player]);
+    if (i === buyer) return limited.side;
     return x;
   });
-  const market = marketOf(s);
+  const pool = limited.released.length ? [...(market.pool ?? []), ...limited.released] : market.pool;
   const deal: Deal = { kind, uid, from: s.sides[seller].id, to: buyerId, fee: price, round: s.log.length };
   return {
     ok: true,
-    season: { ...s, sides, market: { ...market, deals: [...market.deals, deal] } },
-    message: (kind === 'loan' ? 'Loaned ' : 'Signed ') + player.name + ' for ' + price + 'k.',
+    season: { ...s, sides, market: { ...market, ...(pool ? { pool } : {}), deals: [...market.deals, deal] } },
+    message:
+      (kind === 'loan' ? 'Loaned ' : 'Signed ') +
+      player.name +
+      ' for ' +
+      price +
+      'k.' +
+      (limited.released.length ? ' Released ' + limited.released.map((p) => p.name).join(', ') + '.' : ''),
   };
 }
 
@@ -361,12 +439,12 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
       i === borrower
         ? { ...x, starters: x.starters.filter((p) => p.uid !== d.uid), bench: x.bench.filter((p) => p.uid !== d.uid) }
         : i === owner
-          ? { ...x, bench: [...x.bench, player] }
+          ? { ...x, bench: [...x.bench, { ...player, leagueTier: x.leagueTier ?? 1 }] }
           : x,
     );
   }
-  const budgets: Record<string, number> = {},
-    staff: Record<string, Staff> = {};
+  const budgets: Record<string, number> = { ...m.budgets },
+    staff: Record<string, Staff> = { ...m.staff };
   for (const x of s.sides) {
     budgets[x.id] = balance(s, x.id);
     staff[x.id] = staffOf(s, x.id, true);
@@ -385,7 +463,6 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
       deals: [],
       ...(Object.keys(heads).length ? { heads } : {}),
       ...(m.shortlist?.length ? { shortlist: m.shortlist } : {}),
-      ...(m.scoutMode && m.scoutMode !== 'normal' ? { scoutMode: m.scoutMode } : {}),
       ...(m.training ? { training: m.training } : {}),
     },
   };
@@ -420,6 +497,7 @@ export function aiTransfers(
   const priceOf = (p: Starter) => askingPrice({ seed } as Season, p);
   for (const b of order) {
     const buyer = sides[b];
+    if (squadOf(buyer).length >= MAX_SQUAD_SIZE) continue;
     const worst = (role: Starter['role']) => Math.min(...buyer.starters.filter((p) => p.role === role).map(ovrOf));
     let pick: { p: Starter; from: number; fee: number } | undefined;
     sides.forEach((seller, from) => {
@@ -435,7 +513,7 @@ export function aiTransfers(
     });
     if (!pick) continue;
     const { p, from, fee } = pick;
-    sides = sides.map((x, i) => (i === from ? without(x, p.uid) : i === b ? bestXI(x, [...squadOf(x), p]) : x));
+    sides = sides.map((x, i) => (i === from ? without(x, p.uid) : i === b ? bestXI(x, [...squadOf(x), { ...p, leagueTier: x.leagueTier ?? 1 }]) : x));
     budgets[buyer.id] -= fee;
     budgets[sides[from].id] += fee;
     moves.push({ uid: p.uid, from: sides[from].id, to: buyer.id, fee });
@@ -447,7 +525,8 @@ export function aiTransfers(
 export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uids: ReadonlySet<string>): Market | undefined {
   if (value === undefined) return undefined;
   const m = value as Market;
-  if (!m || typeof m !== 'object' || !m.budgets || !m.staff || !Array.isArray(m.deals) || m.deals.length > 64) throw Error('Invalid market');
+  if (!m || typeof m !== 'object' || !m.budgets || !m.staff || !Array.isArray(m.deals) || m.deals.length > Math.max(64, clubIds.size * (clubIds.size - 1) + 32))
+    throw Error('Invalid market');
   for (const id of clubIds) {
     const st = m.staff[id];
     if (
@@ -457,6 +536,8 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
     )
       throw Error('Invalid market');
   }
+  const known = new Set(uids);
+  if (Array.isArray(m.pool)) for (const p of m.pool) if (typeof p?.uid === 'string') known.add(p.uid);
   for (const d of m.deals) {
     const ok =
       ['transfer', 'loan', 'staff', 'renewal', 'free', 'hire', 'scout'].includes(d?.kind) &&
@@ -466,11 +547,12 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       d.fee >= 0 &&
       Number.isInteger(d.round) &&
       d.round >= 0 &&
+      (d.watchLength === undefined || (d.kind === 'scout' && Number.isInteger(d.watchLength) && d.watchLength >= 1 && d.watchLength <= 4)) &&
       (d.kind === 'staff'
         ? (STAFF_ROLES as readonly string[]).includes(d.uid) && d.from === d.to
         : d.kind === 'hire'
           ? parseHire(d.uid) !== undefined && d.from === d.to
-          : uids.has(d.uid) && (d.kind === 'transfer' || d.kind === 'loan' || d.from === d.to));
+          : known.has(d.uid) && (d.kind === 'transfer' || d.kind === 'loan' || d.from === d.to));
     if (!ok) throw Error('Invalid deal');
   }
   if (m.heads !== undefined) {
@@ -494,7 +576,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       throw Error('Invalid market');
   }
   if (m.pool !== undefined) {
-    if (!Array.isArray(m.pool) || m.pool.length > 24) throw Error('Invalid market');
+    if (!Array.isArray(m.pool) || m.pool.length > MAX_FREE_AGENTS) throw Error('Invalid market');
     const seen = new Set<string>();
     for (const p of m.pool) {
       if (
@@ -504,10 +586,12 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
         p.uid.length > 64 ||
         typeof p.name !== 'string' ||
         !p.name ||
-        p.name.length > 80 ||
+        p.name.length >= 180 ||
+        /[<>]/.test(p.name) ||
         uids.has(p.uid) ||
         seen.has(p.uid) ||
         !['GK', 'DEF', 'MID', 'FWD'].includes(p.role) ||
+        !validAbility(p) ||
         !Number.isInteger(p.ovr) ||
         p.ovr! < 1 ||
         p.ovr! > 99 ||

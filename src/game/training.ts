@@ -11,12 +11,13 @@
 /**
  * Training: a team schedule (light, normal or intense), individual focus for up to three players
  * and position retraining that restores a player's rating in three steps (50%, 75%, then 90%).
- * Effects: intensity changes recovery and injury chances in every match; focus and retraining
- * are applied each summer by {@link trainingSummer}.
+ * Intensity affects match recovery and injuries and focused players develop faster each week.
+ * Position retraining remains a gradual adjustment each summer.
  */
 
 import type { Season } from './league';
-import { bestXI, marketOf, ovrOf, squadOf, staffOf } from './market';
+import { abilityOf, withCurrentAbility } from './playerAbility';
+import { bestXI, marketOf, ovrOf, squadOf } from './market';
 import type { BidResult } from './market';
 import type { Role } from '../sim/config';
 
@@ -46,8 +47,6 @@ export const MAX_FOCUS = 3;
 export const MAX_RETRAIN = 2;
 /** Share of the old rating kept while retraining: when he starts, after one summer, and when he finishes. */
 export const RETRAIN_SHARE = [0.5, 0.75, 0.9] as const;
-/** Players above this rating no longer improve from individual focus. */
-export const FOCUS_CEILING = 90;
 
 /** The plan, with defaults when none was set. */
 export function trainingOf(s: Season): Training {
@@ -101,7 +100,7 @@ export function startRetrain(s: Season, uid: string, to: Role): BidResult {
     return { ok: false, reason: 'You need cover at ' + p.role + ' first: nobody could replace him.' };
   const original = ovrOf(p);
   const now = Math.round(original * RETRAIN_SHARE[0]);
-  const move = (q: typeof p) => (q.uid === uid ? { ...q, role: to, ovr: now } : q);
+  const move = (q: typeof p) => (q.uid === uid ? { ...withCurrentAbility(q, now), role: to } : q);
   const moved = bestXI({ ...side, starters: side.starters.map(move), bench: side.bench.map(move) }, squadOf(side).map(move));
   const sides = [moved, ...s.sides.slice(1)];
   const next = put({ ...s, sides }, { ...t, retrain: { ...t.retrain, [uid]: { to, original, owed: original - now, stage: 0 } } });
@@ -109,16 +108,14 @@ export function startRetrain(s: Season, uid: string, to: Role): BidResult {
 }
 
 /**
- * Apply the summer's training to the managed club: retraining steps up, focused players improve
- * (one point, plus one with a coach of level 4 or 5 and one more on an intense schedule), and
- * entries for players who have left are dropped.
+ * Retraining recovers part of the former rating each summer. Weekly development has already
+ * accounted for the team schedule and individual focus. Drop entries for players who have left.
  */
 export function trainingSummer(s: Season): Season {
   const t = trainingOf(s);
   if (s.unemployed || (!t.focus.length && !Object.keys(t.retrain).length)) return s.unemployed ? put(s, { intensity: t.intensity, focus: [], retrain: {} }) : s;
   const side = s.sides[0];
   const here = new Map(squadOf(side).map((p) => [p.uid, p]));
-  const gain = 1 + (staffOf(s, side.id).coach >= 4 ? 1 : 0) + (t.intensity === 'intense' ? 1 : 0);
   const delta = new Map<string, number>();
   const retrain: Record<string, Retrain> = {};
   for (const [uid, r] of Object.entries(t.retrain)) {
@@ -129,8 +126,8 @@ export function trainingSummer(s: Season): Season {
     if (r.stage === 0) retrain[uid] = { ...r, owed, stage: 1 };
   }
   const focus = t.focus.filter((u) => here.has(u));
-  for (const uid of focus) if (ovrOf(here.get(uid)!) < FOCUS_CEILING) delta.set(uid, (delta.get(uid) ?? 0) + gain);
-  const grow = (p: (typeof side.starters)[number]) => (delta.has(p.uid) ? { ...p, ovr: Math.max(1, Math.min(99, ovrOf(p) + delta.get(p.uid)!)) } : p);
+  const grow = (p: (typeof side.starters)[number]) =>
+    delta.has(p.uid) ? withCurrentAbility(p, Math.min(abilityOf(p).potential, ovrOf(p) + delta.get(p.uid)!)) : p;
   const sides = [{ ...side, starters: side.starters.map(grow), bench: side.bench.map(grow) }, ...s.sides.slice(1)];
   return put({ ...s, sides }, { intensity: t.intensity, focus, retrain });
 }

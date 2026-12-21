@@ -19,6 +19,8 @@
  */
 
 import { hash } from './condition';
+import { elapsedMatchdays } from './fixtures';
+import { abilityOf } from './playerAbility';
 import type { Season } from './league';
 import { balance, marketOf, ovrOf, squadOf, staffOf, askingPrice, type BidResult, type Deal } from './market';
 import type { Starter } from '../sim/clubs';
@@ -39,10 +41,18 @@ export interface ScoutReport {
  * rating plus a repeatable error within the range for the club's scouting level.
  */
 export function scoutedRating(s: Season, p: Starter): ScoutReport {
-  const truth = ovrOf(p);
-  const own = s.sides[0].starters.concat(s.sides[0].bench).some((q) => q.uid === p.uid);
-  const range = own || reportDone(s, p.uid) ? 0 : SCOUT_ERROR[Math.max(0, Math.min(5, staffOf(s, s.sides[0].id).scout))];
-  const error = range === 0 ? 0 : (hash(s.seed, s.year, p.uid, 'scout') % (2 * range + 1)) - range;
+  return scoutedValue(s, p, ovrOf(p), 'scout', 1);
+}
+
+/** Potential is harder to judge than current ability until the player has been fully scouted. */
+export function scoutedPotential(s: Season, p: Starter): ScoutReport {
+  return scoutedValue(s, p, abilityOf(p).potential, 'scout potential', 2);
+}
+
+function scoutedValue(s: Season, p: Starter, truth: number, tag: string, scale: number): ScoutReport {
+  const own = squadOf(s.sides[0]).some((q) => q.uid === p.uid);
+  const range = own || reportDone(s, p.uid) ? 0 : scale * SCOUT_ERROR[Math.max(0, Math.min(5, staffOf(s, s.sides[0].id).scout))];
+  const error = range === 0 ? 0 : (hash(s.seed, s.year, p.uid, tag) % (2 * range + 1)) - range;
   const estimate = Math.max(1, Math.min(99, truth + error));
   return { estimate, low: Math.max(1, estimate - range), high: Math.min(99, estimate + range), exact: range === 0 };
 }
@@ -52,35 +62,37 @@ export const ASSIGNMENT_COST = 100;
 /** The most players on the shortlist. */
 export const MAX_SHORTLIST = 20;
 
-/** Fixtures a scout needs to watch one player: three at the lowest levels, one at the top. */
+/** Matchdays a scout needs to watch one player: four without a network, one at the top. */
 export const assignmentLength = (level: number, mode: ScoutMode = 'normal'): number =>
   mode === 'fast' ? 1 : Math.max(1, 4 - Math.floor((Math.max(0, Math.min(5, level)) + 1) / 2));
 
-/** How scouting works: `normal` as the level dictates, `fast` (one fixture per watch) or `complete` (every player already scouted, no assignments needed). */
+/** How scouting works: `normal` as the level dictates, `fast` (one matchday per watch) or `complete` (every player already scouted, no assignments needed). */
 export type ScoutMode = 'normal' | 'fast' | 'complete';
 
-/** The chosen scouting mode (normal when never changed). */
-export const scoutMode = (s: Season): ScoutMode => s.market?.scoutMode ?? 'normal';
+/** Names of the three scouting options offered when starting a career. */
+export const SCOUT_MODE_LABELS: Record<ScoutMode, string> = {
+  normal: 'Normal',
+  fast: 'Faster',
+  complete: 'Already scouted',
+};
 
-/** Change the scouting mode. It can be changed at any time and does not cost anything. */
-export function setScoutMode(s: Season, mode: ScoutMode): Season {
-  const m = marketOf(s);
-  const { scoutMode: _old, ...rest } = m;
-  void _old;
-  return { ...s, market: mode === 'normal' ? rest : { ...rest, scoutMode: mode } };
-}
+/** The career's scouting setting. Older saves kept it in the market. */
+export const scoutMode = (s: Season): ScoutMode => s.scoutMode ?? s.market?.scoutMode ?? 'normal';
 
 const lengthOf = (s: Season): number => assignmentLength(staffOf(s, s.sides[0].id).scout, scoutMode(s));
 
+/** A watch keeps its agreed duration even if the club hires a better scout later. */
+export const watchLength = (s: Season, deal: Deal): number => deal.watchLength ?? lengthOf(s);
+
 const assignments = (s: Season): Deal[] => marketOf(s).deals.filter((d) => d.kind === 'scout');
 
-/** The assignment in progress: who is being watched and how many fixtures are left, or undefined. */
-export function activeAssignment(s: Season): { uid: string; left: number } | undefined {
+/** The assignment in progress: who is being watched and how many matchdays are left, or undefined. */
+export function activeAssignment(s: Season): { uid: string; left: number; length: number } | undefined {
   if (scoutMode(s) === 'complete') return undefined;
-  const len = lengthOf(s);
   for (const d of assignments(s)) {
-    const left = d.round + len - s.log.length;
-    if (left > 0) return { uid: d.uid, left };
+    const length = watchLength(s, d);
+    const left = length - elapsedMatchdays(s, d.round);
+    if (left > 0) return { uid: d.uid, left, length };
   }
   return undefined;
 }
@@ -88,8 +100,7 @@ export function activeAssignment(s: Season): { uid: string; left: number } | und
 /** True once a scout has finished watching this player this season: his rating is then exact. */
 export function reportDone(s: Season, uid: string): boolean {
   if (scoutMode(s) === 'complete') return true;
-  const len = lengthOf(s);
-  return assignments(s).some((d) => d.uid === uid && d.round + len <= s.log.length);
+  return assignments(s).some((d) => d.uid === uid && elapsedMatchdays(s, d.round) >= watchLength(s, d));
 }
 
 /** Add a player to the shortlist, or take him off it. */
@@ -113,16 +124,18 @@ export function assign(s: Season, uid: string): BidResult {
   if (!target) return { ok: false, reason: 'You can only scout players at other clubs.' };
   if (reportDone(s, uid) || assignments(s).some((d) => d.uid === uid)) return { ok: false, reason: 'Already scouted this season.' };
   const active = activeAssignment(s);
-  if (active) return { ok: false, reason: 'The scout is busy for ' + active.left + ' more fixture' + (active.left === 1 ? '' : 's') + '.' };
+  if (active) return { ok: false, reason: 'The scout is busy for ' + active.left + ' more matchday' + (active.left === 1 ? '' : 's') + '.' };
   if (balance(s, id) < ASSIGNMENT_COST) return { ok: false, reason: 'Not enough money. It costs ' + ASSIGNMENT_COST + 'k.' };
   const m = marketOf(s);
-  const deal: Deal = { kind: 'scout', uid, from: id, to: id, fee: ASSIGNMENT_COST, round: s.log.length };
+  const deal: Deal = { kind: 'scout', uid, from: id, to: id, fee: ASSIGNMENT_COST, round: s.log.length, watchLength: lengthOf(s) };
   return { ok: true, season: { ...s, market: { ...m, deals: [...m.deals, deal] } }, message: 'The scout will watch ' + target.name + '.' };
 }
 
 /** A written report on a player at another club. */
 export interface FullReport {
   grade: 'A' | 'B' | 'C' | 'D' | 'E';
+  /** Scouted potential range or exact potential. */
+  potential: ScoutReport;
   /** Rating points above your weakest starter in his role (negative: below). */
   upgrade: number;
   /** Asking price in k. */
@@ -153,5 +166,14 @@ export function fullReport(s: Season, p: Starter): FullReport {
           ? 'Competes for a place'
           : 'Squad depth only';
   const confidence = r.exact ? 1 : Math.max(0.2, 1 - (r.high - r.low) / 20);
-  return { grade, upgrade, price, value: ratio > 1.4 ? 'good' : ratio > 0.9 ? 'fair' : 'poor', verdict, confidence, exact: r.exact };
+  return {
+    grade,
+    potential: scoutedPotential(s, p),
+    upgrade,
+    price,
+    value: ratio > 1.4 ? 'good' : ratio > 0.9 ? 'fair' : 'poor',
+    verdict,
+    confidence,
+    exact: r.exact,
+  };
 }

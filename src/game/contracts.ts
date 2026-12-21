@@ -21,7 +21,23 @@
 
 import type { ClubSide, Starter } from '../sim/clubs';
 import type { Season } from './league';
-import { bestXI, tidyTakers, marketOf, balance, MIN_SQUAD, roleNeeds, squadOf, valueOf, yearsLeft, ovrOf, type BidResult } from './market';
+import {
+  bestXI,
+  tidyTakers,
+  marketOf,
+  balance,
+  MIN_SQUAD,
+  MAX_SQUAD_SIZE,
+  roleNeeds,
+  squadOf,
+  valueOf,
+  yearsLeft,
+  ovrOf,
+  borrowedUids,
+  limitSquad,
+  freeAgentOf,
+  type BidResult,
+} from './market';
 
 /** Longest contract a player can hold, in seasons. */
 export const MAX_YEARS = 5;
@@ -55,10 +71,20 @@ export function renew(s: Season, uid: string): BidResult {
 
 /** Players who can be re-signed as free agents. */
 export const freeAgents = (s: Season): Starter[] => marketOf(s).pool ?? [];
+/**
+ * Find current free agents by name and role, best overall first. This includes every released
+ * player in the league pool, not just the managed club's former players.
+ */
+export function searchFreeAgents(s: Season, name: string, role = 'all'): Starter[] {
+  const query = name.trim().toLocaleLowerCase();
+  return freeAgents(s)
+    .filter((p) => p.name.toLocaleLowerCase().includes(query) && (role === 'all' || p.role === role))
+    .sort((a, b) => ovrOf(b) - ovrOf(a) || a.name.localeCompare(b.name) || a.uid.localeCompare(b.uid));
+}
+
 /** Cost in k of signing a free agent: a twentieth of his value. */
 export const signingBonus = (p: Starter): number => Math.max(10, Math.round((valueOf(p) * 0.05) / 10) * 10);
-/** Largest squad the managed club may carry. */
-export const MAX_SQUAD_SIZE = 24;
+export { MAX_SQUAD_SIZE };
 
 /** Sign a free agent for the managed club on a three-year deal, paying {@link signingBonus}. */
 export function signFree(s: Season, uid: string): BidResult {
@@ -67,17 +93,19 @@ export function signFree(s: Season, uid: string): BidResult {
   const player = (market.pool ?? []).find((p) => p.uid === uid);
   if (!player) return { ok: false, reason: 'That player is no longer a free agent.' };
   const club = s.sides[0];
-  if (squadOf(club).length >= MAX_SQUAD_SIZE) return { ok: false, reason: 'Your squad is full.' };
   const cost = signingBonus(player);
   if (balance(s, club.id) < cost) return { ok: false, reason: 'Not enough money. It costs ' + cost + 'k.' };
-  const signed: Starter = { ...player, years: 3 };
-  const sides = s.sides.map((x, i) => (i === 0 ? { ...x, bench: [...x.bench, signed] } : x));
+  const signed: Starter = { ...player, years: 3, leagueTier: club.leagueTier ?? 1 };
+  const limited = limitSquad({ ...club, bench: [...club.bench, signed] }, borrowedUids(s, club.id));
+  if (limited.released.some((p) => p.uid === uid)) return { ok: false, reason: 'Your squad is full and this player would be released.' };
+  const sides = s.sides.map((x, i) => (i === 0 ? limited.side : x));
   const deal = { kind: 'free' as const, uid, from: club.id, to: club.id, fee: cost, round: s.log.length };
-  const pool = (market.pool ?? []).filter((p) => p.uid !== uid);
+  const pool = [...(market.pool ?? []).filter((p) => p.uid !== uid), ...limited.released];
   return {
     ok: true,
     season: { ...s, sides, market: { ...market, pool, deals: [...market.deals, deal] } },
-    message: 'Signed ' + player.name + ' for ' + cost + 'k.',
+    message:
+      'Signed ' + player.name + ' for ' + cost + 'k.' + (limited.released.length ? ' Released ' + limited.released.map((p) => p.name).join(', ') + '.' : ''),
   };
 }
 
@@ -101,7 +129,7 @@ export function ageContracts(side: ClubSide, managed: boolean): { side: ClubSide
     if (canLeave) {
       starters = starters.filter((q) => q.uid !== p.uid);
       bench = bench.filter((q) => q.uid !== p.uid);
-      left.push(p);
+      left.push(freeAgentOf(p));
     } else {
       starters = starters.map((q) => (q.uid === p.uid ? keep(q) : q));
       bench = bench.map((q) => (q.uid === p.uid ? keep(q) : q));
@@ -142,7 +170,7 @@ export function aiSignFree(
     if (!pick) return;
     left.splice(left.indexOf(pick), 1);
     money[side.id] = (money[side.id] ?? 0) - signingBonus(pick);
-    out[i] = { ...side, bench: [...side.bench, { ...pick, years: 3 }] };
+    out[i] = { ...side, bench: [...side.bench, { ...pick, years: 3, leagueTier: side.leagueTier ?? 1 }] };
     signed.push({ club: side.id, player: pick });
   });
   return { sides: out, budgets: money, signed };

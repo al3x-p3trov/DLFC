@@ -16,10 +16,12 @@
  * old saves get one for free. Read next: {@link inbox}.
  */
 
+import { watchLength } from './scouting';
+import { careerDivision } from './careerPyramid';
 import { applyReport, conditionOf, type ConditionBook } from './condition';
-import { schedule } from './fixtures';
+import { scheduleOf } from './fixtures';
 import { marketOf, parseHire, squadOf } from './market';
-import { standings, type Season } from './league';
+import { ordinal, standings, type Season } from './league';
 import { confidenceNow, goalStatus, goalsOf, verdictOf } from './board';
 
 export type MessageKind = 'result' | 'injury' | 'suspension' | 'deal' | 'staff' | 'season' | 'board';
@@ -34,6 +36,7 @@ export interface Message {
 /** Messages about the managed club (club 0), newest first. */
 export function inbox(s: Season): Message[] {
   const club = s.sides[0];
+  const schedule = scheduleOf(s);
   const names = new Map(s.sides.flatMap((x) => squadOf(x)).map((p) => [p.uid, p.name]));
   const mine = new Set(squadOf(club).map((p) => p.uid));
   const out: Message[] = [];
@@ -48,7 +51,14 @@ export function inbox(s: Season): Message[] {
         if (d.to === club.id && h)
           out.push({ round, kind: 'staff', text: 'Hired ' + h.head.name + ' as ' + h.role + ' head (ability ' + h.head.ability + ') for ' + d.fee + 'k.' });
       } else if (d.kind === 'scout') {
-        if (d.to === club.id) out.push({ round, kind: 'staff', text: 'Your scout is watching ' + (names.get(d.uid) ?? 'a player') + '.' });
+        if (d.to === club.id) {
+          const length = watchLength(s, d);
+          out.push({
+            round,
+            kind: 'staff',
+            text: 'Your scout is watching ' + (names.get(d.uid) ?? 'a player') + ' for ' + length + (length === 1 ? ' matchday.' : ' matchdays.'),
+          });
+        }
       } else if (d.kind === 'free') {
         if (d.to === club.id)
           out.push({ round, kind: 'deal', text: 'Signed free agent ' + (d.uid ? (names.get(d.uid) ?? 'a player') : 'a player') + ' for ' + d.fee + 'k.' });
@@ -66,7 +76,7 @@ export function inbox(s: Season): Message[] {
     }
   };
   say(0);
-  let book: ConditionBook = s.start ?? {};
+  let book: ConditionBook = Object.fromEntries(Object.entries(s.start ?? {}).filter(([uid]) => mine.has(uid)));
   s.log.forEach((r, i) => {
     const pair: readonly number[] = schedule[r.index];
     const at = pair.indexOf(0);
@@ -87,7 +97,11 @@ export function inbox(s: Season): Message[] {
           (r.mode === 'play' ? '.' : ' (' + r.mode + ').'),
       });
     }
-    const next = applyReport(book, r.reports ?? [], r.seed);
+    const next = applyReport(
+      book,
+      (r.reports ?? []).filter((p) => mine.has(p.uid)),
+      r.seed,
+    );
     for (const uid of mine) {
       const [before, after] = [conditionOf(book, uid), conditionOf(next, uid)];
       if (after.injured > before.injured) out.push({ round: i + 1, kind: 'injury', text: names.get(uid) + ' is injured for ' + after.injured + ' matches.' });
@@ -106,6 +120,10 @@ export function inbox(s: Season): Message[] {
   }
   if (!s.unemployed) {
     if (s.log.length === 0) {
+      if (s.pyramid && s.lastTier !== undefined && s.pyramid.activeTier !== s.lastTier) {
+        const direction = s.pyramid.activeTier < s.lastTier ? 'Promoted' : 'Relegated';
+        out.push({ round: 0, kind: 'season', text: direction + ' to ' + careerDivision(s) + ' for season ' + s.year + '.' });
+      }
       const g = goalsOf(s);
       out.push({
         round: 0,
@@ -113,24 +131,16 @@ export function inbox(s: Season): Message[] {
         text: 'The board expects a top-' + g.place + ' finish and at least ' + g.wins + ' win' + (g.wins === 1 ? '' : 's') + ' this season.',
       });
     }
-    if (s.log.length >= 6) {
-      const half = { ...s, log: s.log.slice(0, 6) };
+    const halfway = schedule.length / 2;
+    if (s.log.length >= halfway) {
+      const half = { ...s, log: s.log.slice(0, halfway) };
       const c = confidenceNow(half);
       const st = goalStatus(half);
       out.push({
-        round: 6,
+        round: halfway,
         kind: 'board',
         text:
-          'Mid-season review: board confidence is ' +
-          c +
-          '%. You are ' +
-          st.place +
-          (['st', 'nd', 'rd', 'th'][st.place - 1] ?? 'th') +
-          ' with ' +
-          st.wins +
-          ' win' +
-          (st.wins === 1 ? '' : 's') +
-          '.',
+          'Mid-season review: board confidence is ' + c + '%. You are ' + ordinal(st.place) + ' with ' + st.wins + ' win' + (st.wins === 1 ? '' : 's') + '.',
       });
     }
     const v = verdictOf(s);
@@ -142,7 +152,7 @@ export function inbox(s: Season): Message[] {
         warning: 'The board gives you a final warning: another poor season and you will be sacked.',
         sacked: 'The board has sacked you.',
       }[v.verdict];
-      out.push({ round: 12, kind: 'board', text: text + ' (confidence ' + v.confidence + '%)' });
+      out.push({ round: schedule.length, kind: 'board', text: text + ' (confidence ' + v.confidence + '%)' });
     }
   }
   // Stable sort keeps same-round order: newest round first, later events above earlier ones within it.
