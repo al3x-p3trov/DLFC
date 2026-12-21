@@ -320,6 +320,13 @@ export class AudioEngine {
     src.stop(t + attack + dur + 0.05);
   }
 
+  /** A short soft tick for menu buttons. Quiet, and silent until audio has been unlocked. */
+  click(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'sine', 1400, 900, 0.05, 0.06);
+  }
+
   private tone(t: number, type: OscillatorType, f0: number, f1: number, dur: number, peak: number, dest?: AudioNode): void {
     const ctx = this.ctx!;
     const o = ctx.createOscillator();

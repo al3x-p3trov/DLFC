@@ -123,21 +123,25 @@ export function openCareer(
     top.querySelector<HTMLButtonElement>('[data-nav=home]')!.hidden = stack.length < 2;
     main.replaceChildren();
     const box = document.createElement('section');
-    box.className = 'c-view';
+    box.className = fresh ? 'c-view enter' : 'c-view';
+    fresh = false;
     main.append(box);
     view.render(box, ctx());
     main.scrollTop = left;
   }
+  let fresh = false;
   const ctx = (): Ctx => ({
     s,
     players,
     open(v) {
+      fresh = true;
       stack.push(v);
       note('');
       paint();
       main.scrollTop = 0;
     },
     home() {
+      fresh = true;
       stack.length = 1;
       note('');
       paint();

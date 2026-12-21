@@ -196,4 +196,4 @@
 - [x] Complete | Tactics on a pitch: tap a player, then another player or a reserve to swap; red discs with ! for players out of position (browser: swapped a reserve in).
 - [x] Complete | Hub tile badges: injured or suspended count on Team management, window open dot on Transfers.
 - [x] Complete | Generated club crests (six stripe/band/half/chevron/sash patterns, stable per club) and generated player faces on squad cards, transfer results and the player screen (browser: league table crests).
-- [ ] Still open: sounds for menu clicks, screen transitions.
+- [x] Complete | Soft menu click sound and a short slide-in when opening a screen (off with reduced motion).

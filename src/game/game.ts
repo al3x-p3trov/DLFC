@@ -252,6 +252,13 @@ export class Game implements UIHost {
     };
     // (touchend / click as well: older iOS Safari only treats those as user activation for audio.)
     for (const ev of ['pointerdown', 'keydown', 'touchend', 'click'] as const) window.addEventListener(ev, unlock, { passive: true });
+    document.addEventListener(
+      'click',
+      (e) => {
+        if ((e.target as HTMLElement | null)?.closest?.('button, [role=button], .tile')) this.audio.click();
+      },
+      { passive: true },
+    );
     const params = new URLSearchParams(location.search);
     this.diag.onBenchmark = () => {
       void this.runBenchmark();
