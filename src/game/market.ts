@@ -74,7 +74,24 @@ export interface Deal {
   watchLength?: number;
   /** The stand a stadium extension was built in. Absent in older saves (counted as the main stand). */
   section?: StandSection;
+  /** A transfer paid in this many parts: one now and the rest every {@link INSTALMENT_GAP} fixtures. Absent means paid at once. */
+  plan?: number;
 }
+
+/** League fixtures between two instalments. */
+export const INSTALMENT_GAP = 6;
+/** Instalment plans a transfer may use. */
+export const MAX_INSTALMENTS = 3;
+
+/** The parts of a deal's fee and the fixtures-played count at which each falls due. */
+export function paymentsOf(d: Deal): { round: number; amount: number }[] {
+  const n = d.plan && d.plan > 1 ? d.plan : 1;
+  const each = Math.floor(d.fee / n);
+  return Array.from({ length: n }, (_, k) => ({ round: d.round + k * INSTALMENT_GAP, amount: k === 0 ? d.fee - each * (n - 1) : each }));
+}
+
+/** Part of a deal's fee that has fallen due once `played` league fixtures are done. */
+export const paidOf = (d: Deal, played: number): number => paymentsOf(d).reduce((a, p) => a + (p.round <= played ? p.amount : 0), 0);
 
 /** The four stands of the stadium; each takes extensions of its own. */
 export const STAND_SECTIONS = ['main', 'north', 'south', 'east'] as const;
@@ -296,8 +313,9 @@ export function balance(s: Season, clubId: string): number {
     } else if (SPENDING.includes(d.kind)) {
       if (d.to === clubId) total -= d.fee;
     } else {
-      if (d.to === clubId) total -= d.fee;
-      if (d.from === clubId) total += d.fee;
+      const paid = d.plan ? paidOf(d, s.log.length) : d.fee;
+      if (d.to === clubId) total -= paid;
+      if (d.from === clubId) total += paid;
     }
   }
   return total;
@@ -638,7 +656,9 @@ export function rolloverMarket(s: Season): { sides: ClubSide[]; market: Market }
   const budgets: Record<string, number> = { ...m.budgets },
     staff: Record<string, Staff> = { ...m.staff };
   for (const x of s.sides) {
-    budgets[x.id] = balance(s, x.id);
+    // Instalments still owed are settled in the summer.
+    const unpaid = m.deals.reduce((a, d) => a + (d.plan ? (d.fee - paidOf(d, s.log.length)) * (d.from === x.id ? 1 : d.to === x.id ? -1 : 0) : 0), 0);
+    budgets[x.id] = balance(s, x.id) + unpaid;
     staff[x.id] = staffOf(s, x.id, true);
   }
   const traded = aiTransfers(sides, budgets, s.seed, s.year);
@@ -745,6 +765,7 @@ export function validateMarket(value: unknown, clubIds: ReadonlySet<string>, uid
       d.fee >= 0 &&
       Number.isInteger(d.round) &&
       d.round >= 0 &&
+      (d.plan === undefined || (d.kind === 'transfer' && Number.isInteger(d.plan) && d.plan >= 2 && d.plan <= MAX_INSTALMENTS)) &&
       (d.section === undefined || (d.kind === 'staff' && d.uid === 'stadium' && (STAND_SECTIONS as readonly string[]).includes(d.section))) &&
       (d.watchLength === undefined || (d.kind === 'scout' && Number.isInteger(d.watchLength) && d.watchLength >= 1 && d.watchLength <= 4)) &&
       (d.kind === 'staff' || d.kind === 'advert' || d.kind === 'sack'

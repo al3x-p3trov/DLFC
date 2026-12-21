@@ -16,7 +16,7 @@
 
 import { matchdayAt, scheduleOf } from './fixtures';
 import type { Season } from './league';
-import { balance, FACILITIES, fixtureNet, groundsIncome, parseGround, marketOf, staffOf, STAFF_LABELS, type Deal, type StaffRole } from './market';
+import { balance, FACILITIES, paymentsOf, fixtureNet, groundsIncome, parseGround, marketOf, staffOf, STAFF_LABELS, type Deal, type StaffRole } from './market';
 import { squadOf } from './market';
 
 /** Win and draw bonuses paid per fixture, in k (see `fixtureNet`). */
@@ -119,7 +119,19 @@ export function ledgerOf(s: Season): LedgerEntry[] {
   for (const g of groundsIncome(s)) out.push({ round: g.round, category: 'Club grounds', label: g.label, amount: g.amount });
   for (const d of marketOf(s).deals) {
     const e = dealEntry(s, d, names);
-    if (e) out.push(e);
+    if (!e) continue;
+    if (d.kind === 'transfer' && d.plan) {
+      const sign = Math.sign(e.amount);
+      for (const [k, part] of paymentsOf(d).entries()) {
+        if (part.round > s.log.length) continue;
+        out.push({
+          ...e,
+          round: part.round,
+          label: e.label + (k ? ' (instalment ' + (k + 1) + ' of ' + d.plan + ')' : ' (instalment 1 of ' + d.plan + ')'),
+          amount: sign * part.amount,
+        });
+      }
+    } else out.push(e);
   }
   return out.sort((a, b) => a.round - b.round);
 }

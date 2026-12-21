@@ -16,7 +16,7 @@
 
 import { scheduleOf } from './fixtures';
 import type { Season } from './league';
-import { balance, debtOf, fixtureNet, marketOf, staffOf, wageBill, type BidResult, type Deal } from './market';
+import { balance, debtOf, fixtureNet, INSTALMENT_GAP, MAX_INSTALMENTS, marketOf, staffOf, wageBill, type BidResult, type Deal } from './market';
 
 /** The most the bank lends in total, in k. */
 export const BANK_LIMIT = 50000;
@@ -24,6 +24,18 @@ export const BANK_LIMIT = 50000;
 export const BANK_STEP = 1000;
 
 const me = (s: Season): string => s.sides[0].id;
+
+/**
+ * Turn the most recent transfer the managed club bought into an instalment plan: one part now and the
+ * rest every {@link INSTALMENT_GAP} fixtures. Unpaid parts are settled in the summer.
+ */
+export function spreadPayment(s: Season, plan: number): Season {
+  if (!Number.isInteger(plan) || plan < 2 || plan > MAX_INSTALMENTS) return s;
+  const m = marketOf(s);
+  const at = m.deals.map((d) => d.kind === 'transfer' && d.to === me(s) && !d.plan).lastIndexOf(true);
+  if (at < 0) return s;
+  return { ...s, market: { ...m, deals: m.deals.map((d, i) => (i === at ? { ...d, plan } : d)) } };
+}
 
 /** How much more the bank would lend. */
 export const creditLeft = (s: Season): number => Math.max(0, BANK_LIMIT - debtOf(s));

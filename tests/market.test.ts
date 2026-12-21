@@ -427,3 +427,40 @@ describe('computer-run transfers', () => {
     expect(before.every((uid) => squadOf(after.sides[0]).some((p) => p.uid === uid))).toBe(true);
   });
 });
+
+describe('instalments', () => {
+  const buyOne = () => {
+    let s: Season = fresh();
+    const target = squadOf(s.sides[1])[3];
+    const fee = askingPrice(s, target);
+    s = { ...s, market: { ...s.market!, budgets: { ...s.market!.budgets, [s.sides[0].id]: 1e7 } } };
+    s = ok(bid(s, s.sides[0].id, target.uid, fee));
+    return { s, fee, target };
+  };
+  it('pays part now and the rest every six fixtures, for buyer and seller, and the ledger agrees', async () => {
+    const { spreadPayment } = await import('../src/game/finance');
+    const { ledgerOf } = await import('../src/game/ledger');
+    const { paymentsOf } = await import('../src/game/market');
+    const { s: bought, fee } = buyOne();
+    const seller = bought.sides[1].id;
+    const start = balance(bought, bought.sides[0].id) + fee;
+    const planned = spreadPayment(bought, 3);
+    const deal = planned.market!.deals.find((d) => d.kind === 'transfer')!;
+    expect(deal.plan).toBe(3);
+    expect(paymentsOf(deal).reduce((a, p) => a + p.amount, 0)).toBe(fee);
+    expect(balance(planned, planned.sides[0].id)).toBeGreaterThan(balance(bought, bought.sides[0].id));
+    expect(balance(planned, planned.sides[0].id)).toBe(start - paymentsOf(deal)[0].amount);
+    expect(ledgerOf(planned).filter((e) => e.category === 'Player signings')).toHaveLength(1);
+    let t = planned;
+    for (let i = 0; i < 12; i++) t = record(t, { index: i, seed: t.seed + i, mode: 'sim', score: [0, 0], goals: [] });
+    expect(balance(t, t.sides[0].id)).toBeLessThanOrEqual(start - fee + 1e6);
+    expect(ledgerOf(t).filter((e) => e.category === 'Player signings')).toHaveLength(3);
+    expect(() => validateSave(JSON.parse(JSON.stringify(planned)))).not.toThrow();
+    const after = rollover(t);
+    expect(after.market!.budgets[seller]).toBeGreaterThan(0);
+    expect(spreadPayment(bought, 1)).toBe(bought);
+    expect(() =>
+      validateSave(JSON.parse(JSON.stringify({ ...planned, market: { ...planned.market, deals: planned.market!.deals.map((d) => ({ ...d, plan: 9 })) } }))),
+    ).toThrow();
+  });
+});
